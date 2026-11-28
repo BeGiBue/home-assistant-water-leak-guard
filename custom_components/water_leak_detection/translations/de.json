@@ -739,7 +739,18 @@
   "issues": {
     "legacy_learning_quarantined": {
       "title": "Lerndaten sicher neu gestartet",
-      "description": "Die bisherigen gemeinsamen Lerndaten von {name} wurden einmalig quarantänisiert. Rolling- und Langzeitlernen beginnen getrennt neu. Die effektive adaptive Burst-Schwelle kann jetzt niedriger sein. Konfigurierte Schwellen, Quittierungen und bestätigte aktive Alarme bleiben erhalten. Beobachte die legitime Maximalentnahme und setze die Burst-Basis mit mindestens 20 % Sicherheitsabstand."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Quarantänedaten löschen",
+            "description": "Die bisherigen gemeinsamen Lerndaten von {name} wurden einmalig quarantänisiert; Rolling- und Langzeitlernen beginnen getrennt neu. Die effektive adaptive Burst-Schwelle kann jetzt niedriger sein. Beobachte die legitime Maximalentnahme und setze die Burst-Basis mit mindestens 20 % Sicherheitsabstand.\n\nMit **Absenden** werden die gespeicherten Quarantäne-Reste (Migrationsmarker der alten Lerndaten) endgültig gelöscht und dieser Hinweis entfernt. Aktuelle Lerndaten, konfigurierte Schwellen, Quittierungen und aktive Alarme bleiben unverändert."
+          }
+        },
+        "abort": {
+          "entry_not_loaded": "Der Wasserwächter-Eintrag ist nicht geladen. Lade die Integration und versuche es erneut.",
+          "clear_failed": "Die Quarantänedaten konnten nicht gelöscht werden. Details stehen im Log; der Hinweis bleibt bestehen."
+        }
+      }
     },
     "mqtt_identical_reports": {
       "title": "MQTT-Nullmeldungen werden möglicherweise unterdrückt",

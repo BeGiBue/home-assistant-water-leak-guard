@@ -196,7 +196,7 @@ je Empfänger false. Einzelheiten zu Migration, Home-Zone und defekten Sensoren:
 `.storage/` erstellen (Laufzeitspeicher `.storage/water_leak_detection.runtime.<entry_id>`), in HACS
 auf 2.0.0 aktualisieren, HA neu starten und Browser bzw. Companion App neu laden.
 
-- **Von 1.1.0:** Alte Lerndaten werden quarantänisiert (ein Reparaturhinweis erklärt es). Wurden die
+- **Von 1.1.0:** Alte Lerndaten werden quarantänisiert (ein Reparaturhinweis erklärt es; über *Beheben* lassen sich die Quarantäne-Reste löschen und der Hinweis entfernen). Wurden die
   Experteneinstellungen nie gespeichert, gilt jetzt Burst 3.500 l/h. Ein gespeicherter Wert bleibt
   erhalten, auch 2.000 l/h, die 1.1.0 beim Speichern der Optionen abgelegt hat. Bitte prüfen. Die Karte über *Karte hinzufügen →
   Water Leak Guard* einfügen; eine alte manuelle Ressource `/local/water-leak-guard-card.js` entfernen.

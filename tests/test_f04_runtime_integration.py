@@ -432,3 +432,56 @@ async def test_actual_ha_platform_setup_registers_new_diagnostic_and_aggregate_e
     assert any(item.endswith("_leak_alarm") for item in suffixes)
     assert any(item.endswith("_shutoff_request") for item in suffixes)
     await runtime_hass.config_entries.async_unload(runtime_entry.entry_id)
+
+
+async def test_legacy_quarantine_repair_flow_deletes_marker_and_issue(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    from custom_components.water_leak_detection.repairs import async_create_fix_flow
+
+    await ir.async_load(runtime_hass)
+    manager = await start_manager(runtime_hass, runtime_entry, measurement_clock, 0)
+    raw = manager._serialize()
+    raw.pop("learning_schema_version")
+    raw["learning"] = {"samples": [{"timestamp": "2026-01-01T00:00:00+00:00", "peak_lph": 900}]}
+    await manager.async_unload(save=False)
+    await Store(runtime_hass, 1, manager._store.key).async_save(raw)
+    restored = WaterLeakManager(runtime_hass, runtime_entry)
+    runtime_hass.data[DOMAIN][runtime_entry.entry_id] = restored
+    await restored.async_setup()
+    registry = ir.async_get(runtime_hass)
+    issue_id = restored.legacy_learning_migration["repair_id"]
+    issue = registry.issues[(DOMAIN, issue_id)]
+    assert issue.is_fixable and issue.data == {"entry_id": runtime_entry.entry_id}
+
+    flow = await async_create_fix_flow(runtime_hass, issue_id, issue.data)
+    flow.hass = runtime_hass
+    form = await flow.async_step_init()
+    assert form["type"] == "form" and form["step_id"] == "confirm"
+    assert (await flow.async_step_confirm({}))["type"] == "create_entry"
+
+    assert restored.legacy_learning_migration is None
+    assert (DOMAIN, issue_id) not in registry.issues
+    disk = json.loads(Path(restored._store.path).read_text())
+    assert "legacy_learning_migration" not in disk["data"] or (
+        disk["data"]["legacy_learning_migration"] is None
+    )
+    # A later save must not resurrect the repair.
+    await restored._async_save()
+    assert (DOMAIN, issue_id) not in registry.issues
+    # After a restart the marker stays deleted.
+    await restored.async_unload()
+    again = WaterLeakManager(runtime_hass, runtime_entry)
+    runtime_hass.data[DOMAIN][runtime_entry.entry_id] = again
+    await again.async_setup()
+    assert again.legacy_learning_migration is None
+    assert (DOMAIN, issue_id) not in registry.issues
+
+
+async def test_legacy_quarantine_repair_flow_aborts_when_entry_not_loaded(runtime_hass):
+    from custom_components.water_leak_detection.repairs import async_create_fix_flow
+
+    flow = await async_create_fix_flow(runtime_hass, "missing_legacy_to_f04_v3", None)
+    flow.hass = runtime_hass
+    result = await flow.async_step_init()
+    assert result["type"] == "abort" and result["reason"] == "entry_not_loaded"

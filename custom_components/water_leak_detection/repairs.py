@@ -1,5 +1,11 @@
 """Idempotent post-commit legacy-learning repair reconciliation."""
 
+from __future__ import annotations
+
+import voluptuous as vol
+from homeassistant.components.repairs import RepairsFlow
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
@@ -14,12 +20,56 @@ def reconcile_legacy_repair(hass, entry, marker) -> None:
         hass,
         DOMAIN,
         f"{entry.entry_id}_{LEGACY_MIGRATION_ID}",
-        is_fixable=False,
+        is_fixable=True,
         is_persistent=True,
         severity=ir.IssueSeverity.WARNING,
         translation_key="legacy_learning_quarantined",
         translation_placeholders={"name": entry.title},
+        data={"entry_id": entry.entry_id},
     )
+
+
+class LegacyLearningQuarantineRepairFlow(RepairsFlow):
+    """Let the operator delete the quarantine marker after reading the hint.
+
+    The legacy learning samples themselves were already discarded during the
+    one-time migration; only the persisted marker keeps this repair alive.
+    Confirmation removes that marker atomically, so the repair cannot return.
+    """
+
+    def __init__(self, entry_id: str | None) -> None:
+        self._entry_id = entry_id
+
+    async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(self, user_input: dict | None = None) -> FlowResult:
+        manager = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+        if manager is None:
+            return self.async_abort(reason="entry_not_loaded")
+        if user_input is not None:
+            try:
+                await manager.async_clear_legacy_learning_quarantine()
+            except Exception:  # noqa: BLE001 - keep the repair, report failure in the UI
+                return self.async_abort(reason="clear_failed")
+            return self.async_create_entry(data={})
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=vol.Schema({}),
+            description_placeholders={"name": manager.entry.title},
+        )
+
+
+async def async_create_fix_flow(
+    hass: HomeAssistant, issue_id: str, data: dict | None
+) -> RepairsFlow:
+    """Home Assistant repairs platform entry point."""
+    if issue_id.endswith(f"_{LEGACY_MIGRATION_ID}"):
+        entry_id = (data or {}).get("entry_id") or issue_id.removesuffix(
+            f"_{LEGACY_MIGRATION_ID}"
+        )
+        return LegacyLearningQuarantineRepairFlow(entry_id)
+    raise ValueError(f"Unknown fixable repair issue: {issue_id}")
 
 
 def reconcile_mqtt_reports_repair(hass, entry, warning: bool) -> None:

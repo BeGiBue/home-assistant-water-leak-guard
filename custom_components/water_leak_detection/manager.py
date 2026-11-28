@@ -24,6 +24,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
@@ -146,7 +147,13 @@ from .repairs import (
     reconcile_runtime_recovery,
 )
 from .source_identity import SourceIdentity, new_id, resolve_source, valid_id
-from .storage import LEARNING_SCHEMA_VERSION, RuntimeStore, migrate_snapshot, validate_snapshot_body
+from .storage import (
+    LEARNING_SCHEMA_VERSION,
+    LEGACY_MIGRATION_ID,
+    RuntimeStore,
+    migrate_snapshot,
+    validate_snapshot_body,
+)
 from .units import UnsupportedUnitError, normalize_flow_lph, normalize_volume_l
 from .validation import nonnegative_float, parse_datetime
 
@@ -1137,6 +1144,30 @@ class WaterLeakManager:
             effective_high_lph=effective_high,
             effective_burst_lph=effective_burst,
         )
+
+    @serialized
+    async def async_clear_legacy_learning_quarantine(self) -> None:
+        """Delete the persisted legacy-learning quarantine marker and its repair.
+
+        Only the marker is removed; current learning, thresholds, alarms and
+        acknowledgements stay untouched. On a failed write the marker is kept.
+        """
+        marker = self.legacy_learning_migration
+        if not isinstance(marker, dict):
+            ir.async_delete_issue(
+                self.hass, DOMAIN, f"{self.entry.entry_id}_{LEGACY_MIGRATION_ID}"
+            )
+            return
+        self._ensure_storage_writable()
+        issue_id = marker.get("repair_id") or f"{self.entry.entry_id}_{LEGACY_MIGRATION_ID}"
+        self.legacy_learning_migration = None
+        try:
+            await self._save_current_locked()
+        except Exception:
+            self.legacy_learning_migration = marker
+            raise
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self._notify_listeners()
 
     @serialized
     async def async_reset_learning(self) -> None:

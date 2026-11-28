@@ -739,7 +739,18 @@
   "issues": {
     "legacy_learning_quarantined": {
       "title": "Learning restarted safely",
-      "description": "The previous shared learning data for {name} was quarantined once. Rolling and long-term learning restart separately. The effective adaptive Burst threshold may now be lower. Configured thresholds, acknowledgements and confirmed active alarms are preserved. Observe the legitimate maximum flow and set the Burst base with at least 20% safety margin."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Delete quarantine data",
+            "description": "The previous shared learning data for {name} was quarantined once; rolling and long-term learning restart separately. The effective adaptive Burst threshold may now be lower. Observe the legitimate maximum flow and set the Burst base with at least 20% safety margin.\n\n**Submit** permanently deletes the stored quarantine remnants (the legacy learning migration marker) and removes this notice. Current learning data, configured thresholds, acknowledgements and active alarms are unchanged."
+          }
+        },
+        "abort": {
+          "entry_not_loaded": "The Water Leak Guard entry is not loaded. Load the integration and try again.",
+          "clear_failed": "The quarantine data could not be deleted. See the log for details; the notice remains."
+        }
+      }
     },
     "mqtt_identical_reports": {
       "title": "MQTT zero reports may be suppressed",

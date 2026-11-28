@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.4 — 2026-11-28
+
+- Reparatur „Lerndaten sicher neu gestartet“ lässt sich jetzt beheben: Über „Beheben“ → „Absenden“ werden die gespeicherten Quarantäne-Reste (Migrationsmarker der alten Lerndaten) gelöscht und der Hinweis dauerhaft entfernt. Vorher wurde er nach jedem Speichern neu angelegt und ließ sich nur ignorieren. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.
+
 ## 3.1.3 — 2026-11-20
 
 - Wartung: Test- und Build-Werkzeuge aktualisiert, keine Änderungen an der Funktion.
