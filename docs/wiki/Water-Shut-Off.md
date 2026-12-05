@@ -2,80 +2,45 @@
 
 ## Ziel
 
-Der Wasserwächter stellt eine unabhängige Entscheidung bereit:
+Der Wasserwächter beantwortet eine eigene Frage: Soll wegen der gerade aktiven Leckagen eine Absperrung des Wassers angefordert werden?
 
-> Soll aufgrund der aktuell aktiven Leckagezustände eine Wasserabsperrung angefordert werden?
-
-Diese Entscheidung wird als Home-Assistant-Binary-Sensor **Absperranforderung / Water shutoff request** ausgegeben.
+Die Antwort gibt er als Binärsensor „Absperranforderung“ (englisch „Water shutoff request“) in Home Assistant aus.
 
 ---
 
 # 1. Bewusste Trennung
 
-Water Shut Off ist unabhängig von:
-
-- der Pushbenachrichtigung
-- persönlicher Stummschaltung
-- globaler Quittierung
-- sichtbarer Bedienoberfläche
-
-Das ist eine zentrale Sicherheitsentscheidung.
+Water Shut Off ist unabhängig von Pushbenachrichtigung, persönlicher Stummschaltung, globaler Quittierung und sichtbarer Bedienoberfläche. Das ist eine zentrale Sicherheitsentscheidung.
 
 ## Warum?
 
-Eine Person kann bestätigen:
-
-> Ich habe den Alarm gesehen.
-
-Das bedeutet nicht automatisch:
-
-> Wasser darf weiterlaufen.
-
-Würde die Quittierung den Shut-Off-Request löschen, könnte das reine Drücken eines Notification-Buttons eine sicherheitsrelevante Absperrentscheidung aufheben.
+Bestätigt jemand „Ich habe den Alarm gesehen“, heißt das noch nicht „Das Wasser darf weiterlaufen“. Würde die Quittierung die Absperranforderung löschen, könnte ein einziger Tipp auf eine Benachrichtigung eine sicherheitsrelevante Absperrung aufheben.
 
 ---
 
 # 2. Zuordnung je Detektor
 
-Jeder Detektor kann unabhängig so konfiguriert werden, dass er eine Absperranforderung erzeugt.
-
-Standard:
+Jeder Detektor lässt sich einzeln so einstellen, dass er eine Absperranforderung erzeugt. Standardmäßig gilt:
 
 | Detektor | Water Shut Off standardmäßig |
 |---|---|
 | Slow Leak | aus |
 | Low Flow | aus |
 | High Flow | aus |
-| Burst Leak | **ein** |
+| Burst Leak | ein |
 
-## Warum diese Defaults?
+## Warum diese Standardwerte?
 
-### Slow Leak
-
-Ein kleiner Dauerverlust kann ärgerlich und teuer sein, rechtfertigt aber nicht in jedem Haushalt eine automatische Unterbrechung der Wasserversorgung.
-
-### Low Flow
-
-Ein vergessener Wasserhahn ist kritisch, kann aber viele legitime Langzeitnutzungen ähneln. Standardmäßig erfolgt daher keine automatische Shut-Off-Anforderung.
-
-### High Flow
-
-High Flow ist ausdrücklich auch für legitime Nutzung gedacht. Darum ist die Absperranforderung standardmäßig aus.
-
-### Burst Leak
-
-Burst Leak repräsentiert eine schwere akute Situation. Hier ist die Shut-Off-Anforderung standardmäßig aktiv.
+- Slow Leak: Ein kleiner Dauerverlust ist ärgerlich und teuer. Eine automatische Unterbrechung der Wasserversorgung rechtfertigt er aber nicht in jedem Haushalt.
+- Low Flow: Ein vergessener Wasserhahn ist kritisch, ähnelt aber vielen berechtigten längeren Nutzungen. Deshalb gibt es standardmäßig keine automatische Anforderung.
+- High Flow: High Flow deckt ausdrücklich auch berechtigte Nutzung ab. Die Anforderung ist deshalb standardmäßig aus.
+- Burst Leak: Burst steht für eine schwere, akute Lage. Hier ist die Anforderung standardmäßig ein.
 
 ---
 
 # 3. Berechnung
 
-Der Request ist aktiv, wenn mindestens ein Detektor:
-
-1. im Zustand `active` ist und
-2. für diesen Detektor Water Shut Off aktiviert ist
-
-Sinngemäß:
+Die Anforderung ist aktiv, wenn mindestens ein Detektor im Zustand `active` ist und für ihn Water Shut Off eingeschaltet ist. Sinngemäß:
 
 ```text
 shutoff_request =
@@ -85,51 +50,27 @@ shutoff_request =
  OR (Burst aktiv AND Burst->Shutoff)
 ```
 
-Die Priorität des sichtbaren Gesamtstatus ist für diese OR-Logik nicht entscheidend.
+Für diese Oder-Verknüpfung spielt die Priorität des sichtbaren Gesamtstatus keine Rolle.
 
 ---
 
-# 4. Wann verschwindet der Request?
+# 4. Wann verschwindet die Anforderung?
 
-Der Request wird bei jeder Zustandsänderung neu aus den aktiven Detektoren berechnet.
+Bei jeder Zustandsänderung wird die Anforderung neu aus den aktiven Detektoren berechnet. Sie verschwindet erst, wenn kein aktiver Detektor mit eingeschalteter Zuordnung mehr übrig ist.
 
-Er verschwindet erst, wenn **kein** aktiver Detektor mit aktivierter Shut-Off-Zuordnung mehr vorhanden ist.
-
-Beispiel:
-
-- Slow Leak aktiv, Shut Off für Slow = an
-- Burst Leak zusätzlich aktiv, Shut Off für Burst = an
-- Burst endet
-- Slow Leak bleibt aktiv
-
-Ergebnis:
-
-> Shut-Off-Request bleibt aktiv.
+Ein Beispiel: Slow Leak ist aktiv und hat Shut Off an. Zusätzlich ist Burst Leak aktiv, ebenfalls mit Shut Off an. Burst endet, Slow Leak bleibt aktiv. Die Anforderung bleibt also bestehen.
 
 ---
 
-# 5. Quittierung verändert den Request nicht
+# 5. Quittierung ändert die Anforderung nicht
 
-Weder:
-
-- persönlicher Mute
-- globale Quittierung
-
-ändern die Detektor-Runtime oder die Shut-Off-Zuordnung.
-
-Daher bleibt die Absperranforderung bestehen, solange die physische Detektionslogik dies verlangt.
+Weder persönliche Stummschaltung noch globale Quittierung ändern den Laufzeitzustand der Detektoren oder die Zuordnung zum Absperren. Die Anforderung bleibt deshalb bestehen, solange die physische Erkennung sie verlangt.
 
 ---
 
-# 6. Aktuelle Ventilsteuerung
+# 6. Ventilsteuerung
 
-Auch 2.0.0 steuert **nicht direkt** ein Ventil.
-
-Stattdessen stellt die Integration einen stabilen Backend-Ausgang zur Verfügung.
-
-Die physische Aktion wird bewusst über Home Assistant automatisiert.
-
-Beispiel:
+Auch in der aktuellen Version steuert die Integration kein Ventil direkt. Sie stellt einen stabilen Ausgang bereit, und die physische Aktion automatisierst du bewusst in Home Assistant. Ein Beispiel:
 
 ```yaml
 triggers:
@@ -143,82 +84,51 @@ actions:
       entity_id: valve.main_water
 ```
 
-Die konkrete Entity-ID kann in jeder Installation anders sein.
+Die genaue Entitäts-ID kann in jeder Installation anders sein.
 
 ---
 
-# 7. Warum externe Automation statt harter Ventilkopplung?
+# 7. Warum eine eigene Automation statt fester Ventilkopplung?
 
-Verschiedene Installationen besitzen unterschiedliche Aktoren:
+Installationen haben unterschiedliche Aktoren: `valve.*`, `switch.*`, Relais oder herstellerspezifische Integrationen. Außerdem soll eine automatische Absperrung ausdrücklich eingerichtet und getestet werden.
 
-- `valve.*`
-- `switch.*`
-- Relais
-- herstellerspezifische Integrationen
-
-Außerdem soll eine automatische physische Absperrung **explizit** eingerichtet und getestet werden.
-
-Der Wasserwächter entscheidet:
-
-> Absperrung angefordert: ja/nein.
-
-Home Assistant entscheidet über eine benutzerdefinierte Automation:
-
-> Welche reale Hardware soll wie reagieren?
-
-Das reduziert Kopplung und vermeidet implizite gefährliche Aktorsteuerung.
+Der Wasserwächter entscheidet nur, ob eine Absperrung angefordert ist. Welche Hardware wie reagiert, entscheidet Home Assistant über eine selbst angelegte Automation. Das hält die Kopplung gering und verhindert eine versteckte, gefährliche Steuerung von Aktoren.
 
 ---
 
 # 8. Events
 
-Bei einer Änderung der Absperranforderung werden Events erzeugt:
+Ändert sich die Absperranforderung, entstehen diese Events:
 
 - `water_leak_detection_shutoff_requested`
 - `water_leak_detection_shutoff_cleared`
 
-Der Payload enthält je nach Situation unter anderem:
+Die Payload enthält je nach Situation unter anderem die ID des Config Entry, den Status, den Detektortyp, die Event-ID, den aktuellen Durchfluss, das Ereignisvolumen und den Grund der Burst-Erkennung, falls vorhanden.
 
-- Config-Entry-ID
-- Status
-- Detektortyp
-- Event-ID
-- aktuellen Durchfluss
-- Ereignisvolumen
-- Burst-Erkennungsgrund, falls vorhanden
-
-Damit können externe Automationen zusätzlich zum Binary Sensor auf Übergänge reagieren.
+Automationen können damit zusätzlich zum Binärsensor auf Übergänge reagieren.
 
 ---
 
-# 9. Empfohlene Betriebsweise
+# 9. Empfohlenes Vorgehen
 
-Vor echter automatischer Ventilsteuerung:
+Bevor ein Ventil automatisch schließt:
 
-1. zunächst nur Benachrichtigungen beobachten
-2. Grenzwerte mit realen Haushaltsdaten prüfen
-3. Shut-Off-Request in Dashboards/Automationen beobachten
-4. Ventil separat manuell testen
-5. erst danach die automatische Schließautomation aktivieren
+1. zuerst nur die Benachrichtigungen beobachten,
+2. die Grenzwerte mit echten Daten aus dem Haushalt prüfen,
+3. die Absperranforderung in Dashboards und Automationen beobachten,
+4. das Ventil getrennt von Hand testen,
+5. erst dann die Automation zum Schließen einschalten.
 
-Eine automatische Absperrung sollte nie ungeprüft allein aufgrund theoretischer Standardwerte produktiv geschaltet werden.
+Eine automatische Absperrung sollte nie ungeprüft nur mit theoretischen Standardwerten in Betrieb gehen.
 
-## F04 V3: unabhängige Beiträge und fehlgeschlagene Writes
+## F04 V3: unabhängige Beiträge und fehlgeschlagenes Speichern
 
-Hydraulische und externe ACTIVE-Alarme tragen unabhängig zur Absperranforderung
-bei. Pro externem Sensor ist contributes_to_shutoff konfigurierbar, standardmäßig
-true. Die Alarmanzeige priorisiert gegebenenfalls einen Hauptalarm, verliert aber
-keinen anderen Beitrag. Ein autorisierter External Reset entfernt erst nach
-erfolgreicher atomischer Persistenz genau seinen Beitrag; während oder nach
-einem fehlgeschlagenen Write bleibt ACTIVE mit Shutoff öffentlich bestehen. ACK
-und Mute entfernen keine Beiträge. High-Bypass unterdrückt externe Sensoren nicht.
-Die Integration öffnet oder schließt niemals selbst ein physisches Ventil.
-Weitere Regeln: [F04 V3](F04-V3.md).
+Hydraulische und externe aktive Alarme tragen unabhängig voneinander zur Absperranforderung bei. Für jeden externen Sensor ist `contributes_to_shutoff` einstellbar, standardmäßig an. Die Alarmanzeige stellt gegebenenfalls einen Hauptalarm nach vorn, verliert dabei aber keinen anderen Beitrag.
+
+Ein berechtigter Reset externer Melder entfernt seinen Beitrag erst nach erfolgreichem atomarem Speichern, und zwar nur genau diesen Beitrag. Während oder nach einem fehlgeschlagenen Speichern bleibt der Alarm sichtbar aktiv, mit Absperranforderung. Quittierung und Stummschaltung entfernen keine Beiträge. Der High-Flow-Bypass unterdrückt externe Sensoren nicht.
+
+Die Integration öffnet oder schließt nie selbst ein physisches Ventil. Weitere Regeln stehen unter [F04 V3](F04-V3).
 
 ## Diagnose-Entität ohne Steuerwirkung
 
-`hydraulic_monitoring_status` erzeugt und löscht keine Absperranforderung.
-Gesperrt ist ein Diagnosezustand, keine Freigabe für Wasser: bereits bestätigte
-ACTIVE-Alarme behalten ihre konfigurierten Shutoff-Beiträge. ACK/Mute ändern
-weder Überwachungsfreigabe noch Beiträge. Die Integration öffnet niemals selbst
-ein Ventil. [Betriebszustände](Home-Assistant-Schnittstellen).
+`hydraulic_monitoring_status` erzeugt und löscht keine Absperranforderung. Gesperrt ist ein Diagnosezustand und keine Freigabe für Wasser. Bereits bestätigte aktive Alarme behalten ihre eingestellten Beiträge zur Absperrung. Quittierung und Stummschaltung ändern weder die Freigabe der Überwachung noch die Beiträge. Die Integration öffnet nie selbst ein Ventil. Siehe [Betriebszustände](Home-Assistant-Schnittstellen).

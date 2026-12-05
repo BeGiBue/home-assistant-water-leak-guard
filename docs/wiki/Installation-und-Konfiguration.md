@@ -3,240 +3,176 @@
 ## Voraussetzungen
 
 - Home Assistant 2026.9.0 oder neuer
-- HACS empfohlen
+- HACS (empfohlen)
 - mindestens ein kompatibler Durchflusssensor
-- optional ein kumulierter Gesamtverbrauchssensor
-- für Benachrichtigungen: Home Assistant Companion App mit registriertem `notify.mobile_app_*`-Dienst
+- optional ein Sensor für den kumulierten Gesamtverbrauch
+- für Benachrichtigungen die Companion App von Home Assistant mit einem registrierten Dienst `notify.mobile_app_*`
 
 ## Installation über HACS
 
-Repository:
+Die Integration steht im offiziellen HACS-Katalog.
 
-`https://github.com/BeGiBue/home-assistant-water-leak-guard`
+1. In HACS nach „Water Leak Guard“ suchen und herunterladen.
+2. Home Assistant neu starten.
+3. *Einstellungen → Geräte & Dienste → Integration hinzufügen* öffnen.
+4. Nach „Wasserwächter“ suchen und die Einrichtung starten.
 
-Kategorie:
+### Umstieg von einem benutzerdefinierten Repository
 
-**Integration**
+Vor Version 3.0.0 lief die Installation über ein benutzerdefiniertes Repository. So stellst du auf den Katalog um:
 
-Nach der Installation:
+1. Im HACS-Katalog nach „Water Leak Guard“ suchen. Das Repository muss `BeGiBue/home-assistant-water-leak-guard` sein.
+2. Unter *HACS → Benutzerdefinierte Repositories* nur den Eintrag entfernen.
+3. Die Integration nicht deinstallieren, weder in HACS noch unter Geräte & Dienste.
+4. HACS aktualisieren und prüfen, ob die bestehende Installation und angebotene Updates sichtbar sind.
+5. Konfiguration, Entitäten, Automationen und Dashboards mit `custom:water-leak-guard-card` bleiben, wie sie sind. Updates installierst du wie gewohnt. Danach Home Assistant neu starten und Browser oder App vollständig neu laden.
 
-1. Home Assistant neu starten.
-2. **Einstellungen → Geräte & Dienste → Integration hinzufügen** öffnen.
-3. Nach **Wasserwächter** suchen.
-4. Einrichtung starten.
+Version 3.0.0 markiert die Aufnahme in den Katalog. Eine Umstellung von Konfiguration oder Dashboards ist dafür nicht nötig.
 
 ## Ersteinrichtung
 
 ### 1. Messquellen
 
-Es gibt zwei Wege:
+Es gibt zwei Wege: einzelne Entitäten direkt auswählen oder ein Gerät in Home Assistant auswählen und die passenden Sensoren daraus erkennen lassen.
 
-- einzelne Entitäten direkt auswählen
-- ein Home-Assistant-Gerät auswählen und kompatible Sensoren daraus erkennen lassen
-
-Erforderlich:
-
-- Durchflusssensor
-
-Optional:
-
-- Gesamtverbrauchssensor
+Erforderlich ist der Durchflusssensor. Der Sensor für den Gesamtverbrauch ist optional.
 
 ### 2. Benachrichtigungsempfänger
 
-Bereits während der Installation können ein oder mehrere Companion-Geräte hinzugefügt werden.
-
-Pro Gerät werden konfiguriert:
+Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufügen. Pro Gerät legst du fest:
 
 - Anzeigename
-- `notify.mobile_app_*`
+- Dienst `notify.mobile_app_*`
 - passender `device_tracker.*`
-- Critical-Burst-Alarm ja/nein
-- globale Quittierung zuhause erlaubt ja/nein
-- stationäres vertrauenswürdiges Home-Gerät ja/nein
+- Critical-Alarm bei Burst (ja oder nein)
+- globale Quittierung zuhause erlaubt (ja oder nein)
+- stationäres, vertrauenswürdiges Gerät zuhause (ja oder nein)
 
-Die Einrichtung kann auch ohne Empfänger abgeschlossen werden.
+Die Einrichtung lässt sich auch ohne Empfänger abschließen.
 
-## Konfiguration später wieder öffnen
+## Konfiguration später öffnen
 
-Die Konfiguration ist **nicht** auf die Installation beschränkt.
-
-Unter:
-
-**Einstellungen → Geräte & Dienste → Integrationen → Wasserwächter → Konfigurieren**
-
-stehen unter anderem folgende Bereiche zur Verfügung:
+Die Konfiguration ist nicht auf die Einrichtung beschränkt. Unter *Einstellungen → Geräte & Dienste → Integrationen → Wasserwächter → Konfigurieren* gibt es unter anderem diese Bereiche:
 
 ### Messquellen
 
-- Durchflusssensor ändern
-- optionalen Gesamtverbrauch ändern
+Durchflusssensor oder optionalen Gesamtverbrauch ändern.
 
 ### Benachrichtigungsempfänger
 
-- hinzufügen
-- bearbeiten
-- entfernen
-- **Zurück zur Konfiguration** führt wieder ins Hauptmenü
+Empfänger hinzufügen, bearbeiten oder entfernen. „Zurück zur Konfiguration“ führt ins Hauptmenü.
 
-Beim Speichern bleibt der Konfigurator geöffnet:
+Beim Speichern bleibt der Dialog offen:
 
 - Hinzufügen, Bearbeiten und Entfernen führen zurück zur Empfängerübersicht.
 - Messquellen und Experteneinstellungen führen zurück zur Hauptübersicht.
-- Das X oben links beendet den Options-Flow vollständig.
+- Das X oben links beendet den Options-Dialog.
 
-Die Empfängerübersicht zeigt bewusst nur die vergebenen Anzeigenamen. Technische `notify.*`- und `device_tracker.*`-IDs werden dort nicht mehr ausgeschrieben.
+Die Empfängerübersicht zeigt bewusst nur die Anzeigenamen. Die technischen IDs von `notify.*` und `device_tracker.*` stehen dort nicht.
 
 ### Experteneinstellungen
 
 Hier liegen unter anderem:
 
-- Detektorgrenzen
-- Erkennungszeiten
-- Resetzeiten
+- Grenzen der Detektoren
+- Erkennungs- und Resetzeiten
 - High-Flow-Bypass
 - Lernfenster
 - manuell bekanntes Normalmaximum
-- Rohrdurchmesser
-- statischer Druck
+- Rohrdurchmesser und statischer Druck
 - adaptive Multiplikatoren
 - Zuordnung der Detektoren zur Absperranforderung
 
-Home Assistants separate Funktion **Neu konfigurieren** für Messquellen wird zusätzlich unterstützt.
+Die Funktion „Neu konfigurieren“ von Home Assistant für die Messquellen wird ebenfalls unterstützt.
 
 ## High-Flow-Bypass
 
-Der High-Flow-Bypass ist für geplante hohe Verbräuche gedacht, z. B.:
+Der High-Flow-Bypass ist für geplante hohe Verbräuche gedacht, zum Beispiel einen Pool befüllen, länger den Garten bewässern oder bewusst viel Wasser entnehmen.
 
-- Pool befüllen
-- längere Gartenbewässerung
-- andere bewusst hohe Wasserentnahme
+Er unterdrückt nur High Flow. Slow Leak, Low Flow und Burst Leak bleiben aktiv.
 
-Er unterdrückt nur **High Flow**.
-
-Er unterdrückt **nicht**:
-
-- Slow Leak
-- Low Flow
-- Burst Leak
-
-Der Bypass hat immer eine Ablaufzeit und kann nicht versehentlich dauerhaft aktiv bleiben.
+Der Bypass läuft immer nach einer festen Zeit ab. Er kann also nicht versehentlich dauerhaft aktiv bleiben.
 
 ## Sprache
 
-Die Integration folgt der Home-Assistant-Sprache.
+Die Integration folgt der Sprache von Home Assistant. Bei `de` erscheinen unter anderem Integrationstitel (Wasserwächter), Gerätename, Entitätsnamen, Zustände, Konfigurationsdialoge, Aktionen und die Pushtexte der Companion App auf Deutsch. Der englische Name ist Water Leak Guard.
 
-Bei `de` werden unter anderem deutsch dargestellt:
+## Nach Änderungen
 
-- Integrationstitel **Wasserwächter**
-- Gerätename
-- Entitätsnamen
-- Zustände
-- Konfigurationsdialoge
-- Aktionen
-- Companion-Pushtexte
+Die Konfigurationsbereiche nutzen die vorhandenen Wege für Update und Neuladen. Reine Änderungen an Empfängern wirken sofort, ohne laufende Erkennungstimer zurückzusetzen.
 
-Englischer Fallback ist **Water Leak Guard**.
+Nach einem Update über HACS startest du Home Assistant vollständig neu, wenn HACS das verlangt.
 
-## Wichtiger Hinweis nach Änderungen
+## Low-Flow-Stabilität in den Experteneinstellungen (F08)
 
-Konfigurationsbereiche verwenden die vorhandenen Update-/Reload-Pfade; reine Empfängeränderungen können live erfolgen, ohne laufende Detektionstimer zurückzusetzen.
+Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < statische High-Schwelle (Standard 600 l/h):
 
-Bei einer HACS-Aktualisierung sollte Home Assistant vollständig neu gestartet werden, wenn HACS dies anfordert.
+- Lang anhaltender Low Flow: Der normale Weg über 60 Minuten bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
+- Besonders gleichmäßiger Low Flow: Standardmäßig eingeschaltet. Früherkennung nach 30 Minuten zusammenhängender bestätigter Low-Evidenz, wenn das letzte 15-Minuten-Fenster stabil ist.
 
-## Low-Flow-Stabilität in den Expertenoptionen (F08)
+Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
 
-Low Flow hat zwei Aktivierungswege im Band **150 l/h ≤ Durchfluss < statische High-Schwelle** (standardmäßig 600 l/h):
+Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zur aktuellen gültigen Meldung. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
 
-- **Lang anhaltender Low Flow:** Der normale 60-Minuten-Pfad bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
-- **Besonders gleichmäßiger Low Flow:** Standardmäßig aktiviert; Früherkennung nach 30 Minuten zusammenhängender bestätigter Low-Evidenz, wenn das letzte 15-Minuten-Fenster stabil ist.
+Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei kurzen Pausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben also keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen eigenen Regeln. Vollständig zurückgesetzt wird Low erst nach 3 Minuten bestätigter Ruhe unter 20 l/h: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben erhalten.
 
-Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn, aber **keine Voraussetzung für Low-Flow-Erkennung**. Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet, nicht nach Anzahl der Reports. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zum aktuellen gültigen Report; der erste Report einer neuen Kette liefert null Sekunden. Häufigere Reports erhalten kein zusätzliches Gewicht; die Abtastrate begrenzt weiterhin, welche tatsächlichen Schwankungen sichtbar sind.
-
-Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20–149 l/h und bei kurzen Ruhepausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben daher keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen bestehenden Regeln. Erst **3 Minuten bestätigte Ruhe unter 20 l/h** setzen Low vollständig zurück: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Explizit gespeicherte Resetzeiten, etwa 7 Minuten, bleiben erhalten.
-
-High verwirft die Low-Stabilität; die bestehende Low/High-Übernahme bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Der erste Report nach Rückkehr liefert null Sekunden Evidenz. Round7 erhält den normalen bestätigten Low-Fortschritt beim Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits ACTIVE Low; dafür gilt weiterhin die physische Ruhe-/Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach Neustart neu aufgebaut; aktive Ereignisse werden unverändert wiederhergestellt.
+High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Seit Round7 bleibt der normale bestätigte Low-Fortschritt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
 
 | Option | Standard |
 |---|---|
-| `low_stability_enabled` | aktiviert |
+| `low_stability_enabled` | eingeschaltet |
 | `low_stability_early_minutes` | 30 min |
 | `low_stability_window_minutes` | 15 min |
 | `low_stability_relative_percent` | 10 % |
 | `low_stability_absolute_lph` | 20 l/h |
 | `low_stability_required_percent` | 90 % |
 
-Bei aktivierter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein; die Früherkennung muss kürzer als die normale Low-Erkennungszeit sein. Bei deaktivierter Stabilität blockiert diese Zeitrelation das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten wieder geprüft. Toleranzen müssen positiv sein; der Anteil muss größer als 0 und höchstens 100 % sein. Es entstehen keine zusätzlichen HA-Entities.
+Bei eingeschalteter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein. Die Früherkennung muss kürzer sein als die normale Low-Erkennungszeit. Bei ausgeschalteter Stabilität blockiert diese Zeitregel das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten erneut geprüft. Toleranzen müssen positiv sein. Der Anteil muss größer als 0 und höchstens 100 % sein. Zusätzliche Entitäten entstehen nicht.
 
-Nur fehlende Stabilitätszeiten werden für UI und Runtime gemeinsam abgeleitet: `Früherkennung = min(30, normale Low-Zeit / 2)` Minuten; `Fenster = min(15, resultierende Früherkennung / 2)` Minuten. Abgerundet wird auf die UI-Auflösung von 0,1 Minuten, mit einem Minimum von 0,1 Minuten. Eine explizite Früherkennungszeit wird bei einem fehlenden Fenster berücksichtigt; explizit gespeicherte Zeiten werden nie überschrieben. Bei der im UI zulässigen normalen Low-Zeit ab 1 Minute bleiben die abgeleiteten Zeiten gültig.
+Nur fehlende Stabilitätszeiten werden abgeleitet, und zwar für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Low-Zeit / 2)` Minuten und `Fenster = min(15, resultierende Früherkennung / 2)` Minuten. Abgerundet wird auf die Auflösung der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, berücksichtigt die Ableitung eine ausdrücklich gesetzte Früherkennungszeit. Ausdrücklich gespeicherte Zeiten werden nie überschrieben. Ab der kleinsten zulässigen normalen Low-Zeit von 1 Minute bleiben die abgeleiteten Zeiten gültig.
 
-| Normale Low-Zeit | Fehlender Früherkennungs-Default | Fehlender Fenster-Default |
+| Normale Low-Zeit | Abgeleitete Früherkennung | Abgeleitetes Fenster |
 |---|---:|---:|
 | 10 min | 5 min | 2,5 min |
 | 20 min | 10 min | 5 min |
 | 30 min | 15 min | 7,5 min |
 | 60 min | 30 min | 15 min |
 
-## F04 V3 Upgrade und externe Quellen
+## F04 V3: Upgrade und externe Quellen
 
-Wurden die Experteneinstellungen nie gespeichert, gilt jetzt eine Burst-Basis von
-3.500 l/h. Ein gespeicherter Wert bleibt erhalten, auch 2.000 l/h, die 1.1.0 beim
-Speichern der Optionen abgelegt hat. Bitte prüfen. Prüfe den Sicherheitsabstand zu normalem
-Maximalverbrauch. Beim Upgrade werden alte gemeinsame Lerndaten quarantänisiert;
-die effektive Burst-Schwelle kann sinken. Ein tatsächlicher Lern-Upgrade erzeugt
-einen HA-Repair-Hinweis. ACTIVE-Alarme, ACK, Empfänger und Optionen bleiben erhalten.
-Unter Configure können mehrere externe binary_sensor hinzugefügt und verwaltet
-werden. Shutoff-Beitrag je Quelle ist standardmäßig true, External-Reset-Recht
-je Empfänger false. Einzelheiten zu Migration, Home-Zone und defekten Sensoren:
-[F04 V3](F04-V3.md).
+Wurden die Experteneinstellungen nie gespeichert, gilt eine Burst-Basis von 3.500 l/h. Ein gespeicherter Wert bleibt erhalten, auch die 2.000 l/h, die 1.1.0 beim Speichern der Optionen abgelegt hat. Prüfe den Wert und den Sicherheitsabstand zum normalen Maximalverbrauch.
 
-## Upgrade auf 2.0.0
+Beim Upgrade werden alte gemeinsame Lerndaten unter Quarantäne gestellt. Die wirksame Burst-Schwelle kann dadurch sinken. Ein tatsächliches Upgrade der Lerndaten erzeugt einen Reparaturhinweis in Home Assistant. Aktive Alarme, Quittierungen, Empfänger und Optionen bleiben erhalten.
 
-**2.0.0** ist der stabile Stand. Vorher ein vollständiges HA-Backup inklusive
-`.storage/` erstellen (Laufzeitspeicher `.storage/water_leak_detection.runtime.<entry_id>`), in HACS
-auf 2.0.0 aktualisieren, HA neu starten und Browser bzw. Companion App neu laden.
+Unter Konfigurieren kannst du mehrere externe `binary_sensor` hinzufügen und verwalten. Jede Quelle trägt standardmäßig zur Absperranforderung bei. Das Recht, externe Melder zurückzusetzen, ist je Empfänger standardmäßig aus. Einzelheiten zu Migration, Home-Zone und defekten Sensoren stehen unter [F04 V3](F04-V3).
 
-- **Von 1.1.0:** Alte Lerndaten werden quarantänisiert (ein Reparaturhinweis erklärt es; über *Beheben* lassen sich die Quarantäne-Reste löschen und der Hinweis entfernen). Wurden die
-  Experteneinstellungen nie gespeichert, gilt jetzt Burst 3.500 l/h. Ein gespeicherter Wert bleibt
-  erhalten, auch 2.000 l/h, die 1.1.0 beim Speichern der Optionen abgelegt hat. Bitte prüfen. Die Karte über *Karte hinzufügen →
-  Water Leak Guard* einfügen; eine alte manuelle Ressource `/local/water-leak-guard-card.js` entfernen.
-- **Von einer 2.0.0-Beta:** Kopplungen, Empfänger und Wanddisplays bleiben erhalten. Externe
-  Lecksensoren sind nicht mehr ausgeschlossen (F04-FSR-H01 behoben). Unter *Ressourcen* erscheint der
-  Eintrag „water-leak-guard-card loader“; nicht löschen.
+## Upgrade auf die aktuelle Version
 
-Danach `storage_recovery_required` (soll `false` sein) und die Hydraulische Überwachung prüfen.
+Vor dem Update ein vollständiges Backup von Home Assistant erstellen, einschließlich `.storage/` mit dem Laufzeitspeicher `.storage/water_leak_detection.runtime.<entry_id>`. Dann in HACS aktualisieren, Home Assistant neu starten und Browser oder Companion App neu laden.
 
-Die folgenden Upgrade-Abschnitte zu Betas sind historisch.
+- Von 2.0.x oder 3.x: Konfiguration, Entitäten, Kopplungen und Karten bleiben unverändert.
+- Von 1.1.0: Alte Lerndaten werden unter Quarantäne gestellt. Ein Reparaturhinweis („Lerndaten sicher neu gestartet“) erklärt das. Seit 3.1.4 löscht „Beheben“ → „Absenden“ die Quarantäne-Reste und entfernt den Hinweis dauerhaft. Wurden die Experteneinstellungen nie gespeichert, gilt Burst 3.500 l/h (siehe oben). Die Karte fügst du über *Karte hinzufügen → Water Leak Guard* ein. Eine alte manuelle Ressource `/local/water-leak-guard-card.js` entfernst du.
+- Von einer 2.0.0-Beta: Kopplungen, Empfänger und Wanddisplays bleiben erhalten. Externe Lecksensoren sind nicht mehr ausgeschlossen (F04-FSR-H01 behoben). Unter *Ressourcen* erscheint der Eintrag „water-leak-guard-card loader“. Diesen nicht löschen.
+
+Danach `storage_recovery_required` prüfen (soll `false` sein) und die hydraulische Überwachung ansehen.
+
+Die folgenden Abschnitte zu den Betas sind historisch.
 
 ## Upgrade auf Beta.3 und optionale Karte (historisch)
 
-Die Veröffentlichung von 1.2.0-beta.3 installiert nichts in einem laufenden HA.
-Konfiguration und Store sichern, in HACS Beta-/Pre-release-Versionen aktivieren,
-Beta.3 herunterladen und HA neu starten. Danach installierte Version und neue
-Entität **Hydraulische Überwachung** am Integrationsgerät prüfen. Config Entry und
-Runtime-Datei nicht löschen, um eine Sperre zu umgehen.
+Die Veröffentlichung von 1.2.0-beta.3 installierte nichts in einem laufenden Home Assistant. Vorgehen: Konfiguration und Store sichern, in HACS Beta-Versionen aktivieren, Beta.3 herunterladen und Home Assistant neu starten. Danach die installierte Version und die neue Entität „Hydraulische Überwachung“ am Gerät der Integration prüfen. Config Entry und Laufzeitdatei nicht löschen, um eine Sperre zu umgehen.
 
-## Upgrade auf 2.0.0-beta.1 und Dashboard-Karte (historisch; Kopplung und Wanddisplay gelten weiter)
+## Upgrade auf 2.0.0-beta.1 und Dashboard-Karte (historisch, Kopplung und Wanddisplay gelten weiter)
 
-Konfiguration und Store sichern, in HACS Beta-Versionen aktivieren, 2.0.0-beta.1 herunterladen und HA
-neu starten. Die Karte wird danach automatisch geladen: *Karte hinzufügen → Water Leak Guard*. Eine
-früher manuell eingetragene Ressource `/local/water-leak-guard-card.js` und die Datei in `<config>/www/`
-entfernen.
+Vorgehen damals: Konfiguration und Store sichern, in HACS Beta-Versionen aktivieren, 2.0.0-beta.1 herunterladen und Home Assistant neu starten. Die Karte wird danach automatisch geladen (*Karte hinzufügen → Water Leak Guard*). Eine früher manuell eingetragene Ressource `/local/water-leak-guard-card.js` und die Datei in `<config>/www/` entfernen.
 
-Für Alarmaktionen in der Karte beim Empfänger des jeweiligen Geräts die Kopplung wählen:
-*Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte*.
-Standard ist **„👤 Name“** (Benutzer) (jede App-/Browser-Anmeldung dieses HA-Benutzers, übersteht eine
-Neuanmeldung; auch ein Laptop-Browser dieses Benutzers erhält die Rechte, „zuhause“ kommt vom Tracker
-des Empfängers). **„🔑 Name – App/Browser“** koppelt genau eine Anmeldung und hat Vorrang, z. B. für ein iPad mit
-anderen Rechten als das Telefon desselben Benutzers. Das Feld ändert keine andere Einstellung des
-Empfängers; bestehende Kopplungen an eine Anmeldung gelten weiter.
+Für Alarmaktionen in der Karte wählst du beim Empfänger des jeweiligen Geräts die Kopplung: *Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte*.
 
-Ein fest montiertes **Wanddisplay** (z. B. TouchKio) ohne Companion-App wird unter *Konfigurieren →
-Benachrichtigungsempfänger → Wanddisplay hinzufügen* angelegt: Name, Kopplung (Pflicht: ein eigener
-Kiosk-Benutzer ohne Adminrechte, den sonst kein Empfänger nutzt, oder die einzelne Anmeldung des
-Kiosk-Geräts) und die Häkchen „Globales Quittieren“ und „Externer Reset“. Es
-bekommt keine Benachrichtigungen und gilt immer als zuhause. Details:
-[Dashboard-Karte – Wanddisplay](Dashboard-Karte#wanddisplay--touchkio); vollständige Anleitung:
-[Wanddisplay mit TouchKio](Wanddisplay-TouchKio).
-Externe Lecksensoren werden seit 2.0.0 unterstützt (in den Betas ausgeschlossen).
-[Dashboard-Karte](Dashboard-Karte).
+- Standard ist „👤 Name“ (Benutzer). Das gilt für jede App- und Browser-Anmeldung dieses Benutzers und übersteht eine Neuanmeldung. Auch ein Laptop-Browser dieses Benutzers erhält damit die Rechte. „Zuhause“ kommt vom Tracker des Empfängers.
+- „🔑 Name – App/Browser“ koppelt genau eine Anmeldung und hat Vorrang. Das passt zum Beispiel für ein iPad mit anderen Rechten als das Telefon desselben Benutzers.
+
+Das Feld ändert keine andere Einstellung des Empfängers. Bestehende Kopplungen an eine Anmeldung gelten weiter.
+
+Ein fest montiertes Wanddisplay ohne Companion App (zum Beispiel TouchKio) legst du unter *Konfigurieren → Benachrichtigungsempfänger → Wanddisplay hinzufügen* an. Dazu gehören ein Name, die Kopplung und die Häkchen „Globales Quittieren“ und „Externer Reset“. Die Kopplung ist Pflicht: entweder ein eigener Kiosk-Benutzer ohne Adminrechte, den sonst kein Empfänger nutzt, oder die einzelne Anmeldung des Kiosk-Geräts. Ein Wanddisplay bekommt keine Benachrichtigungen und gilt immer als zuhause. Details stehen unter [Dashboard-Karte – Wanddisplay](Dashboard-Karte#wanddisplay--touchkio), die vollständige Anleitung unter [Wanddisplay mit TouchKio](Wanddisplay-TouchKio).
+
+Externe Lecksensoren werden seit 2.0.0 unterstützt. In den Betas waren sie ausgeschlossen.

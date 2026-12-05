@@ -2,265 +2,167 @@
 
 ## Grundsatz
 
-Der Wasserwächter trennt **physische Erkennung** und **menschliche Reaktion**.
+Der Wasserwächter trennt die physische Erkennung von der menschlichen Reaktion.
 
-Eine Quittierung bedeutet ausschließlich:
-
-> Jemand hat den Alarm gesehen und die weitere Benachrichtigung für diesen Ereigniskontext beeinflusst.
-
-Sie bedeutet **nicht**:
-
-> Die Leckage ist beendet.
-
-Deshalb kann eine Leckage nach einer Quittierung weiterhin aktiv angezeigt werden.
+Eine Quittierung bedeutet nur: Jemand hat den Alarm gesehen und die weiteren Benachrichtigungen für dieses Ereignis beeinflusst. Sie bedeutet nicht, dass die Leckage vorbei ist. Deshalb kann eine Leckage nach einer Quittierung weiter als aktiv angezeigt werden.
 
 ---
 
-# 1. Fachliche Alarmstufen
+# 1. Alarmstufen
 
-Die Leckageklassen besitzen folgende fachliche Dringlichkeit:
+Die Leckageklassen haben diese Dringlichkeit:
 
-| Detektor | fachliche Stufe | Charakter |
+| Detektor | Stufe | Charakter |
 |---|---|---|
-| Slow Leak | Hinweis / Notice | klein, aber dauerhaft |
-| Low Flow | Hinweis / Notice | moderat, ungewöhnlich lange |
-| High Flow | Warnung / Warning | hoher, möglicherweise legitimer Verbrauch |
-| Burst Leak | Kritisch / Critical | akute schwere Leckage |
+| Slow Leak | Hinweis (Notice) | klein, aber dauerhaft |
+| Low Flow | Hinweis (Notice) | mäßig, ungewöhnlich lange |
+| High Flow | Warnung (Warning) | hoher, möglicherweise berechtigter Verbrauch |
+| Burst Leak | Kritisch (Critical) | akute schwere Leckage |
 
-## Companion-Transportpriorität
+## Priorität beim Versand an die Companion App
 
-Aktuell erhält insbesondere **Burst Leak** bei entsprechend aktiviertem Empfänger einen Critical-Payload:
+Derzeit bekommt vor allem Burst Leak bei einem entsprechend eingestellten Empfänger eine Critical-Payload:
 
 - iOS: Critical Interruption
-- Android: hohe Priorität / Alarm-Stream
+- Android: hohe Priorität und Alarm-Stream
 - TTL 0
 - Priority high
 
-Die fachlichen Stufen sind wichtiger als ein einzelnes plattformspezifisches Notification-Feld.
+Die Stufen sind wichtiger als ein einzelnes plattformspezifisches Feld der Benachrichtigung.
 
 ---
 
-# 2. Ereignisbezogene Quittierung
+# 2. Quittierung pro Ereignis
 
-Jedes bestätigte Leck erhält eine eigene Event-ID.
-
-Quittierungen gehören immer genau zu dieser Event-ID.
-
-Folge:
+Jedes bestätigte Leck bekommt eine eigene Event-ID. Quittierungen gehören immer genau zu dieser Event-ID. Die Folge:
 
 - Ereignis A wird quittiert.
 - Die physische Situation endet.
 - Später beginnt ein neues Ereignis B.
-- B ist **nicht** automatisch quittiert.
+- B ist nicht automatisch quittiert.
 
-Damit kann eine frühere Quittierung niemals zukünftige Leckagen dauerhaft stummschalten.
+Eine frühere Quittierung kann künftige Leckagen also nie dauerhaft stummschalten.
 
 ---
 
 # 3. Persönliche Stummschaltung
 
-Jeder konfigurierte Benachrichtigungsempfänger kann den aktuellen Alarm für **sein eigenes Gerät** stummschalten.
+Jeder Benachrichtigungsempfänger kann den aktuellen Alarm für sein eigenes Gerät stummschalten. Dieses Gerät bekommt dann für die aktuelle Event-ID keine normalen Folgebenachrichtigungen mehr. Andere Geräte sind davon nicht betroffen.
 
-Wirkung:
+Unverändert bleiben auch der Zustand des Detektors, die Entität des Leckalarms, die Anforderung zum Absperren, andere Empfänger und künftige Event-IDs.
 
-- dieses Gerät erhält für die aktuelle Event-ID keine normalen Folgebenachrichtigungen
-- andere Geräte bleiben unbeeinflusst
+## Warum pro Gerät?
 
-Nicht beeinflusst werden:
-
-- Detektorzustand
-- Leckalarm-Entität
-- Water-Shut-Off-Request
-- andere Empfänger
-- zukünftige Event-IDs
-
-## Warum gerätebezogen?
-
-Eine Person kann mehrere Geräte besitzen.
-
-Außerdem kann ein gemeinsames Tablet von mehreren Personen verwendet werden.
-
-Deshalb ist die Reaktion an den konfigurierten Companion-Empfänger gebunden und nicht pauschal an eine `person.*`-Entität.
+Eine Person kann mehrere Geräte haben, und ein gemeinsames Tablet nutzen oft mehrere Personen. Die Reaktion hängt deshalb am konfigurierten Companion-Empfänger und nicht pauschal an einer `person.*`-Entität.
 
 ---
 
 # 4. Globale Quittierung
 
-Eine globale Quittierung unterdrückt weitere normale Alarmbenachrichtigungen für die **aktuelle Event-ID über alle Empfänger**.
+Eine globale Quittierung unterdrückt weitere normale Alarmbenachrichtigungen für die aktuelle Event-ID bei allen Empfängern. Den Detektor, das Leckereignis und die Anforderung zum Absperren beendet sie nicht.
 
-Sie beendet trotzdem nicht:
+## Autorisierung
 
-- den Detektor
-- das Leckereignis
-- den Water-Shut-Off-Request
+Global quittieren darf ein Empfänger nur, wenn zwei Bedingungen erfüllt sind:
 
-## Autorisierungsregel
-
-Globale Quittierung ist nur zulässig, wenn:
-
-1. der Empfänger dafür konfiguriert wurde und
-2. sein zugeordneter `device_tracker.*` aktuell exakt `home` meldet – oder der Empfänger ein
-   **Wanddisplay** ist: Es hat keinen Tracker und gilt immer als zuhause (siehe
-   [Dashboard-Karte](Dashboard-Karte#wanddisplay--touchkio), Anleitung: [Wanddisplay mit TouchKio](Wanddisplay-TouchKio)). Ein Wanddisplay bekommt keine
-   Benachrichtigungen und kann deshalb auch nicht über eine Benachrichtigung quittieren.
+1. Der Empfänger ist dafür eingerichtet.
+2. Sein zugeordneter `device_tracker.*` meldet gerade genau `home`. Ein Wanddisplay hat keinen Tracker und gilt immer als zuhause (siehe [Dashboard-Karte](Dashboard-Karte#wanddisplay--touchkio) und die Anleitung [Wanddisplay mit TouchKio](Wanddisplay-TouchKio)). Ein Wanddisplay bekommt keine Benachrichtigungen und kann deshalb auch nicht über eine Benachrichtigung quittieren.
 
 ## Zwei Sicherheitsstufen
 
-Die Home-Bedingung wird zweimal berücksichtigt:
+Die Bedingung „zuhause“ wird zweimal geprüft:
 
-### Darstellung
+- Anzeige: Die Schaltfläche „Für alle quittieren“ erscheint nur, wenn das Gerät gerade zuhause ist.
+- Backend: Beim Eingang der Aktion prüft das Backend den Tracker erneut.
 
-Der Button „Für alle quittieren“ wird nur angeboten, wenn das Gerät aktuell zuhause ist.
-
-### Backend
-
-Beim Empfang der Aktion prüft das Backend den Tracker **erneut**.
-
-Die Sichtbarkeit des Buttons gilt nicht als Autorisierung.
+Dass die Schaltfläche sichtbar ist, gilt nicht als Autorisierung.
 
 ---
 
 # 5. Gerät ist nicht zuhause
 
-Ein Gerät außerhalb der Home-Zone darf:
-
-- für sich selbst stummschalten
-
-Es darf nicht:
-
-- global quittieren
-
-Ein trotzdem eintreffender globaler Quittierungsversuch wird abgelehnt und als eigenes Rejected-Event protokolliert.
+Ein Gerät außerhalb der Home-Zone darf sich selbst stummschalten, aber nicht global quittieren. Kommt trotzdem ein Versuch zur globalen Quittierung an, lehnt das Backend ihn ab und protokolliert ein eigenes Rejected-Event.
 
 ## Begründung
 
-Eine globale Quittierung soll sinngemäß ausdrücken:
-
-> Vor Ort ist jemand in einer Position, die Lage zu prüfen bzw. Verantwortung für den aktiven Alarm zu übernehmen.
-
-Ein entferntes Mobilgerät darf diesen Sicherheitsstatus nicht allein setzen.
+Eine globale Quittierung soll ausdrücken: Vor Ort ist jemand, der die Lage prüfen kann und Verantwortung für den aktiven Alarm übernimmt. Ein entferntes Mobilgerät darf diesen Sicherheitsstatus nicht allein setzen.
 
 ---
 
-# 6. Stationäres vertrauenswürdiges Home-Gerät
+# 6. Stationäres vertrauenswürdiges Gerät zuhause
 
-Beispiel:
+Ein Beispiel ist ein iPad, das dauerhaft im Haus bleibt und von mehreren Haushaltsmitgliedern genutzt wird. Es lässt sich als vertrauenswürdiges stationäres Gerät (trusted stationary home device) einrichten.
 
-Ein iPad bleibt dauerhaft im Haus und kann von mehreren Haushaltsmitgliedern verwendet werden.
+Für die globale Quittierung gelten weiter dieselben Voraussetzungen: Der Empfänger darf global quittieren, und sein Tracker meldet `home`.
 
-Es kann als **trusted stationary home device** konfiguriert werden.
-
-Voraussetzungen für globale Quittierung bleiben:
-
-- Empfänger darf global quittieren
-- zugehöriger Tracker ist `home`
-
-Der Status dokumentiert, dass dieses Gerät bewusst als gemeinsames Home-Terminal betrachtet wird.
-
-Die Integration versucht nicht zu erraten, welche Person das Tablet gerade hält.
+Die Einstellung dokumentiert, dass dieses Gerät bewusst als gemeinsames Terminal zuhause gilt. Wer das Tablet gerade in der Hand hält, versucht die Integration nicht zu erraten.
 
 ---
 
 # 7. Rückkehr nach Hause
 
-Ein wichtiges Sonderverhalten ist:
-
-`not_home -> home`
-
-Wenn ein konfiguriertes Gerät nach Hause zurückkehrt und:
-
-- das Leckereignis noch aktiv ist
-- das Ereignis nicht global quittiert wurde
-
-dann wird das Gerät erneut benachrichtigt.
-
-Dabei wird ein persönlicher Mute dieses Geräts für die aktuelle Event-ID entfernt.
+Ein wichtiges Sonderverhalten betrifft den Wechsel `not_home -> home`. Kommt ein eingerichtetes Gerät nach Hause zurück, während das Leckereignis noch aktiv und nicht global quittiert ist, wird es erneut benachrichtigt. Dabei entfällt die persönliche Stummschaltung dieses Geräts für die aktuelle Event-ID.
 
 ## Warum?
 
-Eine Heimkehr verändert den Sicherheitskontext.
-
-Ein Benutzer kann unterwegs bewusst stummgeschaltet haben. Sobald er zuhause ist, ist die aktive Leckage wieder unmittelbar relevant.
-
-Darum gilt:
-
-> Heimkehr ist ein neuer Aufmerksamkeitspunkt.
+Die Heimkehr verändert die Lage. Unterwegs kann jemand bewusst stummgeschaltet haben. Zuhause ist die aktive Leckage wieder unmittelbar relevant. Die Heimkehr ist deshalb ein neuer Moment für Aufmerksamkeit.
 
 ---
 
 # 8. Warum bleibt der Alarm trotz Quittierung sichtbar?
 
-Weil „Alarm sichtbar“ aus dem **Detektorzustand** abgeleitet wird.
-
-Quittierung verändert nur den **Benachrichtigungszustand**.
+Ob ein Alarm sichtbar ist, ergibt sich aus dem Zustand des Detektors. Die Quittierung verändert nur den Zustand der Benachrichtigungen.
 
 Beispiel Slow Leak:
 
-1. 7 l/h liegen 60 Minuten an.
+1. 60 Minuten lang fließen 7 l/h.
 2. Slow Leak wird aktiv.
-3. Benutzer quittiert global.
-4. Pushmeldungen verstummen.
-5. 7 l/h liegen weiterhin an.
+3. Jemand quittiert global.
+4. Die Pushmeldungen verstummen.
+5. Es fließen weiter 7 l/h.
 6. Slow Leak bleibt aktiv.
 7. Erst 10 Minuten unter 3 l/h beenden ihn.
 
-Das gleiche Prinzip gilt für alle vier Klassen mit jeweils eigener Resetbedingung.
+Dasselbe Prinzip gilt für alle vier Klassen, jeweils mit eigener Resetbedingung.
 
 ---
 
-# 9. Ereignisende
+# 9. Ende eines Ereignisses
 
-Wenn der Detektor seine physische Resetbedingung erfüllt:
-
-- wechselt er auf `idle`
-- das Event-Ende wird ausgelöst
-- der gespeicherte Quittierungszustand für diese Event-ID wird entfernt
-
-Beim nächsten Ereignis startet die Quittierungslogik frisch.
+Erfüllt der Detektor seine physische Resetbedingung, wechselt er auf `idle`. Das Ende des Ereignisses wird ausgelöst, und der gespeicherte Quittierungszustand für diese Event-ID wird entfernt. Beim nächsten Ereignis beginnt die Quittierung von vorn.
 
 ---
 
 # 10. Zusammenfassung
 
-| Aktion | Detektor | Push dieses Geräts | Push andere Geräte | Globaler Push | Shut Off |
+| Aktion | Detektor | Push dieses Geräts | Push anderer Geräte | Globaler Push | Shut Off |
 |---|---|---|---|---|---|
 | Persönlich stummschalten | bleibt aktiv | aus | bleibt | bleibt | unverändert |
 | Global quittieren | bleibt aktiv | aus | aus | aus | unverändert |
 | Physische Resetbedingung erfüllt | endet | Ereignis endet | Ereignis endet | Ereignis endet | wird neu berechnet |
 
-## F04 V3: externe Alarme und separater Reset
+## F04 V3: externe Alarme und eigener Reset
 
-Mehrere externe binary_sensor-Quellen erhalten jeweils eine eigene Event-ID und
-eigene Quittierungen. Normales ACK und persönliches Mute beenden weder hydraulische
-noch externe ACTIVE-Alarme und geben keinen Shutoff-Beitrag frei. Der gesonderte
-External Reset verlangt die unabhängige Berechtigung allow_external_reset (false
-als Standard), einen aktuellen Home-Tracker und sämtliche aktuellen Event-,
-Quellen-, Empfänger- und Nonce-Bindungen. trusted_stationary allein reicht nicht.
-Erst erfolgreiches HA-Store-Schreiben setzt genau diese Quelle auf WAITING; sie
-bleibt bis echtem OFF dort, auch nach Neustart. Andere Alarme bleiben erhalten.
-Details und frische Actions nach Restart: [F04 V3](F04-V3.md).
+Mehrere externe `binary_sensor`-Quellen bekommen jeweils eine eigene Event-ID und eigene Quittierungen. Normale Quittierung und persönliche Stummschaltung beenden weder hydraulische noch externe aktive Alarme. Einen Beitrag zur Absperranforderung geben sie auch nicht frei.
+
+Der gesonderte Reset externer Melder (External Reset) verlangt die eigene Berechtigung `allow_external_reset` (standardmäßig aus), einen aktuellen Tracker auf `home` und alle aktuellen Bindungen an Event, Quelle, Empfänger und Nonce. `trusted_stationary` allein reicht nicht. Erst wenn das Schreiben in den Store von Home Assistant gelungen ist, setzt die Integration genau diese Quelle auf WAITING. Dort bleibt sie bis zu einem echten OFF, auch über einen Neustart hinweg. Andere Alarme bleiben erhalten. Einzelheiten und frische Aktionen nach einem Neustart stehen unter [F04 V3](F04-V3).
 
 ## Quittierung und hydraulische Überwachung
 
-Persönlicher Mute und globales ACK ändern weder die Quellenfreigabe noch
-`hydraulic_monitoring_status`. Aktiv/Warten/Gesperrt ist unabhängig davon, ob
-Benachrichtigungen quittiert sind. Persönlicher Mute unterwegs ist kein globales
-ACK; letzteres verlangt weiterhin aktuelle Recipient-Berechtigung und Home-Zone,
-serverseitig geprüft. Ein UI-Button ist keine Autorisierung.
-Hydraulische Alarme haben keinen Lösch- oder Reset-Befehl. Sie enden nach ihren physischen
-Resetregeln; Slow/Low zusätzlich, wenn der Detektor abgeschaltet wird, High Flow, wenn der Bypass
-startet. Burst endet nur physisch. Der gesonderte berechtigte External Reset betrifft ausschließlich
-seine externe Quelle. [Sensor und Kartenbefehle](Home-Assistant-Schnittstellen).
+Persönliche Stummschaltung und globale Quittierung ändern weder die Freigabe der Quelle noch `hydraulic_monitoring_status`. Aktiv, Warten und Gesperrt hängen nicht davon ab, ob Benachrichtigungen quittiert sind. Eine persönliche Stummschaltung unterwegs ist keine globale Quittierung. Diese verlangt weiterhin die aktuelle Berechtigung des Empfängers und die Home-Zone, geprüft auf dem Server. Eine Schaltfläche in der Oberfläche ist keine Autorisierung.
+
+Hydraulische Alarme haben keinen Befehl zum Löschen oder Zurücksetzen. Sie enden nach ihren physischen Resetregeln. Slow und Low enden außerdem, wenn der Detektor ausgeschaltet wird, und High Flow, wenn der Bypass startet. Burst endet nur physisch. Der gesonderte, berechtigte External Reset betrifft ausschließlich seine externe Quelle. Siehe [Sensor und Kartenbefehle](Home-Assistant-Schnittstellen).
 
 ## Quittierung in der Dashboard-Karte
 
-Seit 2.0.0-beta.1 bietet die [Dashboard-Karte](Dashboard-Karte) einem **gekoppelten Gerät** genau die
-Aktionen an, die das Backend gerade erlaubt: persönliches Stummschalten für dieses Gerät (auch
-unterwegs), globale Quittierung (Berechtigung und Device Tracker `home`) und externen Reset
-(Berechtigung und `home`, mit Rückfrage). Die Rechte hängen am Gerät: Ein iPad zuhause kann global
-quittieren, das Telefon desselben Benutzers unterwegs nur sich selbst stummschalten. Nicht gekoppelte
-Geräte sehen nur die Anzeige. Ein gekoppeltes **Wanddisplay** gilt immer als zuhause: Es darf, was seine
-Häkchen erlauben, hat aber kein Stummschalten. Jede Sitzung, die als das Display erkannt wird (bei
-einer Kiosk-Benutzer-Kopplung jede Anmeldung dieses Benutzers), hat diese Rechte
-([Wanddisplay mit TouchKio](Wanddisplay-TouchKio)). Auch in der
-Karte gilt: Quittierung beendet weder Erkennung noch Alarm noch Absperranforderung.
+Die [Dashboard-Karte](Dashboard-Karte) bietet einem gekoppelten Gerät genau die Aktionen an, die das Backend gerade erlaubt:
+
+- persönliches Stummschalten für dieses Gerät, auch unterwegs,
+- globale Quittierung (Berechtigung und Device Tracker auf `home`),
+- Reset externer Melder (Berechtigung und `home`, mit Rückfrage in der Karte).
+
+Die Rechte hängen am Gerät. Ein iPad zuhause kann global quittieren, das Telefon desselben Benutzers unterwegs nur sich selbst stummschalten. Nicht gekoppelte Geräte sehen nur die Anzeige.
+
+Ein gekoppeltes Wanddisplay gilt immer als zuhause. Es darf, was seine Häkchen erlauben, kann sich aber nicht stummschalten. Diese Rechte hat jede Sitzung, die als das Display erkannt wird. Bei einer Kopplung über einen Kiosk-Benutzer ist das jede Anmeldung dieses Benutzers (siehe [Wanddisplay mit TouchKio](Wanddisplay-TouchKio)).
+
+Auch in der Karte gilt: Eine Quittierung beendet weder die Erkennung noch den Alarm noch die Anforderung zum Absperren.

@@ -1,313 +1,179 @@
 # Persistenz und Neustartverhalten
 
-> **Stand: 15. Oktober 2026 – stabiler Release 2.0.0.** Historische Versions-/Korrekturrunden bleiben als solche bezeichnet. F02, F08 und F04 V3 sind implementiert; externe Lecksensoren werden unterstützt (F04-FSR-H01 in 2.0.0 behoben, siehe [F04 V3](F04-V3)).
-
+> Stand: Version 3.1.4 vom 28. November 2026. F02, F08 und F04 V3 sind umgesetzt. Externe Lecksensoren werden unterstützt (F04-FSR-H01 ist seit 2.0.0 behoben, siehe [F04 V3](F04-V3)). Ältere Versions- und Korrekturrunden sind als historisch gekennzeichnet.
 
 ## Ziel
 
-Ein Home-Assistant-Neustart darf einen aktiven Wasserfehler nicht stillschweigend in einen unkritischen Ausgangszustand verwandeln.
-
-Gleichzeitig dürfen unsichere, unvollständige Beobachtungen nicht nach einem Neustart als sichere Evidenz weitergerechnet werden.
+Ein Neustart von Home Assistant darf einen aktiven Wasserfehler nicht stillschweigend in einen harmlosen Ausgangszustand verwandeln. Gleichzeitig dürfen unsichere oder unvollständige Beobachtungen nach einem Neustart nicht als sichere Evidenz weitergerechnet werden.
 
 ---
 
 # 1. Persistenter Store
 
-Jeder Config Entry verwendet einen eigenen Home-Assistant-Store.
+Jeder Config Entry hat einen eigenen Store in Home Assistant mit dem Schlüssel `water_leak_detection.runtime.<entry_id>`. Gespeichert werden unter anderem:
 
-Schlüssel sinngemäß:
+- der Laufzeitzustand der Detection Engine,
+- das Ende des High-Flow-Bypass,
+- die Quittierungszustände,
+- die zugelassenen Lernwerte.
 
-`water_leak_detection.runtime.<entry_id>`
-
-Gespeichert werden unter anderem:
-
-- Detection-Engine-Runtime
-- High-Flow-Bypass-Endzeit
-- Quittierungszustände
-- zugelassene Lernwerte
+Seit 3.0.5 läuft das Speichern auch unter Home Assistant 2026.11. Vorher scheiterte dort jedes Speichern des Laufzeitzustands, weil Home Assistant ein internes Feld von `Store` entfernt hatte. Die hydraulische Überwachung blieb dann mit `provenance_persistence_failed` gesperrt, und auch Quittierungen ließen sich nicht speichern. Seit 3.0.0 läuft die Prüfung des Dateisystems beim Start im Executor, damit langsame Datenträger den Event-Loop nicht blockieren.
 
 ---
 
 # 2. Aktive Detektoren
 
-Bestätigte `active`-Zustände werden persistiert.
-
-Dazu gehören unter anderem:
-
-- Phase
-- Startzeit
-- Erkennungszeit
-- Event-ID
-- Volumenbezug
-- Reset-/Quiet-Kontext
-- Burst-Grund
-
-Damit bleibt ein ernstes Ereignis über einen Neustart erhalten.
+Bestätigte `active`-Zustände werden gespeichert, unter anderem mit Phase, Startzeit, Erkennungszeit, Event-ID, Volumenbezug, Kontext für Ruhe und Reset und dem Grund eines Burst. So bleibt ein ernstes Ereignis über einen Neustart erhalten.
 
 ---
 
 # 3. Monitoring-Zustände
 
-Die Engine kann Runtime-Zustände speichern, behandelt fehlende Messwerte aber konservativ.
+Die Engine kann Laufzeitzustände speichern, behandelt fehlende Messwerte aber vorsichtig. Ist die Quelle nicht verfügbar, bleibt der normale bestätigte Fortschritt im Monitoring von Slow, Low und High derselben Quelle erhalten. Unbestätigte Burst-Kandidaten und die Low-Stabilität werden unterbrochen. Laufende Ruhe- und Resetintervalle werden verworfen.
 
-Wenn die Quelle nicht verfügbar ist:
-
-- normaler bestätigter Slow/Low/High-Monitoring-Fortschritt derselben Quelle bleibt erhalten; unbestätigte Burst-Kandidaten und Low-Stabilität werden unterbrochen
-- laufende Quiet-/Resetintervalle werden verworfen
-
-Warum?
-
-> Zeit ohne Messwert darf weder als Leck-Beweis noch als Null-Durchfluss-Beweis zählen.
+Der Grund: Zeit ohne Messwert darf weder als Beweis für ein Leck noch als Beweis für null Durchfluss zählen.
 
 ---
 
-# 4. Aktive Alarme bei Quellenverlust
+# 4. Aktive Alarme bei Verlust der Quelle
 
-Bereits bestätigte aktive Ereignisse bleiben aktiv.
-
-Ein unbekannter Sensorzustand darf kein aktives Ereignis zurücksetzen.
-
-Das ist die Konsequenz des Grundsatzes:
-
-**unknown != 0 l/h**
+Bereits bestätigte aktive Ereignisse bleiben aktiv. Ein unbekannter Sensorzustand darf kein aktives Ereignis zurücksetzen. Das folgt aus dem Grundsatz: unknown ist nicht 0 l/h.
 
 ---
 
 # 5. High-Flow-Bypass
 
-Gespeichert wird der absolute Endzeitpunkt.
-
-Nach einem Neustart:
-
-- liegt der Zeitpunkt noch in der Zukunft → Bypass wird wiederhergestellt
-- ist er bereits abgelaufen → Bypass bleibt aus
-
-Dadurch kann ein Neustart einen Bypass nicht unbegrenzt verlängern.
+Gespeichert wird der absolute Endzeitpunkt. Liegt er nach einem Neustart noch in der Zukunft, wird der Bypass wiederhergestellt. Ist er abgelaufen, bleibt der Bypass aus. Ein Neustart kann einen Bypass also nicht unbegrenzt verlängern.
 
 ---
 
 # 6. Quittierungen
 
-Der Quittierungszustand wird pro Event-ID gespeichert.
-
-Gespeichert werden:
-
-- globale Quittierung
-- welches Gerät global quittiert hat
-- Zeitpunkt
-- persönliche Mutes
-
-Beim physischen Event-Ende wird der Quittierungszustand dieser Event-ID entfernt.
+Der Quittierungszustand wird pro Event-ID gespeichert: die globale Quittierung, welches Gerät global quittiert hat, der Zeitpunkt und die persönlichen Stummschaltungen. Endet das Ereignis physisch, wird der Quittierungszustand dieser Event-ID entfernt.
 
 ---
 
 # 7. Lernmodell
 
-Persistiert werden ausschließlich bereits zugelassene, abgeschlossene normale Episoden.
-
-Nicht gespeichert wird:
-
-- eine gerade laufende, noch nicht abgeschlossene Lern-Episode
+Gespeichert werden nur bereits zugelassene, abgeschlossene normale Episoden. Eine gerade laufende, noch nicht abgeschlossene Lern-Episode wird nicht gespeichert.
 
 ## Warum?
 
-Eine Episode, die direkt vor einem Neustart oder Sensorausfall abbricht, kann nicht zuverlässig als normal bewertet werden.
-
-Darum wird sie verworfen statt nachträglich „fertiggedacht“.
+Eine Episode, die direkt vor einem Neustart oder Sensorausfall abbricht, lässt sich nicht zuverlässig als normal bewerten. Sie wird deshalb verworfen und nicht nachträglich zu Ende gedacht.
 
 ---
 
 # 8. Volumen nach Ausfallzeiten
 
-Wenn kein Gesamtverbrauchssensor zur Verfügung steht, wird Volumen aus Durchfluss und Zeit integriert.
-
-Nach einer großen Zeitlücke wird die rückwirkende Integration begrenzt.
-
-Damit wird nicht angenommen, dass der letzte bekannte Durchfluss während einer beliebig langen HA-Ausfallzeit unverändert weiterlief.
+Ohne Sensor für den Gesamtverbrauch integriert die Integration das Volumen aus Durchfluss und Zeit. Nach einer großen Zeitlücke wird diese rückwirkende Integration begrenzt. Die Integration nimmt also nicht an, dass der letzte bekannte Durchfluss während eines beliebig langen Ausfalls von Home Assistant unverändert weiterlief.
 
 ---
 
-# 9. Betriebszustand nach Reload
+# 9. Ablauf beim Neuladen
 
-Bei einem Konfigurations-Reload:
+Beim Neuladen der Konfiguration passiert Folgendes:
 
-1. alter Manager wird sauber entladen
-2. aktueller Store wird gespeichert
-3. neuer Manager lädt den Zustand
-4. Quellenlistener und 10-Sekunden-Tick werden neu registriert
-5. aktuelle Quellen werden sofort neu ausgewertet
+1. Der alte Manager wird sauber entladen.
+2. Der aktuelle Store wird gespeichert.
+3. Der neue Manager lädt den Zustand.
+4. Listener für die Quellen und der 10-Sekunden-Tick werden neu registriert.
+5. Die aktuellen Quellen werden sofort neu ausgewertet.
+
+Seit 3.1.0 wendet die Integration eigene Änderungen an den Optionen nur noch einmal an und speichert sie nur einmal.
 
 ---
 
-# 10. Sicherheitsfolgen
+# 10. Folgen für die Sicherheit
 
-Persistenz soll zwei gegensätzliche Fehler vermeiden:
+Die Persistenz soll zwei gegensätzliche Fehler vermeiden:
 
-### Falsch negative Entwarnung
+- Falsche Entwarnung: Ein aktiver Burst darf nach einem Neustart nicht einfach verschwinden.
+- Falsche Evidenz: Ein unvollständig beobachteter Zeitraum darf nicht als vollständiger Beweis für ein Leck oder für das Lernen gelten.
 
-Ein aktiver Burst darf nach Neustart nicht einfach verschwinden.
+Aktive Ereignisse sind deshalb langlebig. Unbestätigte Zeitfenster werden bei fehlender Evidenz dagegen vorsichtig behandelt.
 
-### Falsch positive Evidenz
+## Korrekturrunde 1 (veröffentlicht in 1.0.3, historisch)
 
-Ein unvollständig beobachteter Messzeitraum darf nicht als vollständiger Leak- oder Lernbeweis gelten.
+Sicherheitsübergänge werden mit einer festen Frist von 1 s gespeichert, Updates von Messung und Lernen mit 10 s ab dem ersten vorgemerkten Update. Weitere Samples verschieben die Frist nicht. Blockaden des Event-Loops und Speicherfehler können diese Fristen überschreiten.
 
-Darum sind aktive Events langlebig, unbestätigte Zeitfenster bei fehlender Evidenz dagegen konservativ.
+Pro Event und Empfänger wird gespeichert, dass der Notify-Dienst die Meldung angenommen hat. Nicht verfügbare oder fehlgeschlagene Dienste werden erneut versucht. Quittierungen bleiben wirksam. Ein Absturz zwischen Versand und Speichern kann eine doppelte Meldung verursachen.
 
-## Korrekturrunde 1 (in 1.0.3 veröffentlicht)
+Negative, nicht endliche und veraltete Messungen sind keine Evidenz für Ruhe. `last_reported` unterscheidet neue identische Meldungen von eingefrorenen Zuständen. Die frühere automatische Meldekadenz wurde später entfernt. Die Option 0 setzt heute keine künstliche Grenze für den maximalen Abstand (siehe die aktuellen Regeln unten). Laufzeitintervalle nutzen eine monotone Uhr. Neustarts setzen unbestätigte Intervalle zurück.
 
-Sicherheitsübergänge werden mit einer festen Frist von 1 s gespeichert; Mess-/Lernupdates
-mit 10 s ab dem ersten vorgemerkten Update. Weitere Samples verschieben die Frist nicht.
-Event-Loop-Blockaden und Speicherfehler können diese Fristen überschreiten.
-Pro Event und Empfänger wird die erfolgreiche Annahme durch den Notify-Service persistiert.
-Nicht verfügbare/fehlgeschlagene Dienste werden erneut versucht; Quittierungen bleiben wirksam.
-Ein Absturz zwischen Versand und Speicherung kann eine doppelte Meldung verursachen.
+Ein zurückgesetzter Zähler, ein unplausibler Sprung und ein Quellenwechsel lösen den alten Volumenbezug. Aktive Leckage und Absperranforderung bleiben dabei erhalten. Eingefrorene oder fehlende Gesamtwerte ersetzt die Integration durch Integration des Durchflusses.
 
-Negative, nicht endliche und überalterte Messungen sind keine Ruhe-Evidenz.
-`last_reported` unterscheidet neue identische Meldungen von eingefrorenen Zuständen;
-die frühere automatische Meldekadenz wurde später entfernt: Option 0 setzt heute keine künstliche Max-Gap-Grenze (siehe aktuelle Regeln unten). Laufzeitintervalle
-verwenden eine monotone Uhr; Neustarts setzen unbestätigte Intervalle zurück.
-Zählerreset, unplausibler Sprung und Quellenwechsel lösen den alten Volumenbezug.
-Aktive Leckage und Absperranforderung bleiben dabei erhalten. Eingefrorene oder fehlende
-Totalwerte werden durch Durchflussintegration ersetzt. Die fachlichen Findings
-Auf dem Branch `feature/f02-static-high-flow` ist F02 fachlich geschlossen; diese Änderung ist noch nicht Bestandteil von 1.0.3. F04/F08 und die Rapid-Rise-Definition bleiben für eine separate Spezifikation offen.
+F02 war zur Zeit dieser Runde noch nicht veröffentlicht. Es kam mit Version 1.1.0. F04, F08 und die Definition von Rapid Rise waren damals noch für eine eigene Spezifikation offen.
 
-## Korrekturrunde 2 (in 1.0.3 veröffentlicht)
+## Korrekturrunde 2 (veröffentlicht in 1.0.3, historisch)
 
-Interne Ticks bestätigen weder Detektions- noch Quiet-Intervalle. Neue Meldungen
-werden unabhängig von UTC-Rückstellungen nach State-Identität/Meldung erkannt.
-Einzelne eingefrorene Werte können deshalb keinen Timer allein bestätigen.
-Der historische Kadenz-Anlauf aus Runde 2 wurde in Runde 6 entfernt;
-der aktuelle Mess-Evidenz-Vertrag steht unten. Die Engine-Zeitachse und laufende Bypass-Dauer sind monoton.
-Beim Speichern wird die UTC-Bypassfrist aus der verbleibenden Laufzeit neu projiziert.
-Persistierte aktive Laufzeit zählt Offline-Zeit nicht als bestätigte Laufzeit.
+Interne Ticks bestätigen weder Erkennungs- noch Ruheintervalle. Neue Meldungen erkennt die Integration über die Identität des Zustands und der Meldung, unabhängig von Rücksprüngen der UTC-Zeit. Einzelne eingefrorene Werte können deshalb keinen Timer allein bestätigen. Der historische Anlauf über die Kadenz aus Runde 2 wurde in Runde 6 entfernt. Die aktuelle Regel zur Messevidenz steht unten.
 
-Zählerfortschritt nutzt einen gemeinsamen Referenzzeitraum über mehrere Flow-Reports;
-keine feste 1-Liter-Auflösung wird angenommen. Noch nicht unterstützte positive
-Sprünge bleiben vorgemerkt; eingefrorene Totals blockieren Flow-Integration nicht.
+Die Zeitachse der Engine und die laufende Dauer des Bypass sind monoton. Beim Speichern wird die Frist des Bypass in UTC aus der verbleibenden Laufzeit neu berechnet. Gespeicherte aktive Laufzeit zählt Zeit ohne Verbindung nicht als bestätigte Laufzeit.
 
-Notify-Aufgaben sind pro Event/Empfänger isoliert. Ein normaler Service-Return bedeutet
-HA-Annahme, keine bestätigte Telefonzustellung. Laufende Calls werden nicht nach
-5 Sekunden als fehlgeschlagen abgebrochen und erneut gesendet. Beim Unload unterbrochene
-bereits laufende Übergaben sind unklar und werden nicht automatisch wiederholt.
-Beschädigte Runtime-Felder löschen ein anhand verbleibender Bestätigungsdaten
-klar erkennbares aktives Ereignis nicht. Unbestätigtes Monitoring bleibt verwerfbar.
+Der Fortschritt des Zählers nutzt einen gemeinsamen Referenzzeitraum über mehrere Durchflussmeldungen. Eine feste Auflösung von 1 Liter wird nicht angenommen. Noch nicht belegte positive Sprünge bleiben vorgemerkt. Eingefrorene Gesamtwerte blockieren die Integration des Durchflusses nicht.
 
+Aufgaben für Notify sind pro Event und Empfänger getrennt. Eine normale Rückmeldung des Dienstes heißt, dass Home Assistant die Meldung angenommen hat. Die Zustellung auf dem Telefon ist damit nicht bestätigt. Laufende Aufrufe werden nicht nach 5 Sekunden als fehlgeschlagen abgebrochen und erneut gesendet. Beim Entladen unterbrochene, bereits laufende Übergaben sind unklar und werden nicht automatisch wiederholt. Beschädigte Laufzeitfelder löschen kein aktives Ereignis, das sich an verbleibenden Bestätigungsdaten klar erkennen lässt. Unbestätigtes Monitoring bleibt verwerfbar.
 
-## Korrekturrunde 3 (in 1.0.3 veröffentlicht)
+## Korrekturrunde 3 (veröffentlicht in 1.0.3, historisch)
 
-Die historische Kadenzqualifikation aus Runde 3 wurde in Runde 6 entfernt.
-Interne Ticks zählen weiterhin weder Leak- noch Ruhezeit.
+Die historische Qualifikation über die Kadenz aus Runde 3 wurde in Runde 6 entfernt. Interne Ticks zählen weiterhin weder als Leck- noch als Ruhezeit.
 
-Steuerungsänderungen werden vor der Frischeprüfung angewendet. Deaktivieren von
-Slow/Low und Einschalten des High-Flow-Bypass greifen sofort nach den bestehenden
-Regeln; Burst bleibt unabhängig. Bypass-Ende erzeugt aus einem alten State kein Event.
+Änderungen an Steuerungen wirken vor der Prüfung auf Frische. Das Ausschalten von Slow oder Low und das Einschalten des High-Flow-Bypass greifen sofort nach den bestehenden Regeln. Burst bleibt unabhängig. Das Ende des Bypass erzeugt aus einem alten Zustand kein Event.
 
-Ein verworfener Totalwert braucht für erneute Akzeptanz einen neuen Totalreport
-oder echten Wertfortschritt. Bloßes Flow-Aufholen bestätigt einen eingefrorenen
-Zählersprung nicht. Quantisierte Fortschritte behalten ungenutzte Flow-Evidenz.
-Der Mengenvergleich enthält keinen pauschalen Faktor 1,5 mehr.
+Ein verworfener Gesamtwert braucht für eine erneute Annahme eine neue Meldung des Gesamtwerts oder echten Fortschritt im Wert. Wenn nur der Durchfluss aufholt, bestätigt das einen eingefrorenen Zählersprung nicht. Gestufte Fortschritte behalten ungenutzte Durchfluss-Evidenz. Der Mengenvergleich enthält keinen pauschalen Faktor 1,5 mehr.
 
-Notify-Status und laufende Aufgaben beziehen sich auf Event, Empfänger-ID und den
-konkret verwendeten Notify-Service. Ein unterbrochener alter Service sperrt keinen
-neu konfigurierten Versandweg. Event-Ende cancelt und erwartet nur dessen lokale
-Aufgaben. Bereits an HA übergebene Calls können weiterhin nicht zurückgerufen werden.
+Status und laufende Aufgaben für Notify beziehen sich auf Event, Empfänger-ID und den konkret verwendeten Notify-Dienst. Ein unterbrochener alter Dienst sperrt keinen neu eingerichteten Versandweg. Das Ende eines Events bricht nur dessen lokale Aufgaben ab und wartet nur auf diese. Bereits an Home Assistant übergebene Aufrufe lassen sich weiterhin nicht zurückholen.
 
-Alle vier Klassen restaurieren bestätigte Sicherheitsereignisse nach derselben
-Regel. `reason` ist optional. Neue Stores enthalten redundant `confirmed_active`;
-Altdaten bleiben lesbar. Aktionsunsichere Event-IDs werden ersetzt, ohne eine alte
-Quittierung zu übernehmen. Fehlen in Altdaten sämtliche Bestätigungsinformationen,
-kann daraus kein bestätigtes Ereignis erfunden werden.
+Alle vier Klassen stellen bestätigte Sicherheitsereignisse nach derselben Regel wieder her. `reason` ist optional. Neue Stores enthalten zusätzlich `confirmed_active`. Altdaten bleiben lesbar. Event-IDs mit unsicherem Bezug zu Aktionen werden ersetzt, ohne eine alte Quittierung zu übernehmen. Fehlen in Altdaten alle Bestätigungsinformationen, lässt sich daraus kein bestätigtes Ereignis erfinden.
 
-Lern-Episoden messen Laufzeit monoton. Persistierte Lern-Samples erhalten dagegen
-die echte UTC des Abschlusses; das Rolling Window arbeitet ebenfalls mit realer UTC.
-Wiki-Dateien dieser Runde werden nur lokal gepflegt, nicht veröffentlicht.
+Lern-Episoden messen ihre Laufzeit monoton. Gespeicherte Lern-Samples bekommen dagegen die echte UTC-Zeit ihres Abschlusses. Auch das Rolling Window arbeitet mit echter UTC-Zeit.
 
+## Korrekturrunde 6: feste Regeln für die Messevidenz (veröffentlicht in 1.0.3)
 
-## Korrekturrunde 6: deterministische Mess-Evidenz (in 1.0.3 veröffentlicht)
+Die Integration bewertet frische, gültige Meldungen von Messwerten. Im Automatikbetrieb versucht sie nicht mehr, die Meldekadenz statistisch zu erraten. Erst die zweite Meldung bestätigt das abgeschlossene Intervall. Während des Wartens erzeugen Ticks immer null Sekunden Evidenz. Bestätigte Zeit im Monitoring wird aufsummiert.
 
-Die Integration bewertet frische gültige Messmeldungen. Sie versucht im
-Automatikbetrieb nicht mehr, die Meldekadenz statistisch zu erraten. Erst der
-zweite Report bestätigt das abgeschlossene Intervall; während des Wartens erzeugen
-Ticks immer null Sekunden Evidenz. Bestätigte Monitoring-Zeit wird akkumuliert.
+Die Option „Maximal anrechenbarer Abstand zwischen zwei Messwertmeldungen“ ist optional. 0 heißt: keine künstliche Grenze. Bei einer positiven Grenze zählt Gleichheit noch. Eine größere Lücke fügt null Sekunden hinzu und löscht keinen bisherigen Fortschritt. Weitere normale Intervalle zählen sofort wieder. Die fachlichen Resetregeln bleiben erhalten.
 
-„Maximal anrechenbarer Abstand zwischen zwei Messwertmeldungen“ ist optional:
-0 bedeutet keine künstliche Grenze. Bei einer positiven Grenze zählt Gleichheit;
-eine größere Lücke fügt null Sekunden hinzu und löscht keinen bisherigen Fortschritt.
-Weitere normale Intervalle zählen sofort wieder. Fachliche Resetregeln bleiben erhalten.
+Ein beobachtetes unknown oder unavailable oder ein ungültiger Durchfluss unterbricht die Messkette. Er erzeugt weder Leck- noch Ruhe-Evidenz. Unbestätigte Fenster für Monitoring und Ruhe werden nach den bestehenden Ausfallregeln verworfen. Aktive Lecks bleiben aktiv. Die erste gültige Meldung danach beginnt mit null Evidenz eine neue Messkette.
 
-Beobachtetes unknown/unavailable oder ein ungültiger Flow unterbricht die Messkette
-und erzeugt weder Leak- noch Ruhe-Evidenz. Unbestätigte Monitoring-/Quiet-Fenster
-werden nach den bestehenden Ausfallregeln verworfen; aktive Leaks bleiben aktiv.
-Der erste gültige Report danach startet mit null Evidenz eine neue Messkette.
+Ohne ausdrücklich gesetzten maximalen Abstand lassen sich eine berechtigte langsame Meldekadenz und ein stiller Ausfall der Kommunikation zwischen zwei gültigen Meldungen nicht unterscheiden. Eine spätere gültige Meldung kann deshalb ein langes Intervall bestätigen. Die Grenze wird nie automatisch aus Mustern der Meldungen abgeleitet.
 
-Ohne explizite Max-Gap-Einstellung lassen sich eine legitime langsame Meldekadenz
-und ein stiller Kommunikationsausfall zwischen zwei gültigen Reports nicht
-unterscheiden. Ein späterer gültiger Report kann daher ein langes Intervall bestätigen.
-Die Grenze wird niemals automatisch aus Reportmustern abgeleitet.
+## Upgrade auf F04 V3
 
-## F04 V3 Upgrade
+Seit Beta.3 nutzt die Integration Store- und Lernschema 2 mit atomarer Quarantäne der alten Lerndaten. Aktive Alarme, Quittierungen und Absperranforderung bleiben erhalten. Lebenszyklen externer Quellen, an Generationen gebundene Nonces und getrennte Lernkanäle beschreibt [F04 V3](F04-V3). Ein fehlgeschlagenes Speichern eines Resets gibt keinen Sicherheitsbeitrag frei. Die frühere Roadmap von F04 bleibt als historischer Kontext.
 
-Der veröffentlichte Beta.3-Stand verwendet HA-Store-/Learning-Schema 2 mit atomarer
-Legacy-Learning-Quarantäne. ACTIVE, ACK und Shutoff bleiben erhalten. Externe
-Lifecycles, generationsgebundene Nonces und getrennte Lernkanäle sind beschrieben
-in [F04 V3](F04-V3.md). Ein fehlgeschlagener Reset-Schreibvorgang gibt keinen
-Sicherheitsbeitrag frei. Die frühere F04-Roadmap bleibt historischer Kontext.
+Den Reparaturhinweis „Lerndaten sicher neu gestartet“ erledigst du seit 3.1.4 dauerhaft über „Beheben“ → „Absenden“. Das löscht die gespeicherten Quarantäne-Reste. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.
 
-## Aktueller Startup-/Quellenzustand (Beta.3)
+## Zustand beim Start und der Quelle (seit Beta.3)
 
-Die neue Anzeige wird nicht aus einem früheren „Aktiv“ restauriert, sondern aus
-aktuellen Manager-Entscheidungen neu abgeleitet. Start/Quellenwechsel wartet auf
-eine gültige Messung; eine explizit unverfügbare Quelle oder abgewiesene Messung
-zeigt Gesperrt. Cached/retained/replayed Werte können nach Restart gesperrt sein,
-obwohl zuvor ein Alarm bestätigt war. Dieser ACTIVE-Alarm bleibt erhalten.
+Die Anzeige wird nicht aus einem früheren „Aktiv“ wiederhergestellt. Sie ergibt sich neu aus den aktuellen Entscheidungen des Managers. Nach dem Start oder einem Quellenwechsel wartet sie auf eine gültige Messung. Eine ausdrücklich nicht verfügbare Quelle oder eine abgewiesene Messung zeigt Gesperrt. Zwischengespeicherte, retained oder wiederholte Werte können nach einem Neustart gesperrt sein, auch wenn vorher ein Alarm bestätigt war. Dieser aktive Alarm bleibt erhalten.
 
-Vor Store-I/O wird die tatsächliche Setupzeit erfasst. Nach Restore bindet
-`MqttProvenance.bind_startup()` die Grenze einmal an das Maximum aus gespeicherter
-Grenze und Setupbeginn. Neue Quellengenerationen werden ebenfalls explizit
-initialisiert. Die Prüfzeit des ersten Reports verschiebt die Grenze nicht.
-Retained, Replay, Out-of-Order, Zukunft, Messalter, echte Unterbrechungen und
-Persistenzfehler bleiben geschützt. Erster gültiger Report: null Sekunden;
-interne Ticks erzeugen weder Verbrauchs- noch Ruhe-Evidenz.
+Vor dem Zugriff auf den Store erfasst die Integration die tatsächliche Setupzeit. Nach dem Wiederherstellen bindet `MqttProvenance.bind_startup()` die Grenze einmal an das Maximum aus gespeicherter Grenze und Setupbeginn. Neue Generationen von Quellen werden ebenfalls ausdrücklich initialisiert. Die Prüfzeit der ersten Meldung verschiebt die Grenze nicht. Schutz besteht weiter gegen retained Nachrichten, Wiederholungen, falsche Reihenfolge, Zeitstempel aus der Zukunft, zu alte Messungen, echte Unterbrechungen und Fehler beim Speichern. Die erste gültige Meldung liefert null Sekunden. Interne Ticks erzeugen weder Verbrauchs- noch Ruhe-Evidenz.
 
-Aktuelle Round7-Regel: Normaler bestätigter Slow/Low/High-Monitoring-Fortschritt
-bleibt bei Unterbrechung derselben Quelle erhalten; Quiet-Fenster, Low-Stabilität
-und unbestätigte Burst-Kandidaten werden unterbrochen. Ein tatsächlicher
-Quellenwechsel verwirft unbestätigten Fortschritt, übernimmt aber keine Entwarnung
-für bestätigte ACTIVE-Alarme. [Diagnose](Troubleshooting). Die historischen
-Korrekturrunden oben sind keine abweichende aktuelle Kadenz- oder Resetregel.
+Seit 3.1.0 zählt eine MQTT-Messung nicht mehr als Beobachtungslücke, wenn der 10-Sekunden-Takt in ihr Speichern fällt.
+
+Aktuelle Regel seit Round7: Der normale bestätigte Fortschritt im Monitoring von Slow, Low und High bleibt bei einer Unterbrechung derselben Quelle erhalten. Ruhefenster, Low-Stabilität und unbestätigte Burst-Kandidaten werden unterbrochen. Ein tatsächlicher Quellenwechsel verwirft unbestätigten Fortschritt, gibt aber für bestätigte aktive Alarme keine Entwarnung (siehe [Diagnose](Troubleshooting)). Die historischen Korrekturrunden oben enthalten keine abweichende aktuelle Regel für Kadenz oder Reset.
 
 ## Vom Benutzer bestätigter Hydrus-Neustarttest
 
-Am **14. Oktober 2026** wurde Home Assistant mit **installierter 1.2.0-beta.3**
-und einem **realen Hydrus-Wasserzähler** neu gestartet. Der Benutzer bestätigte:
+Am 14. Oktober 2026 wurde Home Assistant mit installierter 1.2.0-beta.3 und einem echten Hydrus-Wasserzähler neu gestartet. Der Benutzer bestätigte:
 
 | Prüfung | Beobachtung |
 |---|---|
-| Fehlalarm beim Neustart | Keiner |
-| Home-Assistant-Reparaturmeldung | Keine |
-| Hydraulische Überwachung | Zunächst 11 Sekunden „Gesperrt“ |
-| Anschließender Zustand | Automatisch „Aktiv“ |
+| Fehlalarm beim Neustart | keiner |
+| Reparaturmeldung in Home Assistant | keine |
+| Hydraulische Überwachung | zunächst 11 Sekunden „Gesperrt“ |
+| Zustand danach | automatisch „Aktiv“ |
 | MQTT-Messherkunft | `verified_original_measurement` |
 
-**Dieser konkrete Neustarttest wurde erfolgreich bestanden.** Die vorübergehende
-Sperre ist mit der sicherheitsgerichteten Freigabe vereinbar; die Quelle wurde
-anschließend automatisch für hydraulische Erkennung freigegeben. Das ist ein
-Benutzerbefund, kein von Codex selbst ausgeführter Hardwaretest. Keine zusätzlichen
-Payloads, Logeinträge oder technischen Ablehnungsgründe werden daraus erfunden.
+Dieser Neustarttest wurde bestanden. Die kurze Sperre passt zur vorsichtigen Freigabe. Danach gab die Integration die Quelle automatisch für die hydraulische Erkennung frei. Das ist ein Befund des Benutzers und kein Hardwaretest, den Codex selbst ausgeführt hat. Zusätzliche Payloads, Logeinträge oder technische Ablehnungsgründe werden daraus nicht abgeleitet.
 
-Die 11 Sekunden sind ein beobachteter Einzelwert, **keine garantierte Startdauer**.
-Nicht sämtliche Neustart-, Funk-, Replay-, MQTT-Ausfall- oder Recovery-Szenarien
-wurden damit geprüft. Vorhandene Schutz-/Resetregeln bleiben uneingeschränkt.
+Die 11 Sekunden sind ein einzelner beobachteter Wert und keine garantierte Startdauer. Nicht alle Szenarien für Neustart, Funk, Wiederholung, MQTT-Ausfall und Wiederherstellung wurden damit geprüft. Die vorhandenen Regeln für Schutz und Reset gelten unverändert.
 
-Die Anzeige **Hydraulische Überwachung** beschreibt die Betriebsfreigabe:
+Die Anzeige „Hydraulische Überwachung“ beschreibt die Betriebsfreigabe:
 
-- **Aktiv** (`active`): gültige hydraulische Messwerte dürfen verarbeitet werden.
-- **Warte auf Messung** (`waiting_for_measurement`): nach Start/Quellenwechsel
-  fehlt die erste gültige Messung, ohne ausdrücklich festgestellte Sperre.
-- **Gesperrt** (`blocked`): die Quelle/Auswertung ist ausgeschlossen; Attribute
-  geben den konkreten Grund an. Die Entität bleibt bei laufender Integration sichtbar.
+- Aktiv (`active`): Gültige hydraulische Messwerte dürfen verarbeitet werden.
+- Warte auf Messung (`waiting_for_measurement`): Nach Start oder Quellenwechsel fehlt die erste gültige Messung. Eine Sperre wurde nicht ausdrücklich festgestellt.
+- Gesperrt (`blocked`): Quelle oder Auswertung ist ausgeschlossen. Die Attribute nennen den Grund. Die Entität bleibt sichtbar, solange die Integration läuft.
 
-Dies ist nicht der Alarmzustand: „Kein Alarm“ beweist keine aktive Überwachung,
-und Gesperrt ist weder ein Leckalarm noch ein ACK oder physischer Reset. Ein vor
-Quellenverlust bestätigter ACTIVE-Alarm mit Shutoff-Beitrag bleibt nach seinen
-bestehenden Regeln bestehen. [Diagnose](Troubleshooting).
+Das ist nicht der Alarmzustand. „Kein Alarm“ beweist keine aktive Überwachung, und Gesperrt ist weder ein Leckalarm noch eine Quittierung oder ein physischer Reset. Ein vor dem Verlust der Quelle bestätigter aktiver Alarm mit Beitrag zur Absperrung bleibt nach seinen bestehenden Regeln bestehen (siehe [Diagnose](Troubleshooting)).

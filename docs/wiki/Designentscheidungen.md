@@ -1,401 +1,239 @@
 # Designentscheidungen und Sicherheitsinvarianten
 
-Diese Seite dokumentiert die wichtigsten Architekturentscheidungen des Wasserwächters und deren Begründung.
-
-Sie ist bewusst nicht nur eine Beschreibung des aktuellen Codes, sondern ein **Entscheidungsprotokoll**.
-
-Änderungen an diesen Punkten sollten als bewusste Produkt-/Sicherheitsentscheidung behandelt werden.
+Diese Seite hält die wichtigsten Architekturentscheidungen des Wasserwächters und ihre Begründung fest. Sie ist ein Entscheidungsprotokoll und beschreibt nicht nur den aktuellen Code. Wer einen dieser Punkte ändert, trifft damit eine bewusste Entscheidung über Produkt und Sicherheit.
 
 ---
 
-# 1. Vier getrennte Detektoren statt eines universellen Grenzwerts
+# 1. Vier getrennte Detektoren statt eines gemeinsamen Grenzwerts
 
-## Entscheidung
+Entscheidung: Slow Leak, Low Flow, High Flow und Burst Leak haben getrennte Zustandsautomaten.
 
-Slow Leak, Low Flow, High Flow und Burst Leak besitzen getrennte Zustandsautomaten.
-
-## Begründung
-
-Die physikalischen Muster unterscheiden sich fundamental:
-
-- klein + dauerhaft
-- moderat + ungewöhnlich lange
-- hoch + potenziell legitim
-- extrem / sehr schnell ansteigend
-
-Ein einziger Schwellwert mit verschiedenen Severity-Stufen würde diese Semantik nicht ausreichend abbilden.
+Begründung: Die physikalischen Muster sind grundverschieden: klein und dauerhaft, mäßig und ungewöhnlich lange, hoch und möglicherweise berechtigt, extrem oder sehr schnell steigend. Ein einziger Schwellwert mit mehreren Schweregraden würde das nicht ausreichend abbilden.
 
 ---
 
-# 2. Slow und Low besitzen statische fachliche Bänder
+# 2. Slow und Low haben statische Bänder
 
-## Entscheidung
+Entscheidung: Das adaptive Lernmodell verändert die Grenzen von Slow und Low nicht.
 
-Das adaptive Lernmodell verändert nicht die grundlegenden Slow-/Low-Grenzen.
-
-## Begründung
-
-Ein gelerntes hohes Haushaltsmaximum darf nicht dazu führen, dass ein sehr hoher Verbrauch plötzlich als Low Flow interpretiert wird.
-
-Adaptive Haushaltsnormalität ist vor allem für Burst relevant.
+Begründung: Ein gelerntes hohes Maximum des Haushalts darf nicht dazu führen, dass ein sehr hoher Verbrauch plötzlich als Low Flow gilt. Adaptive Normalität ist vor allem für Burst wichtig.
 
 ---
 
-# 3. Ein bestätigter Slow Leak wird nicht durch höheren Verbrauch gelöscht
+# 3. Höherer Verbrauch löscht keinen bestätigten Slow Leak
 
-## Entscheidung
+Entscheidung: Ein aktiver Slow Leak endet nur, wenn der Durchfluss lange genug unter seiner Resetgrenze liegt.
 
-Nach Aktivierung endet Slow Leak nur durch ausreichend lange Unterschreitung seiner Resetgrenze.
-
-## Begründung
-
-Ein zusätzlicher Verbraucher beseitigt die kleine Leckage nicht.
-
-Hoher Verbrauch ist kein Beweis für Reparatur.
+Begründung: Ein zusätzlicher Verbraucher beseitigt das kleine Leck nicht. Hoher Verbrauch beweist keine Reparatur.
 
 ---
 
 # 4. Low Flow braucht echte Ruhe
 
-## Entscheidung
+Entscheidung: Kurze Einbrüche des Durchflusses setzen Low Flow nicht sofort zurück.
 
-Kurze Durchflussabfälle resetten Low Flow nicht sofort.
-
-## Begründung
-
-Normale Haushaltssituationen besitzen Unterbrechungen.
-
-Erst eine zusammenhängende Ruhephase zeigt zuverlässig, dass die relevante Nutzung beendet ist.
+Begründung: Normale Nutzung im Haushalt hat Unterbrechungen. Erst eine zusammenhängende Ruhephase zeigt zuverlässig, dass die Nutzung beendet ist.
 
 ---
 
 # 5. High Flow ist verdächtig, aber nicht automatisch ein Leck
 
-## Entscheidung
+Entscheidung: High Flow verknüpft die Schwelle mit Dauer oder Volumen und hat einen Bypass.
 
-High Flow kombiniert Schwelle mit Dauer bzw. Volumen und besitzt einen Bypass.
-
-## Begründung
-
-Sehr hoher Wasserverbrauch kann geplant und legitim sein.
-
-Ein sofortiger Alarm allein durch 600 l/h würde zu unnötigen Fehlalarmen führen.
+Begründung: Sehr hoher Verbrauch kann geplant und berechtigt sein. Ein sofortiger Alarm allein wegen 600 l/h würde unnötige Fehlalarme auslösen.
 
 ---
 
-# 6. Burst ist von High Flow unabhängig
+# 6. Burst ist unabhängig von High Flow
 
-## Entscheidung
+Entscheidung: Burst hat eine eigene absolute und dynamische Erkennung.
 
-Burst besitzt eine eigene absolute und dynamische Erkennung.
-
-## Begründung
-
-Ein Rohrbruch ist eine andere Risikoklasse als „lange viel Wasser“.
-
-Er muss auch dann erkannt werden, wenn High Flow absichtlich unterdrückt ist.
+Begründung: Ein Rohrbruch ist eine andere Risikoklasse als „lange viel Wasser“. Er muss auch erkannt werden, wenn High Flow absichtlich unterdrückt ist.
 
 ---
 
-# 7. High-Flow-Bypass darf Burst niemals unterdrücken
+# 7. Der High-Flow-Bypass unterdrückt Burst nie
 
-## Entscheidung
+Entscheidung: Burst kennt den High-Flow-Bypass nicht.
 
-Burst kennt den High-Flow-Bypass nicht.
-
-## Begründung
-
-Beispiel Poolbefüllung:
-
-Hoher Grundverbrauch ist erlaubt, aber ein gleichzeitig platzender Schlauch muss weiterhin erkannt werden.
-
-Diese Regel ist eine Sicherheitsinvariante.
+Begründung: Beim Befüllen eines Pools ist hoher Grundverbrauch erlaubt. Ein gleichzeitig platzender Schlauch muss trotzdem erkannt werden. Diese Regel ist eine Sicherheitsinvariante.
 
 ---
 
-# 8. Bypass läuft automatisch ab
+# 8. Der Bypass läuft automatisch ab
 
-## Entscheidung
+Entscheidung: Der High-Flow-Bypass hat immer ein zeitliches Ende.
 
-High-Flow-Bypass besitzt immer eine zeitliche Endbedingung.
-
-## Begründung
-
-Ein vergessener permanenter Bypass würde die Schutzwirkung dauerhaft reduzieren.
+Begründung: Ein vergessener dauerhafter Bypass würde den Schutz dauerhaft schwächen.
 
 ---
 
-# 9. Detection, Alarmierung, Quittierung und Shut Off sind getrennt
+# 9. Erkennung, Alarmierung, Quittierung und Shut Off sind getrennt
 
-## Entscheidung
+Entscheidung: Es gibt vier getrennte Konzepte: physische Erkennung, Benachrichtigung, Quittierung und Absperranforderung.
 
-Vier getrennte Konzepte:
-
-1. physische Erkennung
-2. Benachrichtigung
-3. Quittierung
-4. Absperranforderung
-
-## Begründung
-
-„Ich habe die Meldung gesehen“ ist nicht dasselbe wie „das Wasserproblem ist beendet“.
-
-Diese Trennung verhindert, dass UI-Aktionen physische Sicherheitszustände versehentlich löschen.
+Begründung: „Ich habe die Meldung gesehen“ ist etwas anderes als „Das Wasserproblem ist vorbei“. Die Trennung verhindert, dass Aktionen in der Oberfläche versehentlich physische Sicherheitszustände löschen.
 
 ---
 
 # 10. Quittierung löscht keinen Detektor
 
-## Entscheidung
+Entscheidung: Persönliche Stummschaltung und globale Quittierung ändern keine Phase eines Detektors.
 
-Personal Mute und globale Quittierung verändern keine Detector-Phase.
-
-## Begründung
-
-Der Sensorzustand entscheidet, wann ein Ereignis beendet ist.
-
-Der Benutzer entscheidet nur über Alarmkommunikation.
+Begründung: Wann ein Ereignis endet, entscheidet der Sensorzustand. Der Benutzer entscheidet nur über die Kommunikation des Alarms.
 
 ---
 
-# 11. Quittierung löscht keinen Water-Shut-Off-Request
+# 11. Quittierung löscht keine Absperranforderung
 
-## Entscheidung
+Entscheidung: Shut Off wird ausschließlich aus den aktiven Detektoren und ihrer Zuordnung berechnet.
 
-Shut Off wird ausschließlich aus aktiven Detektoren und ihrer Mapping-Konfiguration berechnet.
-
-## Begründung
-
-Eine Benachrichtigungsaktion darf keine sicherheitskritische Absperrentscheidung zurücknehmen.
+Begründung: Eine Aktion in einer Benachrichtigung darf keine sicherheitskritische Absperrung zurücknehmen.
 
 ---
 
 # 12. Alarme bleiben bis zur physischen Resetbedingung stehen
 
-## Entscheidung
-
-Jeder Detektor besitzt eine eigene Resetbedingung.
+Entscheidung: Jeder Detektor hat eine eigene Resetbedingung.
 
 | Detektor | Reset |
 |---|---|
-| Slow | <3 l/h für 10 min |
-| Low | <20 l/h für 3 min |
-| High | <100 l/h für 5 min |
-| Burst | <500 l/h für 60 s |
+| Slow | unter 3 l/h für 10 min |
+| Low | unter 20 l/h für 3 min |
+| High | unter 100 l/h für 5 min |
+| Burst | unter 500 l/h für 60 s |
 
-High Flow kann zusätzlich bewusst per High-Flow-Bypass beendet/unterdrückt werden.
+High Flow lässt sich zusätzlich bewusst über den High-Flow-Bypass beenden oder unterdrücken.
 
-## Begründung
-
-Ein einzelner kurzer Messwert unterhalb einer Schwelle ist keine ausreichende Entwarnung.
-
-Je gefährlicher die Klasse, desto klarer muss die Entwarnung sein.
+Begründung: Ein einzelner kurzer Messwert unter einer Schwelle reicht als Entwarnung nicht. Je gefährlicher die Klasse, desto eindeutiger muss die Entwarnung sein.
 
 ---
 
-# 13. Unknown / unavailable ist niemals Null
+# 13. Unknown und unavailable sind nie null
 
-## Entscheidung
+Entscheidung: Fehlende Sensorwerte gelten nicht als 0 l/h.
 
-Fehlende Sensorwerte werden nicht als 0 l/h behandelt.
-
-## Begründung
-
-Sonst könnte ein Sensorausfall:
-
-- aktive Alarme resetten
-- Quiet-Zeiten erfüllen
-- falsche Lernwerte erzeugen
-
-Unbekannte Evidenz bleibt unbekannt.
+Begründung: Sonst könnte ein Sensorausfall aktive Alarme zurücksetzen, Ruhezeiten erfüllen und falsche Lernwerte erzeugen. Unbekannte Evidenz bleibt unbekannt.
 
 ---
 
-# 14. Monitoring darf bei Quellenverlust nicht weiterlaufen
+# 14. Monitoring läuft bei Verlust der Quelle nicht weiter
 
-## Entscheidung
+Entscheidung: Noch unbestätigte Zeit im Monitoring wird verworfen, wenn die Quelle ausfällt.
 
-Noch unbestätigte Monitoring-Zeit wird bei Quellenverlust verworfen.
-
-## Begründung
-
-Ohne Messwert darf keine Detektionszeit gesammelt werden.
-
-Aktive Ereignisse bleiben dagegen bestehen.
+Begründung: Ohne Messwert darf keine Erkennungszeit gesammelt werden. Aktive Ereignisse bleiben dagegen bestehen.
 
 ---
 
-# 15. Event-ID pro physischem Ereignis
+# 15. Eine Event-ID pro physischem Ereignis
 
-## Entscheidung
+Entscheidung: Jede bestätigte Aktivierung bekommt eine neue, eindeutige Event-ID.
 
-Jede bestätigte Aktivierung erhält eine neue eindeutige Event-ID.
-
-## Begründung
-
-Quittierungen müssen an ein konkretes Ereignis gebunden sein.
-
-Ein neuer Vorfall darf nicht wegen einer alten Quittierung stumm bleiben.
+Begründung: Quittierungen müssen an ein bestimmtes Ereignis gebunden sein. Ein neuer Vorfall darf nicht wegen einer alten Quittierung stumm bleiben.
 
 ---
 
-# 16. Quittierung ist gerätebezogen
+# 16. Quittierung gilt pro Gerät
 
-## Entscheidung
+Entscheidung: Empfänger sind einzelne Companion-Geräte mit eigenem Token und Tracker.
 
-Empfänger sind konkrete Companion-Geräte mit eigenem Token und Tracker.
-
-## Begründung
-
-Eine Person kann mehrere Geräte besitzen; ein gemeinsames Tablet kann von mehreren Personen verwendet werden.
-
-Gerätekontext ist für die Reaktion zuverlässiger als nur `person.*`.
+Begründung: Eine Person kann mehrere Geräte haben, und ein gemeinsames Tablet nutzen oft mehrere Personen. Der Gerätekontext ist für die Reaktion verlässlicher als nur `person.*`.
 
 ---
 
-# 17. Globale Quittierung nur bei Home-Kontext
+# 17. Globale Quittierung nur zuhause
 
-## Entscheidung
+Entscheidung: Das Backend akzeptiert eine globale Quittierung nur, wenn der zugeordnete Tracker `home` meldet.
 
-Ein globales Acknowledge wird im Backend nur akzeptiert, wenn der zugeordnete Tracker `home` meldet.
-
-## Begründung
-
-Globales Quittieren soll eine stärkere Aussage sein als „Push unterwegs gelesen“.
-
-Die Berechtigung wird im Backend geprüft; der UI-Button allein reicht nicht.
+Begründung: Globales Quittieren soll mehr aussagen als „Push unterwegs gelesen“. Die Berechtigung prüft das Backend. Die Schaltfläche in der Oberfläche allein reicht nicht.
 
 ---
 
-# 18. Heimkehr erzeugt neue Aufmerksamkeit
+# 18. Die Heimkehr weckt neue Aufmerksamkeit
 
-## Entscheidung
+Entscheidung: Kehrt ein Empfänger bei einem aktiven, nicht global quittierten Ereignis nach Hause zurück, wird er erneut benachrichtigt. Seine persönliche Stummschaltung entfällt.
 
-Kehrt ein Empfänger bei aktivem, nicht global quittiertem Ereignis nach Hause zurück, wird er erneut benachrichtigt und ein persönlicher Mute wird gelöscht.
-
-## Begründung
-
-Die Relevanz eines Wasserproblems ändert sich deutlich, sobald der Benutzer wieder vor Ort ist.
+Begründung: Ein Wasserproblem wird deutlich wichtiger, sobald der Benutzer wieder vor Ort ist.
 
 ---
 
-# 19. Lernen ist kontinuierlich
+# 19. Lernen läuft kontinuierlich
 
-## Entscheidung
+Entscheidung: Statt eines einmaligen Kalibrierungsfensters gibt es ein Rolling Window.
 
-Kein einmaliges Kalibrierungsfenster, sondern Rolling Window.
-
-## Begründung
-
-Haushaltsverhalten ist saisonal und verändert sich langfristig.
+Begründung: Das Verhalten im Haushalt ändert sich mit den Jahreszeiten und auf lange Sicht.
 
 ---
 
 # 20. Verdächtige Ereignisse dürfen sich nicht selbst normalisieren
 
-## Entscheidung
+Entscheidung: Verdacht auf High oder Burst, aktive Alarme und Episoden mit Bypass fließen nicht ins normale Lernen ein.
 
-High-/Burst-Verdacht, aktive Alarme und Bypass-Episoden werden aus dem normalen Lernen ausgeschlossen.
-
-## Begründung
-
-Ein Schutzsystem darf seine Alarmgrenze nicht nach oben verschieben, weil es wiederholt gefährliche Zustände gesehen hat.
+Begründung: Ein Schutzsystem darf seine Alarmgrenze nicht anheben, weil es wiederholt gefährliche Zustände gesehen hat.
 
 ---
 
-# 21. Niedrige Learning Confidence darf Schutz nicht verschlechtern
+# 21. Geringe Lernzuverlässigkeit darf den Schutz nicht schwächen
 
-## Entscheidung
+Entscheidung: `insufficient` hebt die Burst-Grenze nicht an, `learning` wirkt nur gedämpft. Die High-Grenze ist ohnehin statisch (F02).
 
-`insufficient` hebt High-/Burst-Grenzen nicht an.
-
-`learning` wirkt nur gedämpft.
-
-## Begründung
-
-Wenige Daten dürfen kein starkes Vertrauen vortäuschen.
+Begründung: Wenige Daten dürfen kein großes Vertrauen vortäuschen.
 
 ---
 
-# 22. Hydraulik ist Plausibilitätsgrenze, keine Wahrheit
+# 22. Hydraulik ist eine Plausibilitätsgrenze, keine Wahrheit
 
-## Entscheidung
+Entscheidung: Rohrdurchmesser und statischer Druck begrenzen adaptive Schwellen. Ein exaktes physikalisches Maximum legen sie nicht fest.
 
-Rohrdurchmesser und statischer Druck begrenzen adaptive Schwellen, definieren aber kein exaktes physisches Maximum.
-
-## Begründung
-
-Reale Flüsse hängen von vielen nicht bekannten Installationsparametern ab.
+Begründung: Der reale Durchfluss hängt von vielen unbekannten Größen der Installation ab.
 
 ---
 
-# 23. Water Shut Off ist ein Backend-Request, keine harte Aktorkopplung
+# 23. Water Shut Off ist eine Anforderung, keine feste Kopplung an Aktoren
 
-## Entscheidung
+Entscheidung: Die Integration gibt eine Anforderung aus. Die Automation für das reale Ventil liegt außerhalb.
 
-Die Integration gibt einen Request aus; die reale Ventilautomation ist extern.
-
-## Begründung
-
-- unterschiedliche Hardware
-- explizites Opt-in
-- testbare Trennung von Erkennung und Aktorik
-- keine versteckte physische Aktion
+Begründung: Die Hardware ist unterschiedlich, die Absperrung soll ausdrücklich eingeschaltet werden, Erkennung und Aktorik sollen getrennt testbar sein, und es soll keine versteckte physische Aktion geben.
 
 ---
 
-# 24. Home-Assistant-native Mechanismen bevorzugen
+# 24. Mechanismen von Home Assistant bevorzugen
 
-## Entscheidung
+Entscheidung: Config Flow, Options Flow, Entitäten, Events, Aktionen und die Mechanismen der Companion App werden so genutzt, wie Home Assistant sie vorsieht.
 
-Config Flow, Options Flow, Entitäten, Events, Aktionen und Companion-Mechanismen werden nativ verwendet.
-
-## Begründung
-
-Die Integration soll ohne spezielle Frontend-Karte vollständig funktionsfähig bleiben.
+Begründung: Die Integration soll auch ohne die Dashboard-Karte voll funktionieren.
 
 ---
 
-# 25. Deutsche UI folgt der HA-Sprache
+# 25. Die deutsche Oberfläche folgt der Sprache von Home Assistant
 
-## Entscheidung
+Entscheidung: Deutsch wird nicht fest für alle erzwungen. Home Assistant entscheidet anhand seiner eingestellten Sprache.
 
-Deutsch wird nicht hart als globale Sprache erzwungen.
-
-Home Assistant entscheidet anhand seiner konfigurierten Sprache.
-
-## Begründung
-
-Das entspricht dem HA-Übersetzungsmodell und erlaubt gleichzeitig vollständige deutsche Nutzung und englischen Fallback.
+Begründung: Das entspricht dem Übersetzungsmodell von Home Assistant. Gleichzeitig ist eine vollständig deutsche Nutzung möglich, mit Englisch als Ausweichsprache.
 
 ---
 
-# 26. Zusammenfassung der nicht verhandelbaren Regeln
+# 26. Die nicht verhandelbaren Regeln
 
-1. Burst unabhängig von High.
-2. High-Bypass unterdrückt Burst niemals.
+1. Burst ist unabhängig von High.
+2. Der High-Bypass unterdrückt Burst nie.
 3. Erkennung, Benachrichtigung, Quittierung und Shut Off bleiben getrennt.
-4. Quittierung bedeutet nicht „Leck beendet“.
-5. Shut Off ist unabhängig vom Acknowledge.
+4. Quittierung heißt nicht „Leck beendet“.
+5. Shut Off ist unabhängig von der Quittierung.
 6. Slow und Low können optional Shut Off anfordern.
-7. Globale Quittierung wird backendseitig autorisiert.
-8. Away-Gerät kann nur sich selbst stummschalten.
-9. Home-Gerät kann bei Berechtigung global quittieren.
-10. Heimkehr kann erneut alarmieren.
-11. Lernen ist kontinuierlich.
+7. Das Backend autorisiert die globale Quittierung.
+8. Ein Gerät unterwegs kann nur sich selbst stummschalten.
+9. Ein Gerät zuhause kann mit Berechtigung global quittieren.
+10. Die Heimkehr kann erneut alarmieren.
+11. Lernen läuft kontinuierlich.
 12. Verdächtige Ereignisse werden nicht automatisch normal.
-13. Integration funktioniert vollständig ohne Custom Card.
-14. Unknown wird niemals als Null interpretiert.
+13. Die Integration funktioniert vollständig ohne die Karte.
+14. Unknown gilt nie als null.
 
 ## F04 V3: ausdrücklich begrenzte Ergänzungen
 
-Die oben beschriebenen physischen Resetbedingungen bleiben für hydraulische
-Detektoren bindend. Externe Quellen ergänzen einen ausdrücklich autorisierten,
-Home-gebundenen External Reset mit persistierendem WAITING bis OFF; normales ACK
-ist weiterhin ausschließlich eine Benachrichtigungsaktion. Quellenersatz darf
-keinen fremden Lifecycle, keine Event-ID und keinen Reset-Nonce übernehmen.
-High-Peaks werden getrennt im Langzeitkanal bestätigt und wirken ausschließlich
-über Faktor 1,20; das heuristische hydraulische Ceiling begrenzt diesen Kanal
-nicht. Die konfigurierte Burst-Basis bleibt stets der feste Aufnahmeanker.
-Seit 2.0.0 (erstmals in 1.2.0-beta.1) ersetzt F04 V3 frühere F04-Entwürfe;
-[der aktuelle V3-Vertrag](F04-V3.md) hat Vorrang.
+Die physischen Resetbedingungen oben bleiben für hydraulische Detektoren verbindlich. Externe Quellen bekommen zusätzlich einen ausdrücklich berechtigten, an „zuhause“ gebundenen Reset (External Reset). Danach bleibt die Quelle gespeichert auf WAITING, bis sie OFF meldet. Die normale Quittierung bleibt eine reine Aktion für Benachrichtigungen. Eine ersetzte Quelle darf keinen fremden Lebenszyklus, keine fremde Event-ID und keine fremde Reset-Nonce übernehmen.
+
+High-Spitzen werden getrennt im Langzeitkanal bestätigt und wirken nur über den Faktor 1,20. Die heuristische hydraulische Obergrenze begrenzt diesen Kanal nicht. Die eingestellte Burst-Basis bleibt immer der feste Anker.
+
+Seit 2.0.0 (erstmals in 1.2.0-beta.1) ersetzt F04 V3 frühere Entwürfe von F04. Bei Abweichungen gilt [der aktuelle V3-Vertrag](F04-V3).

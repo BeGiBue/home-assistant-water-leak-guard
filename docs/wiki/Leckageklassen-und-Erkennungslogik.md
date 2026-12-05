@@ -1,11 +1,11 @@
 # Leckageklassen und Erkennungslogik
 
-Diese Seite dokumentiert zwei Dinge gemeinsam:
+Diese Seite beschreibt zwei Dinge zusammen:
 
-1. **fachliche Definition** – was bedeutet Slow Leak, Low Flow, High Flow bzw. Burst Leak?
-2. **technische Entscheidung** – wie und warum wird genau diese Klasse erkannt?
+1. die Definition: Was bedeuten Slow Leak, Low Flow, High Flow und Burst Leak?
+2. die technische Entscheidung: Wie und warum wird genau diese Klasse erkannt?
 
-Die vier Klassen sind **keine vier Stufen eines einzigen Schwellwertalarms**. Jede Klasse besitzt einen eigenen Zustandsautomaten.
+Die vier Klassen sind keine vier Stufen eines einzigen Schwellwertalarms. Jede Klasse hat einen eigenen Zustandsautomaten.
 
 ---
 
@@ -13,16 +13,9 @@ Die vier Klassen sind **keine vier Stufen eines einzigen Schwellwertalarms**. Je
 
 ## Definition
 
-Ein **Slow Leak** ist ein sehr kleiner, aber dauerhaft vorhandener Wasserverlust.
+Ein Slow Leak ist ein sehr kleiner, aber dauerhafter Wasserverlust. Typische Beispiele sind ein undichter WC-Spülkasten, ein kleines dauerhaftes Rohrleck, eine tropfende Armatur oder eine kleine Undichtigkeit an einem Anschluss.
 
-Typische Beispiele:
-
-- undichter WC-Spülkasten
-- kleines dauerhaftes Rohrleck
-- tropfende oder leicht undichte Armatur
-- kleine Undichtigkeit an einem Anschluss
-
-Entscheidend ist nicht die Menge pro Minute, sondern die **Kontinuität**.
+Entscheidend ist nicht die Menge pro Minute. Entscheidend ist, dass der Verlust ununterbrochen anhält.
 
 ## Standardwerte
 
@@ -36,44 +29,25 @@ Entscheidend ist nicht die Menge pro Minute, sondern die **Kontinuität**.
 
 ## Erkennungsentscheidung
 
-Ein Slow-Leak-Kandidat startet nur bei:
-
-`3 l/h <= Durchfluss < 150 l/h`
-
-und wird erst nach **60 Minuten kontinuierlich in diesem Band** aktiv.
+Ein Kandidat für Slow Leak startet nur bei `3 l/h <= Durchfluss < 150 l/h`. Aktiv wird er erst nach 60 Minuten ohne Unterbrechung in diesem Band.
 
 ### Warum ein eigenes Band?
 
-Ein großer normaler Verbrauch – Dusche, Waschmaschine, Badewanne – soll nicht als Beweis für einen kleinen Dauerverlust zählen.
-
-Darum wird eine noch unbestätigte Slow-Leak-Messphase verworfen, wenn:
-
-- der Durchfluss unter 3 l/h sinkt oder
-- der Durchfluss auf 150 l/h oder mehr steigt
+Ein großer normaler Verbrauch wie Dusche, Waschmaschine oder Badewanne soll nicht als Beweis für einen kleinen Dauerverlust zählen. Eine noch unbestätigte Messphase für Slow Leak wird deshalb verworfen, wenn der Durchfluss unter 3 l/h sinkt oder auf 150 l/h oder mehr steigt.
 
 ## Warum bleibt ein bestätigter Slow Leak bei höherem Verbrauch stehen?
 
-Weil ein zusätzlicher großer Verbrauch den kleinen Verlust nicht beweisbar beendet.
+Ein zusätzlicher großer Verbrauch beweist nicht, dass der kleine Verlust aufgehört hat. Ein Beispiel:
 
-Beispiel:
+- Der WC-Spülkasten verliert dauerhaft 7 l/h.
+- Slow Leak wird bestätigt.
+- Danach duscht jemand mit 500 l/h.
 
-- WC-Spülkasten verliert dauerhaft 7 l/h
-- Slow Leak wird bestätigt
-- anschließend duscht jemand mit 500 l/h
+Durch das Duschen wird der Spülkasten nicht dicht. Ein aktiver Slow Leak endet deshalb nur nach mindestens 10 Minuten unter 3 l/h. Höherer Verbrauch löscht ihn nicht.
 
-Der Duschverbrauch macht den WC-Verlust nicht dicht.
+## Ein- und Ausschalten
 
-Darum gilt für einen **aktiven** Slow Leak:
-
-> Nur mindestens 10 Minuten unter 3 l/h beenden den Alarm.
-
-Ein höherer Verbrauch löscht ihn nicht.
-
-## Ein-/Ausschaltbarkeit
-
-Slow Leak besitzt einen eigenen Home-Assistant-Schalter.
-
-Wird die Erkennung deaktiviert, wird nur dieser Detektor zurückgesetzt. Burst und die übrigen Detektoren bleiben unabhängig.
+Slow Leak hat einen eigenen Schalter in Home Assistant. Wird die Erkennung ausgeschaltet, setzt das nur diesen Detektor zurück. Burst und die übrigen Detektoren bleiben unabhängig.
 
 ---
 
@@ -81,82 +55,56 @@ Wird die Erkennung deaktiviert, wird nur dieser Detektor zurückgesetzt. Burst u
 
 ## Definition
 
-**Low Flow** steht für einen moderaten, grundsätzlich plausiblen Wasserverbrauch, der **ungewöhnlich lange** anhält.
+Low Flow steht für einen mäßigen, an sich plausiblen Wasserverbrauch, der ungewöhnlich lange anhält. Das Leitbeispiel ist ein vergessener Wasserhahn.
 
-Leitbeispiel:
-
-> Ein Wasserhahn wurde vergessen.
-
-Low Flow ist ausdrücklich **nicht** dasselbe wie Slow Leak.
+Low Flow ist ausdrücklich etwas anderes als Slow Leak.
 
 ## Standardwerte
 
 | Parameter | Standard |
 |---|---:|
 | Startgrenze | 150 l/h |
-| oberes Low-Band | unter statischer High-Basis von 600 l/h |
+| oberes Low-Band | unter der statischen High-Basis von 600 l/h |
 | Erkennungszeit | 60 Minuten |
 | Ruhegrenze | unter 20 l/h |
 | Resetzeit | 3 Minuten |
 
 ## Erkennungsentscheidung
 
-Ein Low-Flow-Kandidat beginnt im Bereich:
+Ein Kandidat für Low Flow beginnt im Bereich `150 l/h <= Durchfluss < 600 l/h`. Aktiv wird er, wenn dieser Nutzungskontext 60 Minuten besteht.
 
-`150 l/h <= Durchfluss < 600 l/h`
-
-Er wird aktiv, wenn dieser Nutzungskontext **60 Minuten** bestehen bleibt.
-
-Kurze Schwankungen unterhalb der Startgrenze löschen die Beobachtung nicht sofort.
-
-Stattdessen wird eine Ruhephase benötigt:
-
-`Durchfluss < 20 l/h für 3 Minuten`
+Kurze Schwankungen unter die Startgrenze löschen die Beobachtung nicht sofort. Dafür braucht es eine Ruhephase: `Durchfluss < 20 l/h für 3 Minuten`.
 
 ## Warum nicht bei jedem kurzen Abfall zurücksetzen?
 
-Haushaltsverbrauch ist nicht perfekt konstant.
-
-Mehrere aufeinanderfolgende Duschen oder kurze Unterbrechungen an einem Wasserhahn sollen den Zeitkontext nicht ständig auf Null setzen.
-
-Die 3-minütige Ruhephase bedeutet sinngemäß:
-
-> Der relevante Verbrauch ist tatsächlich beendet.
+Verbrauch im Haushalt ist nicht gleichmäßig. Mehrere Duschen nacheinander oder kurze Unterbrechungen an einem Wasserhahn sollen den Zeitkontext nicht ständig auf null setzen. Die Ruhephase von 3 Minuten bedeutet: Der Verbrauch ist tatsächlich vorbei.
 
 ## Stabilitätserkennung (F08)
 
-Low Flow hat zwei Aktivierungswege im Band **150 l/h ≤ Durchfluss < statische High-Schwelle** (standardmäßig 600 l/h):
+Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < statische High-Schwelle (Standard 600 l/h):
 
-- **Lang anhaltender Low Flow:** Der normale 60-Minuten-Pfad bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
-- **Besonders gleichmäßiger Low Flow:** Standardmäßig aktiviert; Früherkennung nach 30 Minuten zusammenhängender bestätigter Low-Evidenz, wenn das letzte 15-Minuten-Fenster stabil ist.
+- Lang anhaltender Low Flow: Der normale Weg über 60 Minuten bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
+- Besonders gleichmäßiger Low Flow: Standardmäßig eingeschaltet. Früherkennung nach 30 Minuten zusammenhängender bestätigter Low-Evidenz, wenn das letzte 15-Minuten-Fenster stabil ist.
 
-Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn, aber **keine Voraussetzung für Low-Flow-Erkennung**. Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet, nicht nach Anzahl der Reports. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zum aktuellen gültigen Report; der erste Report einer neuen Kette liefert null Sekunden. Häufigere Reports erhalten kein zusätzliches Gewicht; die Abtastrate begrenzt weiterhin, welche tatsächlichen Schwankungen sichtbar sind.
+Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
 
-Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20–149 l/h und bei kurzen Ruhepausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben daher keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen bestehenden Regeln. Erst **3 Minuten bestätigte Ruhe unter 20 l/h** setzen Low vollständig zurück: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Explizit gespeicherte Resetzeiten, etwa 7 Minuten, bleiben erhalten.
+Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zur aktuellen gültigen Meldung. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
 
-High verwirft die Low-Stabilität; die bestehende Low/High-Übernahme bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Der erste Report nach Rückkehr liefert null Sekunden Evidenz. Round7 erhält den normalen bestätigten Low-Fortschritt beim Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits ACTIVE Low; dafür gilt weiterhin die physische Ruhe-/Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach Neustart neu aufgebaut; aktive Ereignisse werden unverändert wiederhergestellt.
+Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei kurzen Pausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben also keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen eigenen Regeln. Vollständig zurückgesetzt wird Low erst nach 3 Minuten bestätigter Ruhe unter 20 l/h: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben erhalten.
 
-## Warum verwendet Low Flow die statische High-Basis?
+High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Seit Round7 bleibt der normale bestätigte Low-Fortschritt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
 
-High Flow darf durch das Lernmodell nach oben angepasst werden.
+## Warum nutzt Low Flow die statische High-Basis?
 
-Low Flow darf dadurch nicht plötzlich bis zu sehr hohen Durchflüssen wachsen. Sonst könnte ein normaler hoher Spitzenverbrauch als „Low Flow“ einsortiert werden.
-
-Darum bleibt die obere Low-Grenze an der **statischen High-Basis** orientiert.
+High Flow darf das Lernmodell nach oben anpassen. Low Flow soll dadurch aber nicht plötzlich bis zu sehr hohen Durchflüssen reichen. Sonst könnte ein normaler hoher Spitzenverbrauch als „Low Flow“ gelten. Die obere Low-Grenze richtet sich deshalb nach der statischen High-Basis.
 
 ## Warum bleibt ein aktiver Low Flow bei höherem Verbrauch stehen?
 
-Auch hier gilt:
+Auch hier beweist ein zusätzlicher höherer Verbrauch nicht, dass der lang anhaltende Verbrauch davor beendet ist. Ein aktiver Low Flow endet deshalb nur nach der eingestellten Ruhebedingung: 3 Minuten unter 20 l/h.
 
-> Ein zusätzlicher höherer Verbrauch beweist nicht, dass der vorherige lang anhaltende Verbrauch beendet wurde.
+## Ein- und Ausschalten
 
-Ein aktiver Low Flow endet deshalb nur nach der konfigurierten Ruhebedingung:
-
-**3 Minuten unter 20 l/h.**
-
-## Ein-/Ausschaltbarkeit
-
-Low Flow besitzt ebenfalls einen eigenen Home-Assistant-Schalter.
+Low Flow hat ebenfalls einen eigenen Schalter in Home Assistant.
 
 ---
 
@@ -164,18 +112,9 @@ Low Flow besitzt ebenfalls einen eigenen Home-Assistant-Schalter.
 
 ## Definition
 
-**High Flow** bedeutet:
+High Flow ist ein ungewöhnlich hoher oder mengenmäßig auffälliger Wasserverbrauch, der noch berechtigt sein kann. Typische berechtigte Ursachen sind eine Badewanne füllen, den Garten bewässern, einen Pool befüllen oder mehrere Verbraucher gleichzeitig.
 
-> Ein ungewöhnlich hoher und/oder mengenmäßig auffälliger Wasserverbrauch, der noch legitim sein kann.
-
-Typische legitime Ursachen:
-
-- Badewanne füllen
-- Gartenbewässerung
-- Pool befüllen
-- mehrere gleichzeitige Verbraucher
-
-High Flow ist deshalb bewusst **kein sofortiger Leckalarm nur aufgrund einer hohen Zahl**.
+Eine hohe Zahl allein löst deshalb bewusst keinen sofortigen Leckalarm aus.
 
 ## Standardwerte
 
@@ -183,81 +122,44 @@ High Flow ist deshalb bewusst **kein sofortiger Leckalarm nur aufgrund einer hoh
 |---|---:|
 | statische Startschwelle | 600 l/h |
 | Erkennungszeit | 45 Minuten |
-| Mengengrenze | 500 L |
+| Mengengrenze | 500 l |
 | Ruhegrenze | unter 100 l/h |
 | Resetzeit | 5 Minuten |
 
 ## Statische High-Flow-Schwelle
 
-Die konfigurierte Experten-Schwelle beträgt standardmäßig 600 l/h.
-Lernen, manuelles Maximum und Hydraulik erhöhen sie nicht.
-Low endet exakt darunter; High beginnt exakt an der Schwelle.
+Die Schwelle in den Experteneinstellungen beträgt standardmäßig 600 l/h. Lernen, manuelles Maximum und Hydraulik erhöhen sie nicht. Low endet genau darunter, High beginnt genau an der Schwelle.
 
 ## Wiederholt bestätigte normale High-Episoden
 
-F04 V3 führt einen getrennten Langzeitkanal ein. High bleibt statisch: 600 l/h,
-45 Minuten ODER 500 Liter und fünf Minuten strikt unter 100 l/h als Standard.
-Nur vollständig beobachtete, sauber beendete High-MONITORING-Episoden mit Peak
-**unter der konfigurierten Burst-Basis** dürfen kandidieren. Drei unabhängige
-Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede
-spätere Erhöhung benötigt drei **neue** Episoden über dem bisherigen Maximum.
-Alte Bestätigungen liefern diese neuen Stimmen nicht. High-Peaks gelangen niemals
-in den Rolling-Sample-Pool und wirken nicht zusätzlich über dessen Faktor 1,8.
+F04 V3 führt einen getrennten Langzeitkanal ein. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
 
-Pending- und Audit-Historie verfallen nicht zeitlich. Nach Validierung,
-Identitätsprüfung, Deduplizierung und deterministischer Sortierung bleiben
-höchstens die neuesten 4096 Datensätze insgesamt; das separate bestätigte Maximum
-bleibt monoton erhalten. Originalzeitstempel und exakt gebundene F15-Berechtigungen
-bleiben erhalten. Bypass, Alarme, Burst/Rapid Rise und Messlücken schließen die
-Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart ist zunächst
-die vollständige konfigurierte physische High-Ruhe neu zu bestätigen.
-Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche
-Samples erhalten. Einzelheiten: [F04 V3](F04-V3.md).
+Kandidieren dürfen nur vollständig beobachtete und sauber beendete High-Episoden im Monitoring, deren Spitze unter der konfigurierten Burst-Basis liegt. Drei unabhängige Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. Alte Bestätigungen zählen dafür nicht. High-Spitzen gelangen nie in den Pool der Rolling Samples und wirken nicht zusätzlich über dessen Faktor 1,8.
 
+Die Historien für Pending und Audit verfallen nicht mit der Zeit. Nach Validierung, Identitätsprüfung, Deduplizierung und fester Sortierung bleiben insgesamt höchstens die neuesten 4096 Datensätze. Das getrennt gespeicherte bestätigte Maximum bleibt monoton erhalten, ebenso die Originalzeitstempel und die exakt gebundenen F15-Berechtigungen. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
 
-
-Details: [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik)
+Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche Samples erhalten. Einzelheiten stehen unter [F04 V3](F04-V3) und [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
 
 ## Erkennungsentscheidung
 
-Sobald der Durchfluss die **effektive High-Grenze** erreicht, startet `monitoring`.
+Erreicht der Durchfluss die wirksame High-Grenze, startet `monitoring`. High Flow wird aktiv, sobald eine der beiden Bedingungen erfüllt ist:
 
-High Flow wird aktiv, wenn **eine** der beiden Bedingungen erfüllt ist:
+- Dauer ≥ 45 Minuten
+- Ereignisvolumen ≥ 500 l
 
-- Dauer >= 45 Minuten **oder**
-- Ereignisvolumen >= 500 L
+## Warum Dauer oder Volumen?
 
-## Warum Dauer ODER Volumen?
-
-Ein sehr hoher Verbrauch kann bereits in relativ kurzer Zeit eine auffällige Menge erzeugen.
-
-Umgekehrt kann ein etwas niedrigerer High-Flow-Verbrauch vor allem durch seine lange Dauer verdächtig werden.
-
-Die Kombination verhindert, dass nur ein einzelner Aspekt bewertet wird.
+Ein sehr hoher Verbrauch erreicht schon in kurzer Zeit eine auffällige Menge. Ein etwas niedrigerer Verbrauch wird dagegen vor allem durch seine lange Dauer verdächtig. Die Kombination verhindert, dass nur einer der beiden Aspekte zählt.
 
 ## High-Flow-Bypass
 
-High Flow ist die einzige Klasse mit bewusst vorgesehenem Bypass.
+High Flow ist die einzige Klasse mit einem vorgesehenen Bypass. Ein aktiver Bypass setzt High Flow auf `idle` und unterdrückt die Erkennung für seine Dauer. Er ist für geplante hohe Verbräuche gedacht, die der Benutzer kennt. Der Bypass läuft automatisch ab.
 
-Ein aktiver Bypass setzt High Flow auf `idle` und unterdrückt ihn für die Bypassdauer.
-
-Grund:
-
-> Es gibt geplante hohe Verbräuche, die dem Benutzer bekannt sind.
-
-Der Bypass hat eine automatische Ablaufzeit.
-
-**Burst Leak wird davon niemals unterdrückt.**
+Burst Leak unterdrückt der Bypass nie.
 
 ## Warum bleibt High Flow sonst stehen?
 
-Ein aktiver High Flow endet regulär erst, wenn:
-
-**5 Minuten unter 100 l/h**
-
-gemessen wurden.
-
-Ein bloßes Unterschreiten der statischen High-Grenze reicht nicht. Der Verbrauch soll eindeutig in einen ruhigen Bereich zurückgekehrt sein.
+Ein aktiver High Flow endet regulär erst nach 5 Minuten unter 100 l/h. Die statische High-Grenze nur zu unterschreiten reicht nicht. Der Verbrauch soll eindeutig in einen ruhigen Bereich zurückgekehrt sein.
 
 ---
 
@@ -265,25 +167,16 @@ Ein bloßes Unterschreiten der statischen High-Grenze reicht nicht. Der Verbrauc
 
 ## Definition
 
-**Burst Leak** steht für einen massiven oder sehr schnell einsetzenden Wasserverlust.
-
-Typische Beispiele:
-
-- Rohrbruch
-- geplatzter Flexschlauch
-- abgerissene Leitung
-- große offene Leckstelle
-
-Burst Leak ist die höchste Gefahrenklasse.
+Burst Leak steht für einen massiven oder sehr schnell einsetzenden Wasserverlust, etwa einen Rohrbruch, einen geplatzten Flexschlauch, eine abgerissene Leitung oder eine große offene Leckstelle. Burst Leak ist die höchste Gefahrenklasse.
 
 ## Standardwerte
 
 | Parameter | Standard |
 |---|---:|
-| absolute Basisgrenze | 3500 l/h (neue/nicht gesetzte Konfiguration) |
+| absolute Basisgrenze | 3.500 l/h (neue oder nicht gesetzte Konfiguration) |
 | absolute Bestätigung | 30 Sekunden |
-| schneller Anstieg | +1000 l/h normiert auf 10 s |
-| Rapid-Rise-Bestätigung | 10 Sekunden |
+| schneller Anstieg | +1.000 l/h, bezogen auf 10 s |
+| Bestätigung bei Rapid Rise | 10 Sekunden |
 | Resetgrenze | unter 500 l/h |
 | Resetzeit | 60 Sekunden |
 | adaptiver Faktor | 1,80 × Normalreferenz |
@@ -292,85 +185,45 @@ Burst Leak ist die höchste Gefahrenklasse.
 
 ### Absolute Burst-Erkennung
 
-Wenn der Durchfluss die effektive Burst-Grenze überschreitet, startet ein Kandidat.
-
-Bleibt der Wert für **30 Sekunden** ausreichend hoch, wird Burst Leak aktiv.
+Überschreitet der Durchfluss die wirksame Burst-Grenze, startet ein Kandidat. Bleibt der Wert 30 Sekunden hoch genug, wird Burst Leak aktiv.
 
 ### Dynamische Burst-Erkennung
 
-Ein Rohrbruch kann besonders dadurch auffallen, dass der Durchfluss sehr schnell ansteigt.
+Ein Rohrbruch fällt oft dadurch auf, dass der Durchfluss sehr schnell steigt. Die Engine berechnet den positiven Anstieg, bezogen auf 10 Sekunden. Standard ist `Anstieg >= 1000 l/h je 10 s`.
 
-Die Engine berechnet den positiven Durchflussanstieg normiert auf 10 Sekunden.
+Zusätzlich muss der aktuelle Durchfluss mindestens die wirksame Burst-Grenze erreichen. Rapid Rise beschleunigt nur diesen Burst-Kandidaten. Seine 10 Sekunden bestätigter Evidenz beginnen erst mit der Meldung, die die Bedingung erfüllt. Die frühere gültige Frist gewinnt. Die normale Frist wird weder rückdatiert noch verlängert. Echte Evidenzlücken und relevante Änderungen der Optionen verwerfen ein unbestätigtes Monitoring. Ein bereits aktiver Burst bleibt an den bestehenden physischen Reset gebunden.
 
-Standard:
+## Warum absolute und dynamische Erkennung?
 
-`Anstieg >= 1000 l/h je 10 s`
-
-Zusätzlich muss der aktuelle Durchfluss mindestens die **effektive Burst-Grenze**
-erreichen. Rapid Rise beschleunigt nur diesen Burst-Kandidaten und beginnt seine
-10 Sekunden bestätigter Evidenz erst am qualifizierenden Report. Die frühere
-gültige Frist gewinnt; keine Rückdatierung oder Verlängerung der normalen Frist.
-Echte Evidenzlücken und relevante Optionsänderungen verwerfen unbestätigtes
-Monitoring. Bereits ACTIVE bleibt an den bestehenden physischen Reset gekoppelt.
-
-## Warum absolute UND dynamische Erkennung?
-
-Ein Burst kann zwei unterschiedliche Signaturen haben:
-
-- sofort extrem hoher Durchfluss
-- sehr schneller, ungewöhnlicher Sprung, der noch unter der absoluten Grenze liegt
-
-Nur die absolute Grenze würde die zweite Klasse unnötig spät erkennen.
+Ein Burst kann zwei Signaturen haben: einen sofort extrem hohen Durchfluss oder einen sehr schnellen, ungewöhnlichen Sprung, der noch unter der absoluten Grenze liegt. Mit der absoluten Grenze allein würde die zweite Art unnötig spät erkannt.
 
 ## Warum ignoriert Burst den High-Flow-Bypass?
 
-Der Bypass ist für **bekannten legitimen hohen Verbrauch** gedacht.
-
-Ein Rohrbruch muss auch während Poolbefüllung oder Bewässerung erkannt werden können.
-
-Deshalb existiert in der Burst-Auswertung kein High-Flow-Bypass.
+Der Bypass ist für bekannten, berechtigten hohen Verbrauch gedacht. Ein Rohrbruch muss aber auch beim Befüllen eines Pools oder beim Bewässern erkannt werden. In der Burst-Auswertung gibt es deshalb keinen Bypass.
 
 ## Warum bleibt Burst stehen?
 
-Burst endet erst bei:
-
-**60 Sekunden unter 500 l/h.**
-
-Ein kurzer Einbruch reicht nicht.
-
-Bei dieser Gefahrenklasse soll das System erst dann Entwarnung geben, wenn über eine zusammenhängende Zeit ein deutlich niedriger Durchfluss vorliegt.
+Burst endet erst nach 60 Sekunden unter 500 l/h. Ein kurzer Einbruch reicht nicht. Bei dieser Gefahrenklasse gibt das System erst Entwarnung, wenn der Durchfluss eine zusammenhängende Zeit deutlich niedriger ist.
 
 ---
 
 # 5. Gemeinsame Zustandslogik
 
-Jeder Detektor besitzt:
-
-- `idle`
-- `monitoring`
-- `active`
-
-Erst `active` erzeugt ein Leckereignis mit Event-ID.
+Jeder Detektor hat die Zustände `idle`, `monitoring` und `active`. Erst `active` erzeugt ein Leckereignis mit Event-ID.
 
 ## Priorität
 
-Wenn mehrere Detektoren aktiv sind:
-
-`Slow Leak < Low Flow < High Flow < Burst Leak`
-
-Die höchste aktive Klasse bestimmt den Gesamtstatus.
-
-Niedrigere aktive Klassen können intern weiterlaufen.
+Sind mehrere Detektoren aktiv, gilt `Slow Leak < Low Flow < High Flow < Burst Leak`. Die höchste aktive Klasse bestimmt den Gesamtstatus. Niedrigere aktive Klassen können intern weiterlaufen.
 
 ---
 
-# 6. Resetbedingungen im direkten Vergleich
+# 6. Resetbedingungen im Vergleich
 
 | Klasse | Wird aktiv durch | Bleibt aktiv bis |
 |---|---|---|
-| Slow Leak | 3–<150 l/h für 60 min | <3 l/h für 10 min |
-| Low Flow | 150–<600 l/h, Zeitkontext 60 min | <20 l/h für 3 min |
-| High Flow | effektive High-Grenze + 45 min **oder** 500 L | <100 l/h für 5 min oder bewusster High-Bypass |
-| Burst Leak | absolute Grenze 30 s **oder** Rapid Rise 10 s | <500 l/h für 60 s |
+| Slow Leak | 3 bis unter 150 l/h für 60 min | unter 3 l/h für 10 min |
+| Low Flow | 150 bis unter 600 l/h, Zeitkontext 60 min | unter 20 l/h für 3 min |
+| High Flow | wirksame High-Grenze und 45 min oder 500 l | unter 100 l/h für 5 min oder bewusster High-Bypass |
+| Burst Leak | absolute Grenze für 30 s oder Rapid Rise für 10 s | unter 500 l/h für 60 s |
 
-Diese Resetbedingungen sind der zentrale Grund, warum ein quittierter Alarm weiterhin als aktiv angezeigt werden kann.
+Diese Resetbedingungen sind der Hauptgrund, warum ein quittierter Alarm weiter als aktiv angezeigt werden kann.

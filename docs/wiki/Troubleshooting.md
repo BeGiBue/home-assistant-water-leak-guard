@@ -1,60 +1,45 @@
 # Fehlerbilder und Troubleshooting
 
-## 1. Integration erscheint nach HACS-Installation nicht
+## 1. Integration erscheint nach der Installation über HACS nicht
 
 Prüfen:
 
-1. HACS hat das Repository als **Integration** installiert.
+1. HACS hat „Water Leak Guard“ aus dem offiziellen Katalog als Integration installiert.
 2. Home Assistant wurde vollständig neu gestartet.
-3. Verzeichnis vorhanden:
-   `<config>/custom_components/water_leak_detection`
-4. Home-Assistant-Logs nach `water_leak_detection` durchsuchen.
+3. Das Verzeichnis `<config>/custom_components/water_leak_detection` ist vorhanden.
+4. In den Logs von Home Assistant nach `water_leak_detection` suchen.
+
+Wer früher ein benutzerdefiniertes Repository genutzt hat, stellt nach [Installation und Konfiguration](Installation-und-Konfiguration#umstieg-von-einem-benutzerdefinierten-repository) auf den Katalog um.
 
 ---
 
 # 2. Alte Vorabversion war als Helfer sichtbar
 
-Eine frühe Vorabversion war fälschlich als Helper klassifiziert.
+Eine frühe Vorabversion war fälschlich als Helfer eingestuft. Ein alter Config Entry konnte deshalb unter Helfer statt unter Integrationen erscheinen und die neue Einrichtung derselben Domain blockieren.
 
-Dadurch konnte ein alter Config Entry unter **Helfer** statt unter **Integrationen** erscheinen und die neue Einrichtung derselben Domain blockieren.
+So bereinigst du das:
 
-Saubere Bereinigung:
+1. Den alten Eintrag „Wasserwächter“ oder „Water Leak“ unter Helfer löschen. Damit verschwinden auch alle Entitäten dieses Config Entry.
+2. Home Assistant neu starten.
+3. Die aktuelle Integration neu einrichten.
 
-1. alten Wasserwächter-/Water-Leak-Eintrag unter Helfer löschen
-2. dadurch verschwinden auch alle zu diesem Config Entry gehörenden Entitäten
-3. Home Assistant neu starten
-4. aktuelle Integration neu einrichten
+Dass dabei mehrere „Helfer“ gemeinsam verschwinden, ist in diesem Sonderfall richtig. Sie gehörten alle zum selben alten Config Entry.
 
-Dass mehrere zugehörige „Helfer“ gemeinsam verschwinden, ist in diesem Sonderfall korrekt: Sie gehörten alle zum selben alten Config Entry.
-
-Nicht eigenständig `.storage/core.config_entries` editieren, solange eine normale Entfernung über Home Assistant möglich ist.
+Bearbeite `.storage/core.config_entries` nicht selbst, solange sich der Eintrag normal über Home Assistant entfernen lässt.
 
 ---
 
 # 3. Durchflusssensor wird abgelehnt
 
-Der Sensor muss eine unterstützte Durchflusseinheit besitzen.
+Der Sensor braucht eine unterstützte Einheit für Durchfluss, typisch l/h, l/min, l/s, m³/h, m³/min oder m³/s. Bei einem Sensor ohne verständliche Einheit rät die Integration nicht.
 
-Typische Einheiten:
-
-- l/h
-- l/min
-- l/s
-- m³/h
-- m³/min
-- m³/s
-
-Ein Sensor ohne interpretierbare Einheit wird nicht geraten.
+Seit 3.1.0 nennt die Warnung zu ungültigen Durchflusswerten im Log den Rohwert und die Einheit. Sie erscheint höchstens einmal pro Stunde.
 
 ---
 
-# 4. Kein Gesamtverbrauchssensor vorhanden
+# 4. Kein Sensor für den Gesamtverbrauch vorhanden
 
-Der Gesamtverbrauch ist optional.
-
-Die Erkennung funktioniert weiterhin.
-
-Das Ereignisvolumen kann dann aus Durchfluss und Zeit abgeschätzt werden.
+Der Gesamtverbrauch ist optional. Die Erkennung funktioniert auch ohne ihn. Das Volumen eines Ereignisses schätzt die Integration dann aus Durchfluss und Zeit.
 
 ---
 
@@ -62,27 +47,17 @@ Das Ereignisvolumen kann dann aus Durchfluss und Zeit abgeschätzt werden.
 
 Prüfen:
 
-- Home Assistant Companion App ist eingerichtet
-- ein `notify.mobile_app_*`-Dienst existiert
-- ein passender `device_tracker.*` existiert
+- Die Companion App von Home Assistant ist eingerichtet.
+- Ein Dienst `notify.mobile_app_*` existiert.
+- Ein passender `device_tracker.*` existiert.
 
-Empfänger können sowohl:
-
-- bei der Ersteinrichtung als auch
-- später unter **Konfigurieren → Benachrichtigungsempfänger**
-
-verwaltet werden.
+Empfänger lassen sich bei der Ersteinrichtung und später unter *Konfigurieren → Benachrichtigungsempfänger* verwalten.
 
 ---
 
 # 6. „Für alle quittieren“ fehlt
 
-Der Button wird nur angezeigt, wenn:
-
-- der Empfänger globale Quittierung erlaubt und
-- sein Tracker aktuell `home` ist
-
-Das Backend prüft dies beim Klick erneut.
+Die Schaltfläche erscheint nur, wenn der Empfänger global quittieren darf und sein Tracker gerade `home` meldet. Beim Tippen prüft das Backend das erneut.
 
 ---
 
@@ -90,104 +65,68 @@ Das Backend prüft dies beim Klick erneut.
 
 Prüfen:
 
-- richtiger Tracker ausgewählt
-- Trackerzustand exakt `home`
-- Empfänger darf global quittieren
-- Event ist noch aktiv
-- Empfänger wurde nicht zwischenzeitlich aus der Integration entfernt
+- Ist der richtige Tracker ausgewählt?
+- Meldet der Tracker genau `home`?
+- Darf der Empfänger global quittieren?
+- Ist das Ereignis noch aktiv?
+- Wurde der Empfänger inzwischen aus der Integration entfernt?
 
-Ein Gerät außerhalb der Home-Zone kann weiterhin nur für sich selbst stummschalten.
-
----
-
-# 8. Alarm ist quittiert, aber weiterhin rot/aktiv
-
-Das ist beabsichtigt.
-
-Quittierung beendet nur weitere Benachrichtigungen für den jeweiligen Scope.
-
-Der Detektor bleibt aktiv, bis seine physische Resetbedingung erfüllt ist.
-
-Siehe:
-
-- [Leckageklassen und Erkennungslogik](Leckageklassen-und-Erkennungslogik)
-- [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung)
+Ein Gerät außerhalb der Home-Zone kann weiterhin nur sich selbst stummschalten.
 
 ---
 
-# 9. High-Flow-Bypass unterdrückt einen Alarm nicht
+# 8. Alarm ist quittiert, aber weiter rot und aktiv
 
-Der Bypass unterdrückt ausschließlich **High Flow**.
+Das ist so gewollt. Eine Quittierung beendet nur weitere Benachrichtigungen im jeweiligen Umfang. Der Detektor bleibt aktiv, bis seine physische Resetbedingung erfüllt ist. Siehe [Leckageklassen und Erkennungslogik](Leckageklassen-und-Erkennungslogik) und [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung).
 
-Nicht unterdrückt werden:
+---
 
-- Slow Leak
-- Low Flow
-- Burst Leak
+# 9. Der High-Flow-Bypass unterdrückt einen Alarm nicht
 
-Das ist eine Sicherheitsentscheidung und kein Fehler.
+Der Bypass unterdrückt nur High Flow. Slow Leak, Low Flow und Burst Leak bleiben aktiv. Das ist eine Sicherheitsentscheidung und kein Fehler.
 
 ---
 
 # 10. Burst wird trotz Bypass ausgelöst
 
-Das ist ausdrücklich beabsichtigt.
-
-Ein geplatzter Schlauch während einer Poolbefüllung soll weiterhin erkannt werden.
+Das ist ausdrücklich gewollt. Ein geplatzter Schlauch beim Befüllen eines Pools soll weiterhin erkannt werden.
 
 ---
 
 # 11. Gelernter Maximaldurchfluss wirkt unplausibel
 
-Prüfen:
+Prüfe den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, die High-Flow-Schwelle, die wirksame Burst-Grenze, das manuell bekannte Maximum sowie Rohrdurchmesser und Druck.
 
-- Gelernter Maximaldurchfluss
-- Lernzuverlässigkeit
-- Lernabdeckung
-- Effektive High-Grenze
-- Effektive Burst-Grenze
-- manuell bekanntes Maximum
-- Rohrdurchmesser / Druck
-
-Bei Bedarf kann das Lernmodell über:
-
-`water_leak_detection.reset_learning`
-
-zurückgesetzt werden.
+Bei Bedarf setzt `water_leak_detection.reset_learning` das Lernmodell zurück.
 
 ---
 
 # 12. Sensor wird unavailable
 
-Unavailable wird **nicht** als 0 interpretiert.
+Unavailable gilt nicht als 0. Die Folgen:
 
-Folge:
-
-- Monitoring kann verworfen werden
-- aktive Lecks bleiben bestehen
-- Resetzeit läuft nicht auf unbekannter Evidenz weiter
-- laufende Lern-Episode wird verworfen
+- Monitoring kann verworfen werden.
+- Aktive Lecks bleiben bestehen.
+- Die Resetzeit läuft nicht auf unbekannter Evidenz weiter.
+- Die laufende Lern-Episode wird verworfen.
 
 ---
 
 # 13. Water Shut Off bleibt trotz Quittierung aktiv
 
-Das ist korrekt.
-
-Die Absperranforderung hängt von:
-
-- aktiven Detektoren und
-- deren Shut-Off-Zuordnung
-
-ab.
-
-Quittierung gehört zur Alarmierungsschicht und ändert diese Entscheidung nicht.
+Das ist richtig. Die Absperranforderung hängt von den aktiven Detektoren und ihrer Zuordnung zum Absperren ab. Die Quittierung gehört zur Alarmierung und ändert diese Entscheidung nicht.
 
 ---
 
-# 14. Debug-Logging
+# 14. Reparatur „Lerndaten sicher neu gestartet“ kommt immer wieder
 
-Temporär:
+Bis 3.1.3 legte die Integration diesen Hinweis nach jedem Speichern neu an, und er ließ sich nur ignorieren. Seit 3.1.4 erledigst du ihn mit „Beheben“ → „Absenden“. Das löscht die gespeicherten Quarantäne-Reste der alten Lerndaten und entfernt den Hinweis dauerhaft. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.
+
+---
+
+# 15. Debug-Logging und Diagnosedaten
+
+Für die Fehlersuche vorübergehend:
 
 ```yaml
 logger:
@@ -196,96 +135,51 @@ logger:
     custom_components.water_leak_detection: debug
 ```
 
-Nach der Fehlersuche Debug-Logging wieder entfernen.
+Nach der Fehlersuche das Debug-Logging wieder entfernen.
+
+Seit 3.1.0 lassen sich Diagnosedaten auf der Seite der Integration herunterladen. Tokens und Namen sind darin geschwärzt.
 
 ---
 
-# 15. Issue melden
+# 16. Fehler melden
 
-Repository:
+Issues bitte unter `https://github.com/BeGiBue/home-assistant-water-leak-guard/issues` melden. Hilfreich sind:
 
-`https://github.com/BeGiBue/home-assistant-water-leak-guard/issues`
-
-Hilfreiche Angaben:
-
-- Home-Assistant-Version
-- Wasserwächter-Version
-- Quell-Entity-IDs und Einheiten
+- Version von Home Assistant
+- Version des Wasserwächters
+- Entitäts-IDs und Einheiten der Quellen
 - relevante Einstellungen
-- Logauszug
-- reproduzierbare Schritte
+- ein Auszug aus dem Log oder die Diagnosedaten
+- Schritte, mit denen sich der Fehler wiederholen lässt
 
 Keine Zugangstokens oder Geheimnisse posten.
 
 ## Reparatur „MQTT-Nullmeldungen werden möglicherweise unterdrückt“ nach wmbusmeters 3.1.0
 
-Beobachtet mit dem Home-Assistant-Add-on von wmbusmeters 3.1.0. Das Add-on erzeugt
-die MQTT-Discovery jetzt automatisch aus dem Treiber. Der Flow-Sensor wird **ohne
-`force_update`** veröffentlicht, und das Add-on veröffentlicht ihn bei jedem Start
-neu. Eine selbst veröffentlichte Discovery mit `force_update: true` wird dabei
-überschrieben. Wasserwächter zeigt dann die Reparatur „MQTT-Nullmeldungen werden
-möglicherweise unterdrückt“ und kann einen Low-Flow-Alarm nicht sicher
-zurücksetzen. Entität, `unique_id`, Einheit und das JSON-Feld `timestamp` bleiben
-gleich, die Messherkunft ist davon nicht betroffen.
+Beobachtet mit dem Add-on von wmbusmeters 3.1.0 für Home Assistant. Das Add-on erzeugt die MQTT-Discovery jetzt automatisch aus dem Treiber. Den Durchflusssensor veröffentlicht es ohne `force_update`, und zwar bei jedem Start neu. Eine selbst veröffentlichte Discovery mit `force_update: true` wird dabei überschrieben. Der Wasserwächter zeigt dann die Reparatur „MQTT-Nullmeldungen werden möglicherweise unterdrückt“ und kann einen Low-Flow-Alarm nicht sicher zurücksetzen. Entität, `unique_id`, Einheit und das JSON-Feld `timestamp` bleiben gleich. Die Messherkunft ist davon nicht betroffen.
 
-Lösung, geprüft mit einem Diehl-Hydrus (Treiber `hydrus`):
+Lösung, geprüft mit einem Diehl Hydrus (Treiber `hydrus`):
 
-1. In der Add-on-Konfiguration **Enable mqtt discovery** abschalten, speichern und
-   das Add-on neu starten.
-2. Die Discovery des Flow-Sensors noch einmal mit `"force_update": true`
-   veröffentlichen (*Einstellungen → Geräte & Dienste → MQTT → Konfigurieren → Ein
-   Paket veröffentlichen*): konkretes Topic, zum Beispiel
-   `homeassistant/sensor/wmbusmeters/<Zähler-ID>_flow_m3h/config` (ohne `#`),
-   **Retain** an, Payload wie bisher plus `"force_update": true`. Das Payload-Feld
-   wertet Templates aus: den gesamten JSON-Text in `{% raw %}` und `{% endraw %}`
-   einschließen, sonst wird das `value_template` ausgewertet.
-3. Das Add-on erneut starten und prüfen, dass die retained Nachricht
-   `force_update: true` behält und die Reparatur nicht zurückkehrt.
+1. In der Konfiguration des Add-ons „Enable mqtt discovery“ ausschalten, speichern und das Add-on neu starten.
+2. Die Discovery des Durchflusssensors noch einmal mit `"force_update": true` veröffentlichen (*Einstellungen → Geräte & Dienste → MQTT → Konfigurieren → Ein Paket veröffentlichen*). Verwende das konkrete Topic, zum Beispiel `homeassistant/sensor/wmbusmeters/<Zähler-ID>_flow_m3h/config` (ohne `#`), schalte Retain ein und übernimm die bisherige Payload plus `"force_update": true`. Das Feld für die Payload wertet Templates aus. Schließe den gesamten JSON-Text deshalb in `{% raw %}` und `{% endraw %}` ein, sonst wird das `value_template` ausgewertet.
+3. Das Add-on erneut starten und prüfen, dass die retained Nachricht `force_update: true` behält und die Reparatur nicht wiederkommt.
 
-Bei abgeschalteter Discovery legt das Add-on neue oder geänderte Sensoren nicht
-mehr automatisch an; vorhandene retained Discovery-Nachrichten bleiben gültig.
-Nach jedem Update von wmbusmeters oder des Add-ons die Reparaturen erneut prüfen.
+Bei ausgeschalteter Discovery legt das Add-on neue oder geänderte Sensoren nicht mehr automatisch an. Vorhandene retained Discovery-Nachrichten bleiben gültig. Nach jedem Update von wmbusmeters oder des Add-ons die Reparaturen erneut prüfen.
 
 ## Hydraulische Überwachung: Warten oder Gesperrt
 
-1. Installierte Version nach Download und HA-Neustart prüfen; ein Release allein
-   installiert nichts. Die neue Entität am Integrationsgerät auswählen.
-2. Bei **Warte auf Messung** Flow-Quelle prüfen und einen echten frischen gültigen
-   Report abwarten. Eine explizite Ablehnung/Unverfügbarkeit muss Gesperrt ergeben.
-3. Bei **Gesperrt** Zustand, `reason`, `source_entity_id`, `source_available`,
-   `mqtt_provenance_status`, `last_valid_measurement` und `observation_age_seconds`
-   sichern. Der Zeitstempel ist der letzte gültige HA-Report; Alter ist monoton.
-   Nullwerte sind keine Ersatzmessung. Der Sensor bleibt bei Sperre verfügbar.
-4. Im Gesamtstatus `measurement_diagnostics` lesen: tatsächlicher Timeout,
-   `mqtt_measurement_provenance.admission_since`, MQTT force_update/expire_after und
-   Low-Resetfortschritt. Fehlende Telegramme bedeuten nie Nullverbrauch.
-5. MQTT-Flow-Payload und originalen aware `timestamp` prüfen. `force_update: true`
-   erlaubt neue gleichbleibende Reports, macht aber alte Wiederholungen nicht neu.
-   Total-Attribute allein ersetzen Flow-Herkunft nicht.
+1. Nach Download und Neustart von Home Assistant die installierte Version prüfen. Ein Release allein installiert nichts. Die Entität am Gerät der Integration auswählen.
+2. Bei „Warte auf Messung“ die Durchflussquelle prüfen und eine echte, frische und gültige Meldung abwarten. Eine ausdrückliche Ablehnung oder Nichtverfügbarkeit muss Gesperrt ergeben.
+3. Bei „Gesperrt“ Zustand, `reason`, `source_entity_id`, `source_available`, `mqtt_provenance_status`, `last_valid_measurement` und `observation_age_seconds` sichern. Der Zeitstempel ist die letzte gültige Meldung in Home Assistant, das Alter ist monoton. Nullwerte sind keine Ersatzmessung. Der Sensor bleibt bei einer Sperre verfügbar.
+4. Im Gesamtstatus `measurement_diagnostics` lesen: tatsächlicher Timeout, `mqtt_measurement_provenance.admission_since`, `force_update` und `expire_after` von MQTT und der Fortschritt beim Low-Reset. Fehlende Telegramme bedeuten nie Nullverbrauch.
+5. Die MQTT-Payload des Durchflusses und den originalen `timestamp` mit Zeitzone prüfen. `force_update: true` erlaubt neue gleichbleibende Meldungen, macht alte Wiederholungen aber nicht neu. Attribute des Gesamtverbrauchs ersetzen die Herkunft des Durchflusses nicht. Seit 3.0.5 gilt ein Telegramm ohne das Feld, das das `value_template` liest, nicht als Messung (`measurement_field_missing`).
 
-`original_measurement_missing` kann auch Entity-/Topic-/Adapter-Auflösung oder
-ungültiges JSON bedeuten; die allgemeine Repair-Meldung beweist keine einzelne
-Ursache. `pre_startup_measurement` verlangt Vergleich mit Startup-/Outage-Grenze,
-Replay/Retained-Gründe verlangen Prüfung originaler Nachrichten. Zukunft/Alter
-verlangen Prüfung der Zeitbasis. `provenance_persistence_failed` verlangt Logs und
-sichere Storage-Recovery, keinen Bypass. Auch bei `verified_original_measurement`
-aktuelle Anzeige und reason prüfen: ein späterer Ausfall kann die Quelle sperren.
+`original_measurement_missing` kann auch auf Probleme bei der Auflösung von Entität, Topic oder Adapter oder auf ungültiges JSON hinweisen. Die allgemeine Reparaturmeldung beweist keine einzelne Ursache. Bei `pre_startup_measurement` vergleichst du mit der Grenze aus Start oder Ausfall. Bei Gründen zu Wiederholung oder retained Nachrichten prüfst du die originalen Nachrichten. Bei Zeitstempeln aus der Zukunft oder zu alten Messungen prüfst du die Zeitbasis. `provenance_persistence_failed` verlangt einen Blick in die Logs und eine sichere Wiederherstellung des Speichers, keinen Bypass. Unter Home Assistant 2026.11 trat dieser Grund vor 3.0.5 bei jedem Speichern auf (siehe [Persistenz](Persistenz-und-Betrieb)). Auch bei `verified_original_measurement` lohnt der Blick auf die aktuelle Anzeige und `reason`, denn ein späterer Ausfall kann die Quelle sperren.
 
-Ein blockierter oder quittierter Alarm ist keine physische Entwarnung. ACTIVE und
-Shutoff bleiben nach ihren eigenen Regeln bestehen. Event-IDs für Dauer und
-Benachrichtigungen getrennt prüfen. Bei Repair wegen beschädigter Daten Datei
-bewahren und geprüftes Backup nutzen; nicht löschen.
-## Bestätigter Neustartbefund und Einordnung
+Ein gesperrter oder quittierter Alarm ist keine physische Entwarnung. Aktiver Alarm und Absperranforderung bleiben nach ihren eigenen Regeln bestehen. Die Event-IDs für Dauer und Benachrichtigungen getrennt prüfen. Bei einer Reparatur wegen beschädigter Daten die Datei aufbewahren und eine geprüfte Sicherung nutzen. Nicht löschen.
 
-Am 14. Oktober 2026 bestätigte der Benutzer nach HA-Neustart mit installierter
-Beta.3 und realem Hydrus: kein Fehlalarm, keine Reparaturmeldung, zunächst
-11 Sekunden „Gesperrt“, dann automatisch „Aktiv“ und
-`verified_original_measurement`. Dieser konkrete Neustarttest ist bestanden;
-Codex hat den Hardwaretest nicht selbst durchgeführt.
+## Bestätigter Befund beim Neustart und seine Einordnung
 
-Die kurze Sperre ist mit der konservativen Quellenfreigabe vereinbar und
-allein kein Fehlalarm. Sie liefert keinen unbekannten technischen reason nach;
-es wurden keine zusätzlichen Logs oder Messwerte übergeben. 11 Sekunden sind
-keine garantierte Dauer, kein konfigurierter Timeout und kein Maßstab, nach dem
-jede Installation freigegeben sein muss. Nicht sämtliche MQTT-/Neustart- oder
-Ausfallszenarien sind damit geprüft. [Vollständiger Befund](Persistenz-und-Betrieb#vom-benutzer-bestätigter-hydrus-neustarttest).
+Am 14. Oktober 2026 bestätigte der Benutzer nach einem Neustart von Home Assistant mit installierter Beta.3 und echtem Hydrus-Zähler: kein Fehlalarm, keine Reparaturmeldung, zunächst 11 Sekunden „Gesperrt“, danach automatisch „Aktiv“ und `verified_original_measurement`. Dieser Neustarttest ist bestanden. Den Hardwaretest hat Codex nicht selbst durchgeführt.
+
+Die kurze Sperre passt zur vorsichtigen Freigabe der Quelle und ist für sich kein Fehlalarm. Einen unbekannten technischen Grund liefert sie nicht nach, und zusätzliche Logs oder Messwerte wurden nicht übergeben. 11 Sekunden sind keine garantierte Dauer, kein eingestellter Timeout und kein Maßstab, nach dem jede Installation freigegeben sein muss. Nicht alle Szenarien für MQTT, Neustart oder Ausfall sind damit geprüft. Den vollständigen Befund beschreibt [Persistenz und Betrieb](Persistenz-und-Betrieb#vom-benutzer-bestätigter-hydrus-neustarttest).

@@ -1,26 +1,14 @@
 # Home-Assistant-Schnittstellen
 
-Diese Seite beschreibt die sichtbaren und automatisierbaren Schnittstellen des Wasserwächters.
+Diese Seite beschreibt, was der Wasserwächter in Home Assistant sichtbar macht und was sich automatisieren lässt.
 
-Die technische Domain lautet:
-
-`water_leak_detection`
-
-Die sichtbaren deutschen Namen folgen der in Home Assistant eingestellten Sprache.
+Die technische Domain lautet `water_leak_detection`. Die sichtbaren deutschen Namen folgen der eingestellten Sprache von Home Assistant.
 
 ---
 
 # 1. Gerät
 
-Jeder Config Entry erzeugt ein Home-Assistant-Gerät:
-
-**Wasserwächter**
-
-Hersteller:
-
-**BeGiBue**
-
-Das Gerät bündelt die Backend-Entitäten der jeweiligen Instanz.
+Jeder Config Entry erzeugt ein Gerät „Wasserwächter“ mit dem Hersteller „BeGiBue“. Das Gerät bündelt die Entitäten der jeweiligen Instanz.
 
 ---
 
@@ -28,9 +16,7 @@ Das Gerät bündelt die Backend-Entitäten der jeweiligen Instanz.
 
 ## Status
 
-Gesamtstatus der Detektion.
-
-Mögliche fachliche Zustände:
+Gesamtstatus der Erkennung. Mögliche Zustände:
 
 - Bereit
 - Messquelle nicht verfügbar
@@ -43,339 +29,176 @@ Mögliche fachliche Zustände:
 - High Flow
 - Burst Leak
 
-Wenn mehrere Detektoren gleichzeitig aktiv sind, zeigt der Status die höchste aktive Klasse.
+Sind mehrere Detektoren gleichzeitig aktiv, zeigt der Status die höchste aktive Klasse.
 
-Zusatzattribute enthalten unter anderem:
-
-- Flow-Quelle
-- Total-Quelle
-- Quellenverfügbarkeit
-- aktive Event-ID
-- aktiven Detektor
-- globale Quittierung
-- stummgeschaltete Empfänger
-- High-Flow-Bypass
-- Slow-/Low-Aktivierung
-- interne Detektorzustände
+Die Zusatzattribute enthalten unter anderem die Durchfluss- und die Gesamtverbrauchsquelle, die Verfügbarkeit der Quellen, die aktive Event-ID, den aktiven Detektor, die globale Quittierung, die stummgeschalteten Empfänger, den High-Flow-Bypass, die Aktivierung von Slow und Low und die internen Zustände der Detektoren. Große Diagnoseattribute zeichnet der Recorder seit 3.1.0 nicht mehr auf.
 
 ## Hydraulische Überwachung
 
-Regulärer, auch bei Sperre verfügbarer Sensor `hydraulic_monitoring_status` am
-bestehenden Integrationsgerät. Unique-ID:
-`<config-entry-id>_hydraulic_monitoring_status`; Entity-ID kann umbenannt werden.
+Der Sensor `hydraulic_monitoring_status` am Gerät der Integration bleibt auch bei einer Sperre verfügbar. Seine Unique-ID ist `<config-entry-id>_hydraulic_monitoring_status`. Die Entitäts-ID lässt sich umbenennen.
 
 | Intern | Deutsch | Englisch | Bedeutung |
 |---|---|---|---|
-| `active` | Aktiv | Active | Messquelle ist vom Manager freigegeben. |
-| `waiting_for_measurement` | Warte auf Messung | Waiting for measurement | Erste Messung nach Start/Quellenwechsel fehlt, ohne festgestellte Sperre. |
-| `blocked` | Gesperrt | Blocked | Quelle/Auswertung ist ausgeschlossen; Grund steht in Attributen. |
+| `active` | Aktiv | Active | Der Manager hat die Messquelle freigegeben. |
+| `waiting_for_measurement` | Warte auf Messung | Waiting for measurement | Die erste Messung nach Start oder Quellenwechsel fehlt noch. Eine Sperre wurde nicht festgestellt. |
+| `blocked` | Gesperrt | Blocked | Quelle oder Auswertung ist ausgeschlossen. Der Grund steht in den Attributen. |
 
-„Kein Alarm“ und „Aktiv“ sind verschiedene Aussagen. `blocked` ist kein ACK und
-beendet keinen ACTIVE-Alarm oder Shutoff-Beitrag. Die Entität selbst bleibt bei
-Sperre verfügbar, sofern die Integration funktionsfähig ist.
+„Kein Alarm“ und „Aktiv“ sind verschiedene Aussagen. `blocked` ist keine Quittierung und beendet weder einen aktiven Alarm noch einen Beitrag zur Absperrung. Die Entität selbst bleibt bei einer Sperre verfügbar, solange die Integration funktioniert.
 
-| Attribut | Zeitbasis / Bedeutung |
+| Attribut | Zeitbasis und Bedeutung |
 |---|---|
-| `reason` | Konkrete letzte Manager-Entscheidung. |
-| `source_entity_id` | Konfigurierte Flow-Entität. |
-| `source_available` | Vorhandener Manager-Freigabewert; bei Rebind kann er kurz die alte Quelle beschreiben, während die Anzeige korrekt wartet. |
-| `mqtt_provenance_status` | Herkunftsprüfung; gemeinsam mit aktuellem Zustand und reason lesen. |
-| `last_valid_measurement` | Zeitstempel des letzten gültigen **HA-Reports**, nicht der originale Funk-Timestamp. |
-| `observation_age_seconds` | Monotones Beobachtungsalter; fehlende Werte bleiben null. |
+| `reason` | Letzte konkrete Entscheidung des Managers. |
+| `source_entity_id` | Konfigurierte Durchfluss-Entität. |
+| `source_available` | Vorhandener Freigabewert des Managers. Bei einer Neubindung kann er kurz noch die alte Quelle beschreiben, während die Anzeige korrekt wartet. |
+| `mqtt_provenance_status` | Prüfung der Herkunft. Zusammen mit dem aktuellen Zustand und `reason` lesen. |
+| `last_valid_measurement` | Zeitstempel der letzten gültigen Meldung in Home Assistant, nicht der originale Zeitstempel des Funktelegramms. |
+| `observation_age_seconds` | Monotones Alter der Beobachtung. Fehlende Werte bleiben leer. |
 
-Mehr Diagnosen liegen im Gesamtstatus unter `measurement_diagnostics`, darunter
-`mqtt_measurement_provenance.admission_since` und Low-Resetfortschritt.
-[Fehlersuche](Troubleshooting). Die Anzeige folgt nur der bestehenden Manager-
-Logik und ist unabhängig von persönlichem Mute/globalem ACK.
+Weitere Diagnosen stehen im Gesamtstatus unter `measurement_diagnostics`, darunter `mqtt_measurement_provenance.admission_since` und der Fortschritt beim Low-Reset (siehe [Fehlersuche](Troubleshooting)). Die Anzeige folgt nur der bestehenden Logik des Managers. Persönliche Stummschaltung und globale Quittierung haben keinen Einfluss darauf.
 
 ## Aktueller Durchfluss
 
-Normalisierter Durchfluss in:
-
-**l/h**
-
-Dieser Sensor ist diagnostisch.
+Normalisierter Durchfluss in l/h. Dieser Sensor dient der Diagnose.
 
 ## Dauer des aktiven Ereignisses
 
-Dauer des aktuell höchst priorisierten aktiven Ereignisses in Sekunden.
+Dauer des aktiven Ereignisses mit der höchsten Priorität in Sekunden.
 
 ## Volumen des aktiven Ereignisses
 
-Wasserverbrauch seit Beginn des aktuell höchst priorisierten Ereignisses in Litern.
+Wasserverbrauch seit Beginn des aktiven Ereignisses mit der höchsten Priorität in Litern.
 
 ## Restzeit High-Flow-Bypass
 
-Verbleibende Bypasszeit in Sekunden.
-
-Attribute:
-
-- aktiv ja/nein
-- Endzeitpunkt
+Verbleibende Zeit des Bypass in Sekunden. Attribute: aktiv (ja oder nein) und Endzeitpunkt.
 
 ## Gelernter Maximaldurchfluss
 
-Robuste aktuelle Normalreferenz des Lernmodells.
-
-Attribute:
-
-- Kurzzeitreferenz
-- Langzeitreferenz
-- Anzahl Lernwerte
-- abgedeckte Tage
-- Lernfenster
-- Confidence
+Robuste aktuelle Normalreferenz des Lernmodells. Attribute: Kurzzeitreferenz, Langzeitreferenz, Anzahl der Lernwerte, abgedeckte Tage, Lernfenster und Confidence.
 
 ## Lernzuverlässigkeit
 
-Zustände:
-
-- Unzureichend gelernt
-- Lernen aktiv
-- Zuverlässig gelernt
+Zustände: Unzureichend gelernt, Lernen aktiv, Zuverlässig gelernt.
 
 ## Lernabdeckung
 
-Anzahl der Tage, die durch zugelassene Lernwerte repräsentiert werden.
+Anzahl der Tage, die durch zugelassene Lernwerte abgedeckt sind.
 
 ## Hydraulischer Referenzdurchfluss
 
-Diagnostische hydraulische Plausibilitätsreferenz.
-
-Nicht als exaktes physikalisches Maximum interpretieren.
+Hydraulische Plausibilitätsreferenz zur Diagnose. Sie ist kein exaktes physikalisches Maximum.
 
 ## High-Flow-Schwelle
 
-Konfigurierter statischer High-Grenzwert.
+Eingestellter statischer Grenzwert für High.
 
-## Effektive Burst-Leak-Grenze
+## Wirksame Burst-Leak-Grenze
 
-Aktuell verwendete absolute Burst-Grenze.
-
-Attribute zeigen zusätzlich:
-
-- Normalreferenz
-- hydraulische Referenz
-- Hinweis, dass das Hydraulikmodell nur Plausibilitätskontext ist
+Die gerade verwendete absolute Burst-Grenze. Die Attribute zeigen zusätzlich die Normalreferenz, die hydraulische Referenz und den Hinweis, dass das Hydraulikmodell nur einen Rahmen zur Plausibilität liefert.
 
 ---
 
-# 3. Binary Sensoren
+# 3. Binärsensoren
 
 ## Leckalarm
 
-`on`, sobald mindestens ein Detektor `active` ist.
-
-Wichtig:
-
-> Quittieren ändert diesen Zustand nicht.
+`on`, sobald mindestens ein Detektor `active` ist. Eine Quittierung ändert diesen Zustand nicht.
 
 ## Absperranforderung
 
-`on`, sobald mindestens ein aktiver Detektor gemäß Konfiguration Water Shut Off anfordert.
-
-Wichtig:
-
-> Diese Entität ist bewusst von Alarmquittierung entkoppelt.
+`on`, sobald mindestens ein aktiver Detektor laut Konfiguration Water Shut Off anfordert. Diese Entität ist bewusst von der Quittierung entkoppelt.
 
 ---
 
 # 4. Schalter
 
-## Slow-Leak-Erkennung
-
-Aktiviert oder deaktiviert nur den Slow-Leak-Detektor.
-
-## Low-Flow-Erkennung
-
-Aktiviert oder deaktiviert nur den Low-Flow-Detektor.
-
-## High-Flow-Bypass
-
-Startet bzw. beendet den zeitbegrenzten High-Flow-Bypass.
-
-Burst bleibt immer aktiv.
+- Slow-Leak-Erkennung: schaltet nur den Slow-Leak-Detektor ein oder aus.
+- Low-Flow-Erkennung: schaltet nur den Low-Flow-Detektor ein oder aus.
+- High-Flow-Bypass: startet oder beendet den zeitlich begrenzten Bypass. Burst bleibt immer aktiv.
 
 ---
 
-# 5. Number-Entität
+# 5. Zahlenfeld
 
 ## Dauer High-Flow-Bypass
 
-Standarddauer, die verwendet wird, wenn der Bypass über den Schalter gestartet wird.
-
-Bereich:
-
-1 bis 1440 Minuten.
+Standarddauer für einen Bypass, der über den Schalter gestartet wird. Bereich: 1 bis 1440 Minuten.
 
 ---
 
 # 6. Aktionen
 
-## High-Flow-Bypass starten
+| Aktion | Zweck |
+|---|---|
+| `water_leak_detection.start_high_flow_bypass` | Bypass starten. Optional `config_entry_id` und `duration_minutes`. Mit nur einer geladenen Instanz kann `config_entry_id` entfallen |
+| `water_leak_detection.cancel_high_flow_bypass` | Bypass beenden |
+| `water_leak_detection.reset_learning` | Nur die zugelassenen Lernwerte löschen |
+| `water_leak_detection.acknowledge_event` | Ein Ereignis für einen berechtigten Empfänger zuhause quittieren (siehe [F04 V3](F04-V3)) |
+| `water_leak_detection.external_reset` | Einen externen Melder berechtigt zurücksetzen (siehe [F04 V3](F04-V3)) |
+| `water_leak_detection.request_external_reset_action` | Eine frische Aktion zum Zurücksetzen anfordern, ohne eine Quittierung aufzuheben |
 
-`water_leak_detection.start_high_flow_bypass`
-
-Optional:
-
-- `config_entry_id`
-- `duration_minutes`
-
-Wenn nur eine Instanz geladen ist, kann die Config-Entry-ID entfallen.
-
-## High-Flow-Bypass beenden
-
-`water_leak_detection.cancel_high_flow_bypass`
-
-## Lernmodell zurücksetzen
-
-`water_leak_detection.reset_learning`
-
-Löscht nur die zugelassenen Lernwerte.
+Seit 3.1.0 erscheinen Fehlermeldungen der Aktionen übersetzt in der Sprache von Home Assistant.
 
 ---
 
 # 7. Events
 
-## Leckage gestartet
+| Event | Bedeutung |
+|---|---|
+| `water_leak_detection_event_started` | Leckage gestartet |
+| `water_leak_detection_event_ended` | Leckage beendet. Wird ausgelöst, wenn die physische Resetbedingung des aktiven Detektors erfüllt ist |
+| `water_leak_detection_shutoff_requested` | Absperranforderung gestartet |
+| `water_leak_detection_shutoff_cleared` | Absperranforderung beendet |
+| `water_leak_detection_acknowledged` | Quittierung angenommen, mit den Scopes `device` und `global` |
+| `water_leak_detection_ack_rejected` | Quittierung abgelehnt |
 
-`water_leak_detection_event_started`
+Die typische Payload von `event_started` enthält Config-Entry-ID, Typ, Event-ID, Phase, Durchfluss, Volumen, Startzeit, Erkennungszeit und Grund. Bei Burst kann der Grund zum Beispiel `absolute_flow` oder `rapid_rise` sein.
 
-Typischer Payload:
-
-- Config-Entry-ID
-- Typ
-- Event-ID
-- Phase
-- Durchfluss
-- Volumen
-- Startzeit
-- Erkennungszeit
-- Grund
-
-Bei Burst kann der Grund z. B. sein:
-
-- `absolute_flow`
-- `rapid_rise`
-
-## Leckage beendet
-
-`water_leak_detection_event_ended`
-
-Wird ausgelöst, wenn die physische Resetbedingung des aktiven Detektors erfüllt wird.
-
-## Absperranforderung gestartet
-
-`water_leak_detection_shutoff_requested`
-
-## Absperranforderung beendet
-
-`water_leak_detection_shutoff_cleared`
-
-## Quittierung akzeptiert
-
-`water_leak_detection_acknowledged`
-
-Scopes:
-
-- `device`
-- `global`
-
-## Quittierung abgelehnt
-
-`water_leak_detection_ack_rejected`
-
-Mögliche Gründe umfassen beispielsweise:
-
-- ungültiger Empfänger / Token
-- Event nicht mehr aktiv
-- globale Quittierung für Empfänger nicht erlaubt
-- Gerät nicht zuhause
+Gründe für eine abgelehnte Quittierung sind unter anderem ein ungültiger Empfänger oder ein ungültiges Token, ein nicht mehr aktives Ereignis, eine für diesen Empfänger nicht erlaubte globale Quittierung und ein Gerät, das nicht zuhause ist.
 
 ---
 
-# 8. Companion-Aktions-IDs
+# 8. Aktions-IDs der Companion App
 
-Notification-Aktionen enthalten intern:
+Aktionen in Benachrichtigungen enthalten intern Config-Entry-ID, Event-ID, Empfänger-ID, ein zufälliges Token und die Art der Aktion. So lässt sich die Antwort einem bestimmten Gerät und einem bestimmten Ereignis zuordnen. Seit 3.1.0 vergleicht die Integration das Token des Empfängers zeitkonstant.
 
-- Config-Entry-ID
-- Event-ID
-- Empfänger-ID
-- zufälliges Token
-- Aktionstyp
-
-Damit wird die Antwort einem konkret konfigurierten Gerät und einem konkreten Ereignis zugeordnet.
-
-Die interne Action-ID ist kein öffentliches API-Versprechen und sollte nicht manuell nachgebaut werden.
+Die interne Aktions-ID ist keine öffentlich zugesagte Schnittstelle und sollte nicht von Hand nachgebaut werden.
 
 ---
 
-# 9. Konfiguration
+# 9. Konfiguration und Diagnose
 
-Die Konfiguration ist vollständig über die Home-Assistant-UI erreichbar.
+Die Konfiguration ist vollständig über die Oberfläche von Home Assistant erreichbar. Unter Konfigurieren gibt es die Bereiche Messquellen, Benachrichtigungsempfänger, externe Lecksensoren, aktive Meldungen quittieren und Experteneinstellungen. Zusätzlich unterstützt die Integration „Neu konfigurieren“ für die Messquellen.
 
-Unter **Konfigurieren**:
-
-- Messquellen
-- Benachrichtigungsempfänger
-- Experteneinstellungen
-
-Zusätzlich unterstützt die Integration Home Assistants **Neu konfigurieren** für die Messquellen.
+Seit 3.1.0 lassen sich Diagnosedaten über die Seite der Integration herunterladen. Tokens und Namen sind darin geschwärzt.
 
 ---
 
 # 10. Sprache
 
-Die UI und Laufzeitbenachrichtigungen verwenden die Home-Assistant-Sprache.
+Oberfläche und Benachrichtigungen verwenden die Sprache von Home Assistant: auf Deutsch „Wasserwächter“, auf Englisch „Water Leak Guard“. Technische IDs bleiben unabhängig von der Sprache.
 
-Deutsch:
+## Schnittstellen aus F04 V3
 
-**Wasserwächter**
+*Konfigurieren → Externe Lecksensoren* verwaltet mehrere `binary_sensor` ohne YAML, einschließlich Bearbeiten, Entfernen und Beitrag zur Absperrung. Empfänger bekommen die getrennte Berechtigung zum Zurücksetzen. Die Dienste `external_reset` und `request_external_reset_action` verwenden die aktuellen Bindungen an das Ereignis und die Autorisierung über „zuhause“. `request_external_reset_action` fordert nur eine frische Aktion an und hebt keine Quittierung auf.
 
-Englisch:
-
-**Water Leak Guard**
-
-Technische IDs bleiben sprachunabhängig.
-
-## F04 V3 Schnittstellen
-
-Configure → Externe Lecksensoren verwaltet mehrere binary_sensor ohne YAML,
-einschließlich Bearbeiten, Entfernen und Shutoff-Beitrag. Empfänger erhalten die
-getrennte Reset-Berechtigung. Die Dienste external_reset und
-request_external_reset_action verwenden aktuelle Ereignisbindungen und Home-
-Autorisierung. Letzterer fordert nur eine frische Action an und hebt ACK nicht auf.
-Status/Alarm/Shutoff aggregieren alle Ereignisse; Attribute zeigen externe
-ACTIVE/WAITING-Quellen, hydraulische Alarme, Beiträge und Migrationsstatus.
-Ein diagnostischer Langzeitmaximum-Sensor zeigt den getrennt bestätigten Wert.
-Alle Sicherheits- und Persistenzregeln: [F04 V3](F04-V3.md).
+Status, Alarm und Absperranforderung fassen alle Ereignisse zusammen. Die Attribute zeigen externe Quellen in ACTIVE oder WAITING, hydraulische Alarme, Beiträge und den Stand der Migration. Ein Diagnosesensor zeigt das getrennt bestätigte Langzeitmaximum. Alle Regeln zu Sicherheit und Persistenz stehen unter [F04 V3](F04-V3).
 
 ## Dashboard-Karte und Kartenbefehle
 
-Seit 2.0.0-beta.1 stellt die Integration die Karte selbst bereit
-(`/water_leak_detection/water-leak-guard-card.js`, als Frontend-Modul geladen). Bedienung und Kopplung:
-[Dashboard-Karte](Dashboard-Karte).
+Die Integration stellt die Karte selbst bereit (`/water_leak_detection/water-leak-guard-card.js`, als Frontend-Modul geladen). Bedienung und Kopplung beschreibt die Seite [Dashboard-Karte](Dashboard-Karte).
 
-Für die Karte registriert die Integration WebSocket-Befehle. Alle nehmen optional `config_entry_id`
-(nötig bei mehreren Instanzen). Die Identität ist ausschließlich die Anmeldung der Verbindung und ihr
-Benutzer: Ist genau diese Anmeldung bei einem Empfänger hinterlegt, gilt er; sonst der Empfänger, der mit
-dem Benutzer gekoppelt ist (**Kopplung für die Dashboard-Karte**). Long-Lived-Tokens zählen nie. Empfänger-Token und
-Reset-Nonce verlassen nie den Server.
+Für die Karte registriert die Integration WebSocket-Befehle. Alle nehmen optional `config_entry_id` an, nötig bei mehreren Instanzen. Die Identität ergibt sich ausschließlich aus der Anmeldung der Verbindung und ihrem Benutzer. Ist genau diese Anmeldung bei einem Empfänger hinterlegt, gilt dieser Empfänger. Sonst gilt der Empfänger, der mit dem Benutzer gekoppelt ist („Kopplung für die Dashboard-Karte“). Long-Lived-Tokens zählen nie. Empfänger-Token und Reset-Nonce verlassen nie den Server.
 
 | Befehl | Felder | Wirkung | Prüfung beim Ausführen |
 |---|---|---|---|
 | `water_leak_detection/session` | – | Auskunft: `paired`, `recipient_id`, `recipient_name`, `home`, `tracker_entity`, `trusted_stationary`, `can_global_ack`, `can_external_reset` | nur Anzeige |
-| `water_leak_detection/mute` | `event_id` | stummschalten nur für dieses Gerät | gekoppelt, Ereignis aktiv; überall |
-| `water_leak_detection/acknowledge` | `event_id` | globale Quittierung | Berechtigung, Device Tracker `home`, Ereignis aktiv, gespeichert vor Bestätigung |
-| `water_leak_detection/external_reset` | `event_id`, `source_id`, `source_generation` | externes Leck zurücksetzen | Berechtigung, `home`, exakte Ereignisbindung, gespeichert |
+| `water_leak_detection/mute` | `event_id` | nur dieses Gerät stummschalten | gekoppelt, Ereignis aktiv, überall möglich |
+| `water_leak_detection/acknowledge` | `event_id` | globale Quittierung | Berechtigung, Device Tracker `home`, Ereignis aktiv, vor der Bestätigung gespeichert |
+| `water_leak_detection/external_reset` | `event_id`, `source_id`, `source_generation` | externes Leck zurücksetzen | Berechtigung, `home`, genaue Bindung an das Ereignis, gespeichert |
 
-Fehlercodes: `not_paired`, `not_home`, `not_allowed`, `event_not_active`, `not_committed`, `rejected`,
-`instance_not_found`. Die Kopplung wird innerhalb der Schreibsperre des Managers erneut geprüft.
+Fehlercodes: `not_paired`, `not_home`, `not_allowed`, `event_not_active`, `not_committed`, `rejected`, `instance_not_found`. Die Kopplung prüft der Manager innerhalb seiner Schreibsperre erneut.
 
-Für hydraulische Alarme gibt es keinen Befehl. Sie enden, wenn der Durchfluss die Ruhebedingung
-erfüllt; Slow/Low außerdem beim Abschalten des Detektors und High Flow beim Start des Bypass (die Karte
-fragt dann nach). Burst endet nur physisch.
+Für hydraulische Alarme gibt es keinen Befehl. Sie enden, wenn der Durchfluss die Ruhebedingung erfüllt. Slow und Low enden außerdem beim Ausschalten des Detektors und High Flow beim Start des Bypass (die Karte fragt dann nach). Burst endet nur physisch.
 
-Die bestehenden Dienste `water_leak_detection.acknowledge_event` und `water_leak_detection.external_reset`
-bleiben unverändert; sie verlangen ihre Token- bzw. Nonce-Bindungen und werden von der Karte nicht
-aufgerufen.
+Die Dienste `water_leak_detection.acknowledge_event` und `water_leak_detection.external_reset` bleiben unverändert. Sie verlangen ihre Bindungen an Token oder Nonce, und die Karte ruft sie nicht auf.
