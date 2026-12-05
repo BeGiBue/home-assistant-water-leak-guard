@@ -84,7 +84,7 @@ Begründung: Wann ein Ereignis endet, entscheidet der Sensorzustand. Der Benutze
 
 ---
 
-# 11. Quittierung löscht keine Absperranforderung
+# 11. Quittierung löscht keinen Water-Shut-Off-Request
 
 Entscheidung: Shut Off wird ausschließlich aus den aktiven Detektoren und ihrer Zuordnung berechnet.
 
