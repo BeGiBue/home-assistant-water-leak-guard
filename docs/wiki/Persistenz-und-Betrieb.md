@@ -138,12 +138,6 @@ Ein beobachtetes unknown oder unavailable oder ein ungültiger Durchfluss unterb
 
 Ohne ausdrücklich gesetzten maximalen Abstand lassen sich eine berechtigte langsame Meldekadenz und ein stiller Ausfall der Kommunikation zwischen zwei gültigen Meldungen nicht unterscheiden. Eine spätere gültige Meldung kann deshalb ein langes Intervall bestätigen. Die Grenze wird nie automatisch aus Mustern der Meldungen abgeleitet.
 
-## Upgrade auf F04 V3
-
-Seit Beta.3 nutzt die Integration Store- und Lernschema 2 mit atomarer Quarantäne der alten Lerndaten. Aktive Alarme, Quittierungen und Absperranforderung bleiben erhalten. Lebenszyklen externer Quellen, an Generationen gebundene Nonces und getrennte Lernkanäle beschreibt [F04 V3](F04-V3). Ein fehlgeschlagenes Speichern eines Resets gibt keinen Sicherheitsbeitrag frei. Die frühere Roadmap von F04 bleibt als historischer Kontext.
-
-Den Reparaturhinweis „Lerndaten sicher neu gestartet“ erledigst du seit 3.1.4 dauerhaft über „Beheben“ → „Absenden“. Das löscht die gespeicherten Quarantäne-Reste. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.
-
 ## Zustand beim Start und der Quelle (seit Beta.3)
 
 Die Anzeige wird nicht aus einem früheren „Aktiv“ wiederhergestellt. Sie ergibt sich neu aus den aktuellen Entscheidungen des Managers. Nach dem Start oder einem Quellenwechsel wartet sie auf eine gültige Messung. Eine ausdrücklich nicht verfügbare Quelle oder eine abgewiesene Messung zeigt Gesperrt. Zwischengespeicherte, retained oder wiederholte Werte können nach einem Neustart gesperrt sein, auch wenn vorher ein Alarm bestätigt war. Dieser aktive Alarm bleibt erhalten.

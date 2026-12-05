@@ -6,467 +6,144 @@
 
 [![Open your Home Assistant instance and open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeGiBue&repository=home-assistant-water-leak-guard&category=integration)
 
-A backend-focused Home Assistant custom integration for detecting abnormal water consumption and possible water leaks from an existing water-meter flow sensor.
+**English** | [Deutsch](https://github.com/BeGiBue/home-assistant-water-leak-guard#deutsch)
 
-**Current release:** 3.1.4
-**Release status:** published. See the [changelog](CHANGELOG.md).
-**External leak sensors:** supported. The former beta restriction (F04-FSR-H01, damaged persisted
-data of configured external sensors) is fixed in 2.0.0.
-**Minimum Home Assistant:** 2026.9.0
-**Integration domain:** `water_leak_detection`
+## English
 
-> [!IMPORTANT]
-> This integration can detect suspicious water usage and expose a shutoff request. It does not guarantee prevention of water damage. The integration itself never operates a valve; automatic valve closure is an opt-in automation of your own and should be tested carefully.
+Home Assistant integration that detects abnormal water consumption and possible leaks from the flow sensor of an existing water meter. It ships with a matching dashboard card.
 
-## Highlights
+- **Current release:** 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- Minimum Home Assistant version: 2026.9.0
+- Domain: `water_leak_detection`
 
-- Conservative Store recovery and external identity-conflict quarantine preserve
-  alarm/Shutoff contributions.
+> Important: The integration detects suspicious water usage and provides a shutoff request. It cannot guarantee that water damage is prevented. It never operates a valve itself. Closing a valve automatically is an automation you set up yourself, and you should test it carefully.
 
-- Separate **Slow Leak**, **Low Flow**, **High Flow**, and **Burst Leak** detectors.
-- Independent enable/disable switches for Slow Leak and Low Flow.
-- Temporary High Flow bypass for intentional high consumption such as pool filling.
-- Burst Leak remains active even while High Flow is bypassed.
-- Optional cumulative consumption sensor for event-volume tracking.
-- Multi-device Home Assistant Companion notifications.
-- Device-specific mute and Home-zone-authorized global acknowledgement.
-- Trusted stationary Home devices such as a shared iPad.
-- Return-home re-notification while an event is still active and not globally acknowledged.
-- Independent `Water shutoff request` entity for an external motorized valve automation.
-- Continuous rolling learning of normal peak consumption.
-- Learning confidence states: `insufficient`, `learning`, and `reliable`.
-- Hydraulic plausibility context using nominal pipe diameter and static pressure.
-- Static High Flow and adaptive Burst Leak thresholds.
-- Evidence-based Rapid Rise acceleration above the effective Burst boundary.
-- Multiple independent external leak sensors, with persistent per-source lifecycle.
-- Separate Home-authorized External Reset with replay-safe event nonces.
-- Independent Rolling and confirmed Long-Term learning, with legacy quarantine.
-- Persistent event state, bypass expiry, acknowledgements, and learned history across Home Assistant restarts.
+### Features
 
-## Installation
+- Four separate detectors: Slow Leak, Low Flow, High Flow and Burst Leak.
+- Temporary High Flow bypass, for example while filling a pool. Burst Leak stays active.
+- Notifications to several Companion App devices, with per-device mute and global acknowledgement only at home.
+- A separate shutoff request entity for your own valve automation. Acknowledging an alarm never clears it.
+- Continuous learning of normal peak consumption and a hydraulic plausibility check.
+- Optional external leak sensors (`binary_sensor`).
+- Dashboard card with per-device alarm actions and support for wall displays.
+- Alarms, acknowledgements and learned data survive restarts. An unavailable sensor never counts as zero flow, and only real flow reports count as evidence (`last_reported` tells new reports from cached states).
 
-### HACS — recommended
+### Installation
 
-The project is included in the official HACS catalog. Open HACS, search for **Water Leak Guard**, and select it.
+Water Leak Guard is in the official HACS catalog.
 
-1. Download **Water Leak Guard** in HACS.
+1. Search for Water Leak Guard in HACS and download it.
 2. Restart Home Assistant.
-3. Open **Settings → Devices & services → Add integration**.
-4. Search for **Water Leak Guard**.
-5. Complete the config flow.
+3. Add the integration under **Settings → Devices & services → Add integration**.
 
-Detailed installation and update instructions: [Wiki: Installation und Konfiguration](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Installation-und-Konfiguration)
+Manual installation: copy `custom_components/water_leak_detection` to `<config>/custom_components/` and restart.
 
-### Migration from a custom repository
-
-1. Search for **Water Leak Guard** in the official HACS catalog and confirm the repository is `BeGiBue/home-assistant-water-leak-guard`.
-2. Remove only its entry under **HACS → Custom repositories** (German: **Benutzerdefinierte Repositories**).
-3. **Do not uninstall the existing integration** in HACS or under Devices & services.
-4. Refresh HACS (reload repository information if necessary), then check that the existing installation and offered updates are visible.
-5. Keep the existing config entry, entities, automations and `custom:water-leak-guard-card` dashboards. Install updates normally, restart Home Assistant, and fully reload the browser/app.
-
-Version **3.0.0** marks the official HACS catalog admission and this migration. A major version does not automatically mean breaking changes: this update requires no configuration or dashboard conversion.
-
-### Manual installation
-
-Copy:
-
-`custom_components/water_leak_detection`
-
-to:
-
-`<config>/custom_components/water_leak_detection`
-
-Restart Home Assistant and add the integration through **Settings → Devices & services**.
-
-## Measurement sources
-
-The integration requires a compatible flow-rate sensor and can optionally use a cumulative water-consumption sensor.
-
-Reference installation:
-
-- Flow: `sensor.wasserzahler_flow` in `m³/h`
-- Total: `sensor.wasserzahler_total`
-- Reference flow resolution: 0.001 m³/h = 1 L/h
-- Reference installation: DN25 / 1", static pressure 3.5 bar
-
-Flow values are normalized internally to **L/h** and total consumption to **L**.
-
-Supported flow units include L/h, L/min, L/s, m³/h, m³/min, and m³/s.
-
-## Detector defaults
+### Detector defaults
 
 | Detector | Purpose | Default |
 |---|---|---|
 | Slow Leak | Very small continuous loss | ≥ 3 L/h for 60 min |
-| Low Flow | Moderate flow lasting too long | 150–<600 L/h for 60 min, or stable for 30 min |
-| High Flow | Sustained unusually high use | Static; default 600 L/h |
-| Burst Leak | Major leak / pipe failure | Base 3,500 L/h; 30 s confirmed, accelerated to 10 s by Rapid Rise above the effective boundary |
+| Low Flow | Moderate flow lasting too long | 150 to < 600 L/h for 60 min, or steady for 30 min |
+| High Flow | Sustained unusually high use | from 600 L/h, for 45 min or 500 L |
+| Burst Leak | Major leak or pipe failure | from 3,500 L/h for 30 s, or 10 s on a rapid rise |
 
-Low Flow has two activation paths in the band **150 L/h ≤ flow < the static High threshold** (default 600 L/h):
+Every alarm ends only when its physical reset condition is met. An acknowledgement stops notifications but does not end the alarm. All thresholds can be changed in the expert settings.
 
-- **Long-lasting Low Flow:** the normal 60-minute path remains the safety net, including variable consumption.
-- **Particularly steady Low Flow:** enabled by default, activation after 30 minutes of continuous confirmed Low evidence, with a stable trailing 15-minute window.
+### Dashboard card
 
-Steadiness is an additional indication of a tap left open, **not a prerequisite for Low Flow detection**. The reference is the time-weighted median M of the window; tolerance is `max(20 L/h, 0.10 × M)`. At least 90% of confirmed window time must lie within `M ± tolerance`. Both the median and the share use interval duration, not sample count. The oldest interval is trimmed at the window boundary. Credited intervals belong to the current valid report, following F05; the first report in a new chain contributes zero seconds. Different reporting frequencies therefore do not add extra weight; sampling still limits which physical variations can be observed.
+![Water Leak Guard card: idle, sections open, 350 px wide, light theme](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/water-leak-quiet-350-light.png) ![Water Leak Guard card: Burst Leak alarm, sections open, 350 px wide, light theme](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/water-leak-burst-350-light.png)
 
-Any real report below the Low threshold immediately discards the stability series, including 20–149 L/h and even a short quiet pause. Thus 15 minutes steady, 30 seconds quiet, then 15 minutes steady cannot trigger early activation. The normal Low progress continues under its existing rules until a full quiet reset. A continuous confirmed phase **below 20 L/h for 3 minutes** resets Low monitoring and active Low events (179 seconds does not; 180 seconds does). Existing explicitly saved reset durations, including 7 minutes, remain unchanged.
+The card loads automatically with the integration. Choose **Add card → Water Leak Guard**. It shows the alarm state and the monitoring state separately. On a paired device it offers exactly the alarm actions the backend allows.
 
-High-band reports discard Low stability and retain the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability; the returning first report contributes zero evidence. The integration retains normal confirmed Low progress across same-source outages. Internal ticks supply no evidence. Stability cannot end an already ACTIVE Low event; only its physical quiet/reset condition does. Stability history is transient and is rebuilt after restart; active event persistence is unchanged.
+### Documentation
 
-Slow Leak and Low Flow can be switched off independently. High Flow can be temporarily bypassed. Burst Leak cannot be bypassed by the High Flow bypass.
+Most of the documentation is in the Wiki (German):
 
-All expert thresholds and reset times can be adjusted through the integration options.
+- [Wiki home](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki)
+- [Installation and configuration](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Installation-und-Konfiguration)
+- [Leak classes and detection logic](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
+- [Alarm levels and acknowledgement](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
+- [Water shutoff](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
+- [F04 V3: Burst, long-term learning and external sensors](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3)
+- [Dashboard card](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) and [wall display with TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
+- [Persistence and restart behaviour](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
+- [Troubleshooting](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Troubleshooting)
 
-## Main entities
+In English and German in the repository:
 
-The integration creates a Home Assistant device with backend entities including:
-
-- **Status**
-- **Current flow**
-- **Leak alarm**
-- **Water shutoff request**
-- **Active event duration**
-- **Active event volume**
-- **Slow Leak detection**
-- **Low Flow detection**
-- **High Flow bypass**
-- **High Flow bypass duration**
-- **High Flow bypass remaining**
-- **Learned maximum flow**
-- **Learning confidence**
-- **Learning coverage**
-- **Hydraulic reference flow**
-- **High Flow threshold**
-- **Effective Burst Leak threshold**
-
-## Dashboard card
-
-**Idle, narrow (350 px)**
-
-![Water Leak Guard card: idle, sections open, 350 px wide, light theme](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/water-leak-quiet-350-light.png)
-
-**Burst Leak alarm, narrow (350 px)**
-
-![Water Leak Guard card: Burst Leak alarm, sections open, 350 px wide, light theme](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/water-leak-burst-350-light.png)
-
-A dependency-free Lovelace card ships with the integration and is loaded automatically: after
-installing or updating and restarting Home Assistant, choose **Add card → Water Leak Guard**. No
-file copy and no dashboard resource are needed (remove an older manual
-`/local/water-leak-guard-card.js` resource). It shows the
-alarm state and the hydraulic monitoring state separately (active / waiting for measurement /
-blocked, with reason), flow, detectors, High Flow bypass, external leak sensors and learning,
-and has no on/off switches: disabling Slow Leak/Low Flow or starting the bypass during an alarm is offered
-only inside the alarm box, to a paired device at home. It is compact (idle in one column about 550 px with
-its sections open, the default, or about 335 px with `collapsed: true`) and fits an iPhone, an iPad
-column and the Raspberry Pi 7″ display in portrait (480×800) with the default; in landscape (800×480)
-use `collapsed: true`. For a device paired with a notification
-recipient it offers exactly the alarm actions the backend allows right now (device mute, global
-acknowledgement at home, external reset at home with permission); other devices are view only.
-Pair a device under **Configure → Notification recipients → Edit recipient → Pairing for the
-dashboard card** (a Home Assistant user or a single login). Wall display with TouchKio (German guide): [Wiki](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio). Details, permissions and migration: [docs/CARD.md](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md). Tested with
-a simulated Home Assistant and the full CI suite; not yet tested on a live installation.
-
-## Language and later configuration
-
-The integration follows the configured Home Assistant backend language.
-
-- German Home Assistant: German integration title, device/entity names, configuration dialogs, states, service actions, and Companion notification text.
-- Other supported languages fall back to English unless a matching translation file is provided.
-
-During initial setup, notification recipients can already be added after selecting the measurement sources.
-
-After installation, **Configure** can be opened again at any time. It contains:
-
-- **Measurement sources** — change the flow-rate and optional total-consumption sensors.
-- **Notification recipients** — add, edit, or remove Companion App devices.
-- **Expert settings** — change detector thresholds, learning, hydraulic context, bypass, and shutoff mapping.
-
-Home Assistant's separate **Reconfigure** action for the measurement sources is also supported.
-
-Changes are applied by reloading the integration automatically. Saving a subsection returns to the appropriate Configure menu instead of closing the entire dialog. The notification-recipient submenu also provides an explicit **Back to configuration** entry.
-
-## Companion notifications and acknowledgement
-
-Notification recipients are configured per Companion App device. Each device can have its own:
-
-- `notify.mobile_app_*` service,
-- matching `device_tracker.*`,
-- critical Burst-alert setting,
-- permission for global acknowledgement while Home,
-- trusted stationary Home-device flag.
-
-An away device can mute the current event for itself. Global acknowledgement is accepted only when the configured tracker for the responding device is currently `home`. The check is enforced in backend code.
-
-A shared iPad that normally stays Home can be configured as a trusted stationary Home device and used by another household member to globally acknowledge an event.
-
-Returning Home is treated as a fresh safety context: if an event is still active and not globally acknowledged, that device is notified again.
-
-## High Flow bypass
-
-The integration intentionally does not create a custom `timer.*` platform. It exposes the bypass with HA-native controllable entities and actions:
-
-- switch: start/cancel bypass,
-- number: default duration,
-- sensor: remaining duration,
-- action: `water_leak_detection.start_high_flow_bypass`,
-- action: `water_leak_detection.cancel_high_flow_bypass`.
-
-Example:
-
-```yaml
-sequence:
-  - action: water_leak_detection.start_high_flow_bypass
-    data:
-      duration_minutes: 240
-```
-
-## Adaptive learning
-
-Rolling Learning retains normal clean sub-High episodes, the default 30-day
-window, P95 and Confidence. High episodes have a separate persistent Long-Term
-channel: three independent clean episodes within a 15% spread confirm a maximum;
-every increase requires three new peaks above the old maximum, strictly below the
-configured Burst base. They never enter the Rolling pool. Long-Term history does
-not age out and cannot automatically ratchet through the adaptive threshold.
-
-`water_leak_detection.reset_learning` clears both channels and rollback context.
-Bypass, any ACTIVE alarm (including external sources), Burst/Rapid-Rise candidates,
-measurement gaps and interrupted High episodes are excluded. Every startup needs
-the configured physical High quiet reset before new High learning.
-
-See [Wiki: F04 V3](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3) for the configuration and safety contract.
-
-## Hydraulic context
-
-Nominal pipe diameter and static pressure are used as a **plausibility envelope**, not as an exact physical maximum. Actual flow depends on the meter, pressure reducer, dynamic pressure, pipe length, fittings, and upstream supply.
-
-The hydraulic model caps the rolling/manual candidate. The independently confirmed
-Long-Term candidate is not capped by that heuristic ceiling.
-
-## Shutoff request
-
-`binary_sensor.*_water_shutoff_request` is deliberately independent from alarm acknowledgement.
-
-Example external automation:
-
-```yaml
-triggers:
-  - trigger: state
-    entity_id: binary_sensor.water_leak_detection_water_shutoff_request
-    to: "on"
-actions:
-  - action: valve.close_valve
-    target:
-      entity_id: valve.main_water
-```
-
-Replace the entity IDs with the IDs from your Home Assistant instance.
-
-## Events
-
-The integration emits:
-
-- `water_leak_detection_event_started`
-- `water_leak_detection_event_ended`
-- `water_leak_detection_shutoff_requested`
-- `water_leak_detection_shutoff_cleared`
-- `water_leak_detection_acknowledged`
-- `water_leak_detection_ack_rejected`
-
-Event payloads include the event ID and relevant detector context. Burst events can report reasons such as `absolute_flow` or `rapid_rise`.
-
-## Documentation
-
-- [Installation and configuration (Wiki, German)](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Installation-und-Konfiguration)
 - [Configuration reference](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CONFIGURATION.md)
-- [Dashboard card](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md)
-- [Troubleshooting (Wiki, German)](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Troubleshooting)
-- [Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md)
-- [Project Wiki](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki)
+- [Dashboard card reference](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md)
 
-The release workflow validates the selected commit against Home Assistant 2026.9.4 and 2026.11.0 with compile checks, Ruff, JSON validation, and automated tests.
+Independent community project with no affiliation to Home Assistant. Tested with automated tests against Home Assistant 2026.9.4 and 2026.11.0, and with a simulated Home Assistant for the card. Not tested on every real device or meter. License: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).
 
-## License
+## Deutsch
 
-Water Leak Guard is licensed under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**.
+[English](https://github.com/BeGiBue/home-assistant-water-leak-guard#english) | **Deutsch**
 
-See [LICENSE](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE) for the complete license text.
+Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks anhand des Durchflusssensors eines vorhandenen Wasserzählers erkennt. Eine passende Dashboard-Karte ist dabei.
 
-## Operational contract after 1.1.0
+- **Aktueller Release:** 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- Mindestversion von Home Assistant: 2026.9.0
+- Domain: `water_leak_detection`
 
-Version **1.1.0** introduced
-F02 static High Flow, F08 Low Flow stability, and the repeatedly confirmed seasonal
-learning of clean High Flow episodes. High remains static and learning can influence only
-the existing adaptive Burst context in that release. F04 V3 replaces the shared High-learning channel and Rapid-Rise rule;
-see the current [V3 contract](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3). F04 V3 is part of the stable release 2.0.0.
+> Wichtig: Die Integration erkennt auffälligen Wasserverbrauch und stellt eine Absperranforderung bereit. Dass kein Wasserschaden entsteht, kann sie nicht garantieren. Ein Ventil betätigt sie nie selbst. Das automatische Schließen eines Ventils ist eine Automation, die du selbst einrichtest, und du solltest sie sorgfältig testen.
 
-Only actual flow reports supply detection/quiet evidence. Re-reading a cached HA
-state on an internal tick never matures a timer. Object identity and report
-notifications, including `last_reported` changes in either UTC direction, distinguish
-new reports from cached readings. Superseded queued state events are rejected by
-current-state identity, not UTC ordering. Runtime intervals and active durations
-use a process-local monotonic axis. Persisted active duration excludes offline time.
+### Funktionen
 
-`source_max_age_seconds` defaults to **0 (no artificial report-gap limit)**.
-The integration evaluates fresh measurement reports; automatic operation does not
-statistically guess the sensor's reporting cadence. Two consecutive fresh valid
-flow reports confirm their completed interval. No interval is credited while
-waiting for the second report: internal ticks supply **zero seconds** of evidence.
-The first report starts the measurement chain with zero credit.
+- Vier getrennte Detektoren: Slow Leak, Low Flow, High Flow und Burst Leak.
+- Zeitlich begrenzter High-Flow-Bypass, etwa beim Befüllen eines Pools. Burst Leak bleibt aktiv.
+- Benachrichtigungen an mehrere Geräte mit Companion App, mit Stummschalten pro Gerät und globaler Quittierung nur zuhause.
+- Eine eigene Entität für die Absperranforderung, für deine Ventil-Automation. Eine Quittierung löscht sie nie.
+- Kontinuierliches Lernen der normalen Spitzenverbräuche und eine hydraulische Plausibilitätsprüfung.
+- Optionale externe Lecksensoren (`binary_sensor`).
+- Dashboard-Karte mit Alarmaktionen pro Gerät und Unterstützung für Wanddisplays.
+- Alarme, Quittierungen und Lerndaten überstehen Neustarts. Ein nicht verfügbarer Sensor gilt nie als null Durchfluss, und nur echte Durchflussmeldungen zählen als Evidenz (`last_reported` unterscheidet neue Meldungen von zwischengespeicherten Zuständen).
 
-The expert option **Maximum credited gap between measurement reports** accepts a
-positive limit in seconds. An interval equal to the limit counts; a larger interval
-adds zero seconds without deleting previously accumulated confirmed monitoring
-progress. Subsequent normal intervals count again, without any qualification phase.
-The existing detector thresholds and flow-based reset rules remain unchanged.
-The engine represents accumulated confirmed monitoring time by shifting the timer
-origin over excluded intervals; report history never reclassifies earlier credit.
+### Installation
 
-Observed `unknown`, `unavailable`, negative, nonfinite or otherwise invalid flow
-breaks the measurement chain and supplies neither leak nor quiet evidence.
-A temporary interruption preserves confirmed Slow/Low/High monitoring time while
-clearing quiet windows and unconfirmed Burst candidates. Confirmed leaks and
-shutoff requests stay active. An interruption is not a measurement of zero flow.
-Actual values measured after recovery still run the normal detector/reset rules.
-A switch to another configured source discards unconfirmed monitoring instead;
-evidence from the old physical source never transfers to the replacement.
-The first valid report after recovery starts a new
-chain with zero credit; time across the interruption is excluded. A frozen state
-without new reports cannot activate or reset a leak.
+Der Wasserwächter steht im offiziellen HACS-Katalog.
 
-Without an explicit maximum gap, a legitimate slow reporting cadence and a silent
-communication failure between valid endpoints are indistinguishable. A later valid
-report can therefore confirm a long interval, but cannot prove continuous physical
-flow between reports. Users of normally frequent sensors can set an expert limit
-when long silence could indicate a frozen source. There is no automatic derivation
-of that limit. A persisted 30-second default from early versions remains unlimited unless
-explicitly re-saved; other positive legacy limits are preserved.
+1. In HACS nach Water Leak Guard suchen und herunterladen.
+2. Home Assistant neu starten.
+3. Die Integration unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** einrichten.
 
-Optional total-meter progress is compared with accumulated confirmed flow volume,
-without a fixed litre-resolution offset or a 1.5 volume multiplier. Unused flow
-credit is retained across accepted quantized increments. A rejected cached total
-cannot become accepted merely because flow catches up: another actual total report
-or value change is required. A fresh identical report may confirm it only after
-sufficient independent flow evidence exists. Frozen or absent totals never veto
-flow integration. Counter regression/reset and return after unavailable rebase the
-reference without importing unknown volume or clearing active events. Very long
-single flow-integration intervals retain their existing volume cap; total
-plausibility uses only the confirmed interval, not an unknown communication gap.
-This is a consistency check, not a guarantee of meter accuracy or a new leak threshold.
+Manuelle Installation: `custom_components/water_leak_detection` nach `<config>/custom_components/` kopieren und neu starten.
 
-Safety transitions request a write within 1 s; ordinary sample/learning updates
-within 10 s of the first pending update, without postponement by later samples.
-These bounds exclude event-loop stalls and storage failures. Final-write/unload
-flushes pending state. Corrupt active records retain safety when remaining confirmed
-event identity/detection evidence is strong; unconfirmed monitoring is discarded.
-Future records redundantly persist `confirmed_active`. Legacy reconstruction uses
-class-independent confirmation fields; Burst's optional `reason` is never required.
-Restored event IDs must contain 1–128 ASCII letters, digits, underscores or hyphens.
-Invalid IDs are replaced without transferring old acknowledgements.
+### Standardwerte der Detektoren
 
-Notifications use isolated tasks per event/recipient/notify-service route. States distinguish not yet
-dispatched, in flight, locally failed, accepted by HA, and interrupted/ambiguous.
-Missing services and local exceptions leave dispatch open for later periodic retry.
-A slow/hanging service does not block other recipients. No 5-second cancellation
-and automatic duplicate retry applies to a running handoff. A second handoff for
-that event/route cannot start while the first is running. Acknowledgement is
-checked immediately before the HA call and never clears detection or shutoff.
+| Detektor | Zweck | Standard |
+|---|---|---|
+| Slow Leak | Sehr kleiner, dauerhafter Verlust | ≥ 3 l/h für 60 min |
+| Low Flow | Mäßiger Durchfluss, der zu lange anhält | 150 bis < 600 l/h für 60 min, oder gleichmäßig für 30 min |
+| High Flow | Anhaltend ungewöhnlich hoher Verbrauch | ab 600 l/h, für 45 min oder 500 l |
+| Burst Leak | Großes Leck oder Rohrbruch | ab 3.500 l/h für 30 s, bei schnellem Anstieg 10 s |
 
-**The integration guarantees handoff to the configured Home Assistant Notify service,
-not physical delivery to the phone.** A normal service return records HA acceptance;
-mobile_app may internally handle remote push failures without reporting them here.
-Already handed-off calls cannot be recalled. Unload cancels local waiting tasks;
-an interrupted in-flight call is persisted as ambiguous and is not automatically
-resent on the same route after restore, because it may already have pushed.
-A changed notify service is a new route and remains eligible unless acknowledged.
-Accepted and interrupted states are persisted per route. Interrupted
-records from early versions did not contain service provenance: migration retains that unknown route
-explicitly instead of attaching it to a potentially new configured service. An
-eligible current route may dispatch; if it was also the unrecorded old route, this
-upgrade ambiguity can produce a duplicate. Historical service identity cannot be
-reconstructed from missing metadata. Event end cancels and
-awaits its local dispatch workers without affecting another event. This can require manual
-operator follow-up. A crash before persisting acceptance can still cause a duplicate;
-exactly-once physical delivery is impossible without downstream confirmation.
+Jeder Alarm endet erst, wenn seine physische Resetbedingung erfüllt ist. Eine Quittierung stoppt die Benachrichtigungen, beendet den Alarm aber nicht. Alle Schwellen lassen sich in den Experteneinstellungen ändern.
 
-Bypass duration uses a monotonic deadline in the running process. On save its UTC
-expiry is projected from remaining monotonic time; restore uses that absolute expiry.
-Clock changes during the same process neither shorten nor extend the bypass. A
-clock correction during an unclean outage remains inherently ambiguous.
+### Dashboard-Karte
 
-Controls are applied even without a new report: disabling Slow/Low and activating
-High-Flow-Bypass immediately apply their existing reset rules. Cancelling bypass
-does not reuse stale measurements to create a new event. Changing recipients does
-not reload detection. Learning episode intervals use process timing, while admitted
-learning-history timestamps and rolling windows use actual UTC. Changing sources retains active
-safety states but discards old meter baselines, unconfirmed timers and learning.
-Every form submenu offers **Back without saving**; enable it and submit to return
-without validating or saving unfinished fields. Own derived Water Leak Guard sensors
-are rejected as sources. Physical valve control remains in user HA automations.
+Die Vorschaubilder stehen im englischen Teil oben.
 
-The tests do not establish absence of false alarms during normal use.
+Die Karte wird mit der Integration automatisch geladen. Wähle **Karte hinzufügen → Water Leak Guard**. Sie zeigt Alarmstatus und Zustand der Überwachung getrennt. Auf einem gekoppelten Gerät bietet sie genau die Alarmaktionen an, die das Backend erlaubt.
 
-### F02: static High Flow boundary
+### Dokumentation
 
-High Flow starts MONITORING at exactly the configured expert threshold (default
-600 L/h). Slow Leak covers 3 to <150 L/h; Low Flow covers 150 L/h to strictly
-below High. Low ends exactly where High starts. Learning, manual maximum usage,
-hydraulic context and legacy High multipliers cannot raise this boundary.
-Monitoring is not an immediate alarm: duration, volume, quiet/reset rules and
-High bypass are unchanged. Burst remains active during bypass and can still use
-adaptive context; Rapid Rise now accelerates only above its effective boundary.
+Die ausführliche Dokumentation steht im Wiki:
 
-The general learning path still treats High MONITORING as suspicious. The separate
-High-normal confirmation gate admits only repeatedly confirmed, cleanly ended
-High episodes; bypass and alarm episodes remain excluded. This extends learning
-outside F02 without changing static High or Low stability. F04 V3 now separates
-this gate into Long-Term learning; the current rules are documented above.
+- [Startseite des Wikis](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki)
+- [Installation und Konfiguration](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Installation-und-Konfiguration)
+- [Leckageklassen und Erkennungslogik](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
+- [Alarmstufen und Quittierung](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
+- [Water Shut Off](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
+- [F04 V3: Burst, Langzeitlernen und externe Sensoren](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3)
+- [Dashboard-Karte](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) und [Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
+- [Persistenz und Neustartverhalten](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
+- [Troubleshooting](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Troubleshooting)
 
-## Low reset, acknowledgement and duration follow-up
+Auf Englisch und Deutsch im Repository:
 
-MQTT Flow sensors need `force_update: true` to expose repeated equal telegrams.
-Short MQTT expiry or explicit source timeout can repeatedly interrupt reset
-evidence. Missing reports never mean zero. Configure now provides an authorized
-active-event acknowledgement form; numeric event seconds gain DE/EN display
-attributes.
+- [Konfigurationsreferenz](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CONFIGURATION.md#deutsch)
+- [Referenz der Dashboard-Karte](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md#deutsch)
 
-
-### F04 Sicherheitsreview: MQTT-Messherkunft und Quittierung
-
-MQTT-Durchflussquellen benötigen jetzt die originale timezone-aware Radio-/
-Empfänger-Messzeit im JSON-Feld `timestamp`; `force_update` allein beweist keine
-neue Messung. Retained, alte oder ungebundene Nachrichten liefern keine Evidenz.
-Fehlende Messherkunft sperrt die Auswertung und erzeugt einen Repair-Hinweis;
-bestehende ACTIVE-Alarme bleiben erhalten. Die fremde Discovery wird nicht
-überschrieben.
-
-ACK wird erst nach erfolgreicher Persistenz veröffentlicht. Das Configure-ACK ist
-administrative Delegation anhand des ausgewählten Recipients und dessen Home-
-Tracker. Status und Dauer wählen dasselbe hydraulische oder externe Ereignis.
-
-### Hydraulic monitoring status
-
-The regular **Hydraulic monitoring** sensor is independent of the alarm sensor.
-`active` means measurements are admitted; `waiting_for_measurement` means startup
-or a source change is awaiting a measurement without an explicit exclusion;
-`blocked` means the manager has rejected or lost the source. A blocked source does
-not end an existing alarm or release its shutoff request. The sensor stays available
-and includes `reason`, `source_entity_id`, `source_available`,
-`mqtt_provenance_status`, `last_valid_measurement` and `observation_age_seconds`.
-See [configuration](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CONFIGURATION.md#hydraulische-überwachung).
-
-### Dashboard card and verification status
-
-Since 2.0.0 the card is installed and loaded with the integration, shows the
-hydraulic monitoring state separately from the alarm state and offers per-device alarm actions
-that the backend authorizes (see [Dashboard card](#dashboard-card) and [docs/CARD.md](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md)).
-Remove an older manual `/local/water-leak-guard-card.js` resource after upgrading.
-
-Publishing a release does not update a running HA installation: download the chosen
-version and restart HA. Software/broker tests and the **user-confirmed physical Hydrus restart on
-14 October 2026** (with 1.2.0-beta.3) are separate evidence: no startup false alarm or Repair,
-11 seconds blocked then automatically active, `verified_original_measurement`.
-This observed duration is not guaranteed and does not cover all outage/restart
-scenarios. The integration was not tested on every real device or meter; the card was not verified
-in a real Companion app on iOS/iPadOS.
+Unabhängiges Community-Projekt ohne Verbindung zu Home Assistant. Getestet mit automatischen Tests gegen Home Assistant 2026.9.4 und 2026.11.0 und für die Karte mit simuliertem Home Assistant. Nicht auf jedem echten Gerät und Zähler getestet. Lizenz: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).

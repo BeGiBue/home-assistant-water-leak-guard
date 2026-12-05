@@ -20,8 +20,6 @@ Im UI-Modus für Ressourcen legt die Integration zusätzlich genau einen Eintrag
 
 Seit 3.0.3 bleibt die Karte auffindbar, wenn eine andere Karte oder ein Add-on den Polyfill `@webcomponents/scoped-custom-element-registry` lädt. Dieser ersetzt `window.customElements` durch eine neue, leere Registry, und Home Assistant meldet dann „Custom element doesn't exist“. Die Karte meldet sich und ihren Editor jetzt in der jeweils aktuellen Registry an.
 
-Umstieg von Karte 0.1.0 oder 0.2.0: Die manuell eingetragene Ressource `/local/water-leak-guard-card.js` unter *Einstellungen → Dashboards → ⋮ → Ressourcen* löschen und die Datei in `<config>/www/` entfernen. Bestehende Karten (`type: custom:water-leak-guard-card`) bleiben unverändert.
-
 ```yaml
 type: custom:water-leak-guard-card
 entity: sensor.wasserwachter_status   # optional; der Editor bietet nur Status-Sensoren an

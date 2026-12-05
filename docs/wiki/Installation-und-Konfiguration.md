@@ -17,18 +17,6 @@ Die Integration steht im offiziellen HACS-Katalog.
 3. *Einstellungen → Geräte & Dienste → Integration hinzufügen* öffnen.
 4. Nach „Wasserwächter“ suchen und die Einrichtung starten.
 
-### Umstieg von einem benutzerdefinierten Repository
-
-Vor Version 3.0.0 lief die Installation über ein benutzerdefiniertes Repository. So stellst du auf den Katalog um:
-
-1. Im HACS-Katalog nach „Water Leak Guard“ suchen. Das Repository muss `BeGiBue/home-assistant-water-leak-guard` sein.
-2. Unter *HACS → Benutzerdefinierte Repositories* nur den Eintrag entfernen.
-3. Die Integration nicht deinstallieren, weder in HACS noch unter Geräte & Dienste.
-4. HACS aktualisieren und prüfen, ob die bestehende Installation und angebotene Updates sichtbar sind.
-5. Konfiguration, Entitäten, Automationen und Dashboards mit `custom:water-leak-guard-card` bleiben, wie sie sind. Updates installierst du wie gewohnt. Danach Home Assistant neu starten und Browser oder App vollständig neu laden.
-
-Version 3.0.0 markiert die Aufnahme in den Katalog. Eine Umstellung von Konfiguration oder Dashboards ist dafür nicht nötig.
-
 ## Ersteinrichtung
 
 ### 1. Messquellen
@@ -49,6 +37,8 @@ Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufüg
 - stationäres, vertrauenswürdiges Gerät zuhause (ja oder nein)
 
 Die Einrichtung lässt sich auch ohne Empfänger abschließen.
+
+Ein fest montiertes Wanddisplay ohne Companion App (zum Beispiel TouchKio) legst du unter *Konfigurieren → Benachrichtigungsempfänger → Wanddisplay hinzufügen* an. Dazu gehören ein Name, die Kopplung und die Häkchen „Globales Quittieren“ und „Externer Reset“. Die Kopplung ist Pflicht: entweder ein eigener Kiosk-Benutzer ohne Adminrechte, den sonst kein Empfänger nutzt, oder die einzelne Anmeldung des Kiosk-Geräts. Ein Wanddisplay bekommt keine Benachrichtigungen und gilt immer als zuhause. Die Anleitung steht unter [Wanddisplay mit TouchKio](Wanddisplay-TouchKio).
 
 ## Konfiguration später öffnen
 
@@ -138,41 +128,8 @@ Nur fehlende Stabilitätszeiten werden abgeleitet, und zwar für Oberfläche und
 | 30 min | 15 min | 7,5 min |
 | 60 min | 30 min | 15 min |
 
-## F04 V3: Upgrade und externe Quellen
+## Burst-Basis und externe Lecksensoren
 
-Wurden die Experteneinstellungen nie gespeichert, gilt eine Burst-Basis von 3.500 l/h. Ein gespeicherter Wert bleibt erhalten, auch die 2.000 l/h, die 1.1.0 beim Speichern der Optionen abgelegt hat. Prüfe den Wert und den Sicherheitsabstand zum normalen Maximalverbrauch.
+Standard für die Burst-Basis sind 3.500 l/h. Ein gespeicherter Wert bleibt erhalten. Prüfe den Wert und den Sicherheitsabstand zum normalen Maximalverbrauch.
 
-Beim Upgrade werden alte gemeinsame Lerndaten unter Quarantäne gestellt. Die wirksame Burst-Schwelle kann dadurch sinken. Ein tatsächliches Upgrade der Lerndaten erzeugt einen Reparaturhinweis in Home Assistant. Aktive Alarme, Quittierungen, Empfänger und Optionen bleiben erhalten.
-
-Unter Konfigurieren kannst du mehrere externe `binary_sensor` hinzufügen und verwalten. Jede Quelle trägt standardmäßig zur Absperranforderung bei. Das Recht, externe Melder zurückzusetzen, ist je Empfänger standardmäßig aus. Einzelheiten zu Migration, Home-Zone und defekten Sensoren stehen unter [F04 V3](F04-V3).
-
-## Upgrade auf die aktuelle Version
-
-Vor dem Update ein vollständiges Backup von Home Assistant erstellen, einschließlich `.storage/` mit dem Laufzeitspeicher `.storage/water_leak_detection.runtime.<entry_id>`. Dann in HACS aktualisieren, Home Assistant neu starten und Browser oder Companion App neu laden.
-
-- Von 2.0.x oder 3.x: Konfiguration, Entitäten, Kopplungen und Karten bleiben unverändert.
-- Von 1.1.0: Alte Lerndaten werden unter Quarantäne gestellt. Ein Reparaturhinweis („Lerndaten sicher neu gestartet“) erklärt das. Seit 3.1.4 löscht „Beheben“ → „Absenden“ die Quarantäne-Reste und entfernt den Hinweis dauerhaft. Wurden die Experteneinstellungen nie gespeichert, gilt Burst 3.500 l/h (siehe oben). Die Karte fügst du über *Karte hinzufügen → Water Leak Guard* ein. Eine alte manuelle Ressource `/local/water-leak-guard-card.js` entfernst du.
-- Von einer 2.0.0-Beta: Kopplungen, Empfänger und Wanddisplays bleiben erhalten. Externe Lecksensoren sind nicht mehr ausgeschlossen (F04-FSR-H01 behoben). Unter *Ressourcen* erscheint der Eintrag „water-leak-guard-card loader“. Diesen nicht löschen.
-
-Danach `storage_recovery_required` prüfen (soll `false` sein) und die hydraulische Überwachung ansehen.
-
-Die folgenden Abschnitte zu den Betas sind historisch.
-
-## Upgrade auf Beta.3 und optionale Karte (historisch)
-
-Die Veröffentlichung von 1.2.0-beta.3 installierte nichts in einem laufenden Home Assistant. Vorgehen: Konfiguration und Store sichern, in HACS Beta-Versionen aktivieren, Beta.3 herunterladen und Home Assistant neu starten. Danach die installierte Version und die neue Entität „Hydraulische Überwachung“ am Gerät der Integration prüfen. Config Entry und Laufzeitdatei nicht löschen, um eine Sperre zu umgehen.
-
-## Upgrade auf 2.0.0-beta.1 und Dashboard-Karte (historisch, Kopplung und Wanddisplay gelten weiter)
-
-Vorgehen damals: Konfiguration und Store sichern, in HACS Beta-Versionen aktivieren, 2.0.0-beta.1 herunterladen und Home Assistant neu starten. Die Karte wird danach automatisch geladen (*Karte hinzufügen → Water Leak Guard*). Eine früher manuell eingetragene Ressource `/local/water-leak-guard-card.js` und die Datei in `<config>/www/` entfernen.
-
-Für Alarmaktionen in der Karte wählst du beim Empfänger des jeweiligen Geräts die Kopplung: *Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte*.
-
-- Standard ist „👤 Name“ (Benutzer). Das gilt für jede App- und Browser-Anmeldung dieses Benutzers und übersteht eine Neuanmeldung. Auch ein Laptop-Browser dieses Benutzers erhält damit die Rechte. „Zuhause“ kommt vom Tracker des Empfängers.
-- „🔑 Name – App/Browser“ koppelt genau eine Anmeldung und hat Vorrang. Das passt zum Beispiel für ein iPad mit anderen Rechten als das Telefon desselben Benutzers.
-
-Das Feld ändert keine andere Einstellung des Empfängers. Bestehende Kopplungen an eine Anmeldung gelten weiter.
-
-Ein fest montiertes Wanddisplay ohne Companion App (zum Beispiel TouchKio) legst du unter *Konfigurieren → Benachrichtigungsempfänger → Wanddisplay hinzufügen* an. Dazu gehören ein Name, die Kopplung und die Häkchen „Globales Quittieren“ und „Externer Reset“. Die Kopplung ist Pflicht: entweder ein eigener Kiosk-Benutzer ohne Adminrechte, den sonst kein Empfänger nutzt, oder die einzelne Anmeldung des Kiosk-Geräts. Ein Wanddisplay bekommt keine Benachrichtigungen und gilt immer als zuhause. Details stehen unter [Dashboard-Karte – Wanddisplay](Dashboard-Karte#wanddisplay--touchkio), die vollständige Anleitung unter [Wanddisplay mit TouchKio](Wanddisplay-TouchKio).
-
-Externe Lecksensoren werden seit 2.0.0 unterstützt. In den Betas waren sie ausgeschlossen.
+Unter Konfigurieren kannst du mehrere externe `binary_sensor` hinzufügen und verwalten. Jede Quelle trägt standardmäßig zur Absperranforderung bei. Das Recht, externe Melder zurückzusetzen, ist je Empfänger standardmäßig aus. Einzelheiten zu Home-Zone und defekten Sensoren stehen unter [F04 V3](F04-V3).

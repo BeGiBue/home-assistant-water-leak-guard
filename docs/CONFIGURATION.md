@@ -1,75 +1,59 @@
-# Configuration reference
+# Configuration reference / Konfigurationsreferenz
 
-Runtime safety recovery never resets an alarm by discarding its Store. An ERROR
-repair explains damaged bodies or conflicting external event identities. Preserve
-the file, stop HA and restore a verified complete backup; see the
-recovery procedure in the [Wiki](wiki/Persistenz-und-Betrieb.md).
-`identity_conflict` sources retain alarm/Shutoff and cannot use ambiguous ACK/reset
-actions. MQTT timeout/restart boundaries also reject buffered pre-outage values.
+**English** | [Deutsch](#deutsch)
 
-## Reopening the configuration
+## English
 
-After installation, open **Settings → Devices & services → Integrations → Water Leak Guard → Configure**.
+Runtime safety recovery never resets an alarm by discarding its Store. An ERROR repair explains damaged stored data or conflicting external event identities. In that case, preserve the file, stop Home Assistant and restore a verified complete backup. The recovery procedure is in the [Wiki](wiki/Persistenz-und-Betrieb.md). Sources with `identity_conflict` keep their alarm and shutoff request and cannot use ambiguous acknowledgement or reset actions. MQTT timeout and restart boundaries also reject buffered values from before an outage.
 
-The configuration remains editable and contains:
+### Reopening the configuration
 
-- **Measurement sources**
-- **Notification recipients**
-- **Expert settings**
+After installation, open **Settings → Devices & services → Integrations → Water Leak Guard → Configure**. The configuration stays editable and contains:
 
-The measurement-source form is also available through Home Assistant's **Reconfigure** action.
+- Measurement sources
+- Notification recipients
+- External leak sensors
+- Acknowledge active notifications
+- Expert settings
 
-Saving a Configure subsection keeps the options flow open. Measurement sources and expert settings return to the main Configure menu; recipient add/edit/remove actions return to the notification-recipient submenu. That submenu includes an explicit **Back to configuration** action.
+The measurement-source form is also available through Home Assistant's Reconfigure action.
 
-## Measurement sources
+Saving a Configure subsection keeps the options flow open. Measurement sources and expert settings return to the main Configure menu. Adding, editing or removing a recipient returns to the notification-recipient submenu, which has an explicit "Back to configuration" action. Since 3.1.0, your own option changes are applied and saved only once.
+
+Since 3.1.0 you can download diagnostics from the integration page. Tokens and names are redacted.
+
+### Measurement sources
 
 A flow-rate sensor is required. A cumulative consumption sensor is optional but recommended.
 
-The config flow supports:
+You can select individual sensor entities directly, or select a Home Assistant device and choose compatible entities from it.
 
-- direct selection of individual sensor entities,
-- selecting a Home Assistant device and choosing compatible entities from it.
+Internally, flow is normalized to L/h and cumulative consumption to L. A missing or unavailable flow sensor is never treated as zero flow.
 
-Internally:
+### Slow Leak
 
-- flow is normalized to L/h,
-- cumulative consumption is normalized to L.
+Defaults: threshold 3 L/h, detection time 60 min, reset after 10 min below the threshold.
 
-A missing or unavailable flow sensor is not treated as zero flow.
+Typical causes are a leaking toilet cistern, tiny continuous losses and small fitting leaks. Slow Leak has its own enable/disable switch.
 
-## Slow Leak
+### Low Flow
 
-Default:
+Defaults: start threshold 150 L/h, detection time 60 min, quiet threshold 20 L/h, quiet/reset time 3 min.
 
-- threshold: 3 L/h
-- detection time: 60 min
-- reset: 10 min below threshold
+The typical cause is a tap left running.
 
-Typical purpose: leaking toilet cistern, tiny continuous losses, small fitting leaks.
+Low Flow has two activation paths in the band 150 L/h ≤ flow < the static High threshold (default 600 L/h):
 
-Slow Leak has its own enable/disable switch.
+- Long-lasting Low Flow: the normal 60-minute path remains the safety net, including variable consumption.
+- Particularly steady Low Flow: enabled by default. It activates after 30 minutes of continuous confirmed Low evidence if the trailing 15-minute window is stable.
 
-## Low Flow
+Steadiness is an extra hint that a tap was left open. Low Flow detection does not require it.
 
-Default:
+The reference is the time-weighted median M of the window, and the tolerance is `max(20 L/h, 0.10 × M)`. At least 90% of the confirmed window time must lie within `M ± tolerance`. Both the median and the share are weighted by interval duration, not by sample count. The oldest interval is trimmed at the window boundary. As in F05, a credited interval belongs to the current valid report, and the first report in a new chain contributes zero seconds. More frequent reports therefore get no extra weight. Sampling still limits which physical variations you can see.
 
-- start threshold: 150 L/h
-- detection time: 60 min
-- quiet threshold: 20 L/h
-- quiet/reset time: 3 min
+Any real report below the Low threshold immediately discards the stability series, including 20–149 L/h and even a short quiet pause. So 15 minutes steady, 30 seconds quiet and another 15 minutes steady cannot trigger early activation. Normal Low progress continues under its existing rules until a full quiet reset. A continuous confirmed phase below 20 L/h for 3 minutes resets Low monitoring and active Low events: 179 seconds is not enough, 180 seconds is. Explicitly saved reset durations, such as 7 minutes, stay unchanged.
 
-Typical purpose: a tap left running.
-
-Low Flow has two activation paths in the band **150 L/h ≤ flow < the static High threshold** (default 600 L/h):
-
-- **Long-lasting Low Flow:** the normal 60-minute path remains the safety net, including variable consumption.
-- **Particularly steady Low Flow:** enabled by default, activation after 30 minutes of continuous confirmed Low evidence, with a stable trailing 15-minute window.
-
-Steadiness is an additional indication of a tap left open, **not a prerequisite for Low Flow detection**. The reference is the time-weighted median M of the window; tolerance is `max(20 L/h, 0.10 × M)`. At least 90% of confirmed window time must lie within `M ± tolerance`. Both the median and the share use interval duration, not sample count. The oldest interval is trimmed at the window boundary. Credited intervals belong to the current valid report, following F05; the first report in a new chain contributes zero seconds. Different reporting frequencies therefore do not add extra weight; sampling still limits which physical variations can be observed.
-
-Any real report below the Low threshold immediately discards the stability series, including 20–149 L/h and even a short quiet pause. Thus 15 minutes steady, 30 seconds quiet, then 15 minutes steady cannot trigger early activation. The normal Low progress continues under its existing rules until a full quiet reset. A continuous confirmed phase **below 20 L/h for 3 minutes** resets Low monitoring and active Low events (179 seconds does not; 180 seconds does). Existing explicitly saved reset durations, including 7 minutes, remain unchanged.
-
-High-band reports discard Low stability and retain the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability; the returning first report contributes zero evidence. Round7 retains normal confirmed Low progress across same-source outages. Internal ticks supply no evidence. Stability cannot end an already ACTIVE Low event; only its physical quiet/reset condition does. Stability history is transient and is rebuilt after restart; active event persistence is unchanged.
+Reports in the High band discard Low stability and keep the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability, and the first report after recovery contributes zero evidence. Since Round7, normal confirmed Low progress survives an outage of the same source. Internal ticks supply no evidence. Unsteady flow cannot end an already active Low event. Only the physical quiet/reset condition can. The stability history is transient and is rebuilt after a restart. Active events are restored unchanged.
 
 | Expert option | Default |
 |---|---|
@@ -81,11 +65,11 @@ High-band reports discard Low stability and retain the existing Low/High handove
 | `low_stability_required_percent` | 90% |
 | `low_reset_minutes` (only when unset) | 3 min |
 
-When stability is enabled, the window must be positive and no longer than early detection, which must be shorter than normal Low detection. When disabled, the relation between stability times does not block saving; saved times remain intact and are checked again on reactivation. Tolerances must be positive; required share must be >0 and ≤100%. No additional HA entities are created.
+With stability enabled, the window must be positive and no longer than early detection, and early detection must be shorter than normal Low detection. With stability disabled, this timing relation does not block saving. Saved times stay intact and are checked again when you re-enable stability. Tolerances must be positive, and the required share must be above 0 and at most 100%. No extra Home Assistant entities are created.
 
-Only missing stability times are derived jointly for UI and runtime: `early = min(30, normal / 2)` minutes and `window = min(15, resolved early / 2)` minutes, rounded down to the 0.1-minute UI grid with a 0.1-minute minimum. An explicit early time is used when deriving a missing window. Explicitly stored times are never overwritten. For the UI's normal Low minimum of 1 minute, the derived times remain valid.
+Only missing stability times are derived, the same way for the UI and the runtime: `early = min(30, normal / 2)` minutes and `window = min(15, resolved early / 2)` minutes. Values are rounded down to the 0.1-minute UI grid, with a minimum of 0.1 minutes. An explicit early time is used when a missing window is derived. Explicitly stored times are never overwritten. Down to the UI's minimum normal Low time of 1 minute, the derived times stay valid.
 
-| Normal Low detection | Missing early default | Missing window default |
+| Normal Low detection | Derived early time | Derived window |
 |---|---:|---:|
 | 10 min | 5 min | 2.5 min |
 | 20 min | 10 min | 5 min |
@@ -94,36 +78,23 @@ Only missing stability times are derived jointly for UI and runtime: `early = mi
 
 Low Flow has its own enable/disable switch.
 
-## High Flow
+### High Flow
 
-High Flow represents unusually high but potentially legitimate water use.
+High Flow is unusually high but possibly legitimate water use.
 
-The start threshold is static and configurable in expert settings (default
-600 L/h). Low Flow covers 150 L/h to strictly below this threshold; High Flow
-starts MONITORING at the threshold, with no gap. Learned maxima, manual maxima
-and hydraulics cannot raise it. Duration, volume, quiet and reset confirmation
-rules are unchanged: reaching 600 L/h is not an immediate alarm.
+The start threshold is static and configurable in the expert settings (default 600 L/h). Low Flow covers 150 L/h up to just below this threshold, and High Flow starts monitoring at the threshold, with no gap. Learned maxima, manual maxima and hydraulics cannot raise it. The rules for duration, volume, quiet and reset confirmation are unchanged, so reaching 600 L/h is not an immediate alarm.
 
-The former High multiplier is hidden and ignored; existing saved values are
-preserved. The Burst multiplier remains available without a High-multiplier
-comparison. Burst remains adaptive; Rapid Rise qualifies only at or above effective Burst.
+The Burst multiplier stays available. Burst remains adaptive, and Rapid Rise qualifies only at or above the effective Burst threshold.
 
-High Flow can be temporarily bypassed. This bypass does not disable Burst Leak.
+High Flow can be bypassed temporarily. The bypass does not disable Burst Leak.
 
-## Burst Leak
+### Burst Leak
 
-Burst Leak is intended for major failures such as a burst pipe or failed hose.
+Burst Leak is meant for major failures such as a burst pipe or a failed hose. Detection combines an adaptive absolute flow threshold, rapid rate-of-rise detection, learned household context and hydraulic plausibility.
 
-Detection combines:
+Burst Leak stays active during a High Flow bypass.
 
-- adaptive absolute flow threshold,
-- rapid rate-of-rise detection,
-- learned household context,
-- hydraulic plausibility.
-
-Burst Leak remains active during High Flow bypass.
-
-## High Flow bypass
+### High Flow bypass
 
 Backend controls:
 
@@ -133,330 +104,498 @@ Backend controls:
 - `water_leak_detection.start_high_flow_bypass`
 - `water_leak_detection.cancel_high_flow_bypass`
 
-The bypass expires automatically and its expiry is persisted across Home Assistant restarts.
+The bypass expires automatically, and its expiry survives Home Assistant restarts.
 
-## Companion notification devices
+### Companion notification devices
 
-Recipients can be selected during initial setup and managed later under **Configure → Notification recipients**. The overview shows the configured display names in a compact list; technical notification-service and tracker IDs remain available in the edit forms instead of being repeated in the overview.
+You can select recipients during initial setup and manage them later under **Configure → Notification recipients**. The overview lists only the display names. The technical notify-service and tracker IDs stay in the edit forms.
 
-Each recipient is configured independently with:
+Each recipient has its own settings:
 
 - display name,
 - `notify.mobile_app_*` service,
 - matching `device_tracker.*`,
-- critical-alert permission,
-- global acknowledgement permission while Home,
-- optional trusted stationary Home-device flag,
-- optional **pairing for the dashboard card**: a Home Assistant user or a single login (login since 2.0.0-beta.1, user since card 0.5.0).
+- permission for critical alerts,
+- permission for global acknowledgement while home,
+- optional flag for a trusted stationary home device,
+- optional pairing for the dashboard card: a Home Assistant user or a single login (login since 2.0.0-beta.1, user since card 0.5.0).
 
-### Wall display recipient (no push, always home)
+#### Wall display recipient (no push, always home)
 
-Step-by-step guide for TouchKio on a Raspberry Pi (kiosk user, form, card YAML, wake-up automation,
-troubleshooting; in German): [Wiki: Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio).
+A step-by-step guide for TouchKio on a Raspberry Pi (kiosk user, form, card YAML, wake-up automation, troubleshooting) is in the German Wiki: [Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio).
 
 ![Card on the Raspberry Pi 7 inch display: portrait idle and Burst alarm, landscape collapsed](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/card-wall-display.png)
 
+**Configure → Notification recipients → Add wall display** creates a recipient of kind `display` for a fixed display, such as TouchKio on a Raspberry Pi or another kiosk browser. It has no notify service, no device tracker and no notification settings:
 
-**Configure → Notification recipients → Add wall display** creates a recipient of kind `display` for a
-fixed display such as TouchKio on a Raspberry Pi or another kiosk browser. It has no notify service, no
-device tracker and no notification settings:
-
-- it never receives notifications and is never part of notification dispatch; there is nothing to mute
-  (the card hides the button, the `mute` command answers `mute_not_applicable`),
-- it counts as **home** for every home check (global acknowledgement, external reset, the card's
-  alarm-ending actions),
-- it **requires a pairing**, either
-  - a **kiosk user** ("👤"): only a dedicated user that is active, **neither the owner nor an
-    administrator**, and used by **no other recipient's pairing** – neither as user nor through one of
-    its logins (form errors "display user not allowed" / "display user in use"). In return, no other
-    recipient can select that user or one of its logins ("reserved for a wall display"). With a user
-    pairing **every login of the kiosk user counts as the display and therefore as home**, including a
-    remote login with its password. Use a dedicated non-admin kiosk user with its own strong password
-    that nobody uses elsewhere; or
-  - a **single login** ("🔑", stricter): binds the rights to the one kiosk session instead; after the
-    kiosk device logs in again, the pairing must be renewed. Companion app logins (client id
-    `https://home-assistant.io/iOS…` / `…/android…`, i.e. a phone or tablet) and logins of a user that a
-    mobile recipient's pairing uses are not offered and are rejected ("display login not allowed");
-    otherwise that phone would count as home everywhere. In return, a mobile recipient cannot select the
-    user of a display's login.
+- It never receives notifications and is never part of notification dispatch. There is nothing to mute: the card hides the button, and the `mute` command answers `mute_not_applicable`.
+- It counts as home for every home check: global acknowledgement, external reset and the card's alarm-ending actions.
+- It needs a pairing, either:
+  - a kiosk user ("👤"): only a dedicated, active user who is neither the owner nor an administrator and is not used by any other recipient's pairing, either as a user or through one of its logins. The form errors are "display user not allowed" and "display user in use". In return, no other recipient can select that user or one of its logins ("reserved for a wall display"). With a user pairing, every login of the kiosk user counts as the display and therefore as home, including a remote login with its password. Use a dedicated non-admin kiosk user with its own strong password that nobody uses elsewhere.
+  - a single login ("🔑", stricter): binds the rights to the one kiosk session. After the kiosk device logs in again, you need to renew the pairing. Companion app logins (client ID `https://home-assistant.io/iOS…` or `…/android…`, i.e. a phone or tablet) and logins of a user that a mobile recipient's pairing uses are not offered and are rejected ("display login not allowed"). Otherwise that phone would count as home everywhere. In return, a mobile recipient cannot select the user of a display's login.
 
-  All of these rules count the pairings of **every instance** of the integration (users and logins
-  belong to Home Assistant, not to one instance).
+  All of these rules count the pairings of every instance of the integration, because users and logins belong to Home Assistant, not to one instance.
 
-  Login precedence, uniqueness and "only normal logins" are as for mobile recipients. The same rule is
-  enforced at runtime: a hand-edited display whose user is the owner or an administrator, or also
-  appears in another recipient's pairing (by user or through one of its logins), never resolves and is
-  logged with its name; neither does any display for a Companion app login or a login of a user that a
-  mobile recipient uses. A display never uses notification actions: the "reset external leak" action
-  and the `external_reset` service reject a display (its token never leaves the server); it resets only
-  through the dashboard card,
-- its rights are the usual flags "Allow global acknowledgement" and "Allow external reset" (both off by
-  default, also for a hand-edited entry without the keys),
-- the kind cannot be changed after creation (remove and add again); editing keeps id, token and pairing.
+  Login precedence, uniqueness and "only normal logins" work as for mobile recipients. The same rules apply at runtime. A hand-edited display never resolves if its user is the owner or an administrator, or also appears in another recipient's pairing (by user or through one of its logins). The log names the recipient. The same goes for any display matched through a Companion app login or a login of a user that a mobile recipient uses. A display never uses notification actions: the "reset external leak" action and the `external_reset` service reject a display, because its token never leaves the server. It can reset only through the dashboard card.
+- Its rights are the usual flags "Allow global acknowledgement" and "Allow external reset". Both are off by default, also for a hand-edited entry without the keys.
+- The kind cannot be changed after creation. Remove the recipient and add it again. Editing keeps ID, token and pairing.
 
-Trade-off: every session recognised as the display has these rights – not only whoever stands in front
-of it. Only allow what is fine for everyone in the household (and guests).
-A recipient with an unknown or empty `kind` is ignored and logged once; it receives no notifications and
-authorizes nothing. Stored entries carry `kind: display`; entries without `kind`
-are mobile recipients, so existing configurations stay unchanged. The admin "acknowledge active
-alerts" form offers only mobile recipients.
+Trade-off: every session recognised as the display has these rights, not only whoever stands in front of it. Only allow what is fine for everyone in the household and for guests.
 
-### Pairing for the dashboard card
+A recipient with an unknown or empty `kind` is ignored and logged once. It receives no notifications and authorizes nothing. Stored entries carry `kind: display`. Entries without `kind` are mobile recipients. The admin form "Acknowledge active notifications" offers only mobile recipients.
 
-The field **Pairing for the dashboard card** offers:
+#### Pairing for the dashboard card
 
-- "—": not paired,
-- **"👤 name"** (user; listed first, the default kind of pairing): every normal app/browser login of
-  that active, non-system Home Assistant user. It survives logging out and in, reinstalling the app
-  and a new browser ("one device = always one user"). Stored as `session_user_id`.
-- **"🔑 user – app/browser · last used · IP"** (login): exactly one login, as before. Stored as
-  `session_token_id`. Existing login pairings keep working without migration.
+The field "Pairing for the dashboard card" offers:
 
-A recipient stores one of the two, never both. For a dashboard connection the backend accepts only a
-normal login (never a long-lived token) of an active, non-system user that belongs to the connection's
-user; then a recipient paired with **exactly this login wins**, otherwise the recipient paired with
-the connection's **user** applies, otherwise the session is view only.
+- "—": not paired.
+- "👤 name" (user, listed first, the default kind of pairing): every normal app or browser login of that active, non-system Home Assistant user. It survives logging out and in, reinstalling the app and a new browser ("one device = always one user"). Stored as `session_user_id`.
+- "🔑 user – app/browser · last used · IP" (login): exactly one login. Stored as `session_token_id`.
 
-With a user pairing **every** login of that user, e.g. a laptop browser, gets this recipient's rights,
-while "home" still comes from this recipient's device tracker. Use login pairing when one user has
-several devices that need different rights (iPad at home vs. phone away); it takes precedence over the
-user pairing.
+A recipient stores one of the two, never both. For a dashboard connection, the backend accepts only a normal login (never a long-lived token) of an active, non-system user that belongs to the connection's user. A recipient paired with exactly this login wins. Otherwise the recipient paired with the connection's user applies. Otherwise the session is view-only.
 
-The paired device may mute this recipient anywhere; global acknowledgement and external reset need the
-permissions above and the recipient's tracker at `home`. The backend checks this on every action; the
-card is not an authorization. A user and a login can each belong to one recipient only (errors "user
-already paired" / "login already paired"); a deleted or deactivated user, or a deleted login, is
-rejected. Saving the form without changing the field keeps the existing pairing (shown with "⚠"
-when it is no longer valid). The symbols are language-neutral because the options form cannot know the
-viewer's language. Choosing "—" removes
-it. Pairing never changes any other recipient setting. Details: [dashboard card](CARD.md).
+With a user pairing, every login of that user gets this recipient's rights, for example a laptop browser. "Home" still comes from this recipient's device tracker. Use a login pairing when one user has several devices that need different rights, such as an iPad at home and a phone away. A login pairing takes precedence over the user pairing.
 
-### Personal mute
+The paired device may mute this recipient from anywhere. Global acknowledgement and external reset need the permissions above and the recipient's tracker at `home`. The backend checks this on every action. The card is not an authorization.
 
-An authorized notification device can mute the current event for itself.
+A user and a login can each belong to only one recipient (errors "user already paired" and "login already paired"). A deleted or deactivated user, or a deleted login, is rejected. Saving the form without changing the field keeps the existing pairing, shown with "⚠" if it is no longer valid. The symbols are language-neutral because the options form cannot know the viewer's language. Choosing "—" removes the pairing. Pairing never changes any other recipient setting. Details are in the [dashboard card documentation](CARD.md#english).
 
-This does not clear:
+#### Personal mute
 
-- the detector state,
-- the event,
-- notifications on other devices,
-- the shutoff request.
+An authorized notification device can mute the current event for itself. This does not clear the detector state, the event, notifications on other devices or the shutoff request.
 
-### Global acknowledgement
+#### Global acknowledgement
 
-Global acknowledgement is accepted only when:
+Global acknowledgement is accepted only when the device is configured to allow it and its assigned `device_tracker.*` currently reports `home`. Backend logic checks the authorization. Which notification button is shown does not decide it.
 
-- the device is configured to allow it, and
-- its assigned `device_tracker.*` currently reports `home`.
+#### Trusted stationary home device
 
-Authorization is checked by backend logic, not only by which notification button is shown.
+A shared tablet that normally stays at home can be marked as trusted stationary. The device then acts as a home terminal for global acknowledgement, without the integration assuming which person is holding it.
 
-### Trusted stationary Home device
+#### Return home
 
-A shared tablet that normally remains Home can be marked as trusted stationary.
+When a configured notification device moves from away to home while an event is still active and not globally acknowledged, it is notified again. Any per-device mute for that event is cleared when the device returns home.
 
-This allows the device itself to act as a Home terminal for global acknowledgement without assuming which person is holding it.
+### Adaptive learning
 
-### Return Home
+The default learning window is 30 days. The learner admits completed normal-use episodes and excludes suspicious events and bypass periods.
 
-When a configured notification device transitions from away to Home while an event is still active and not globally acknowledged, it is notified again.
+Confidence states: `insufficient`, `learning` and `reliable`.
 
-Any per-device mute for that event is cleared when the device returns Home.
+The model combines recent and longer-term references, which allows seasonal adaptation.
 
-## Adaptive learning
+`water_leak_detection.reset_learning` clears normal samples, pending High candidates, confirmed High history and their rollback context.
 
-Default learning window: 30 days.
+#### Repeatedly confirmed normal High episodes
 
-The learner admits completed normal-use episodes and excludes suspicious events and bypass periods.
+F04 V3 separates High learning completely from Rolling Learning. High stays static: by default 600 L/h, 45 minutes or 500 L, and five minutes below 100 L/h.
 
-Confidence states:
+Only clean, fully observed High monitoring episodes whose peak is below the configured Burst base can enter Long-Term learning. Three independent episodes with `max_peak <= min_peak * 1.15` confirm the first maximum. Every later increase needs three new episodes above the previous maximum. High peaks never become Rolling Learning samples and never get the old multiplier again.
 
-- `insufficient`
-- `learning`
-- `reliable`
+Long-Term pending and confirmed audit history do not expire. Validated identities share a deterministic budget of the newest 4096 entries, while the separately stored confirmed maximum stays monotonic. Original timestamps and exact per-list F15 permissions are preserved. Running episodes are transient. Bypass, alarms, Burst or Rapid Rise and measurement gaps exclude an episode. After every startup, the full configured physical High quiet reset must happen before a new episode can count. Rolling P95, the default 30-day window and Confidence stay unchanged for ordinary samples.
 
-The model combines recent and longer-term references to allow seasonal adaptation.
+[F04 V3](wiki/F04-V3.md) covers the separate threshold formula, learning reset and source identity, and external sensors.
 
-Use `water_leak_detection.reset_learning` to clear normal samples, pending High candidates, confirmed High history and their rollback context.
+### Hydraulic settings
 
-### Repeatedly confirmed normal High episodes
+Reference defaults: nominal diameter 25 mm (DN25) and static pressure 3.5 bar.
 
-F04 V3 separates High learning completely from Rolling Learning. High remains
-static (600 L/h, 45 minutes OR 500 L, five minutes below 100 L/h by default).
-Only clean, fully observed High-MONITORING episodes below the **configured Burst
-base** can enter Long-Term learning. Three independent episodes with
-`max_peak <= min_peak * 1.15` confirm the first maximum. Every later increase
-requires three **new** episodes above the previous maximum. High peaks never
-become Rolling LearningSamples or receive its old multiplier again.
+These settings only form a plausibility envelope. They are not an exact theoretical maximum-flow calculation.
 
-Long-Term pending and confirmed audit history do not expire; validated identities
-share a deterministic newest-4096 budget, while the independent confirmed maximum
-remains monotonic. Original timestamps and exact per-list F15 permissions are
-preserved. Running episodes are transient. Bypass, alarms, Burst/Rapid Rise and
-measurement gaps exclude episodes. Every startup requires the full configured
-physical High quiet reset before a new eligible episode. Rolling P95, the default
-30-day window and Confidence remain unchanged for ordinary samples.
+### Shutoff request
 
-See [F04 V3](wiki/F04-V3.md) for the schema-2 legacy quarantine, separate threshold
-formula, learning reset/source identity and external sensors.
+Each detector can be set independently to request shutoff. The Water shutoff request entity is independent of acknowledgement.
 
+Conservative defaults:
 
-## Hydraulic settings
+- Slow Leak: no shutoff
+- Low Flow: no shutoff
+- High Flow: no shutoff
+- Burst Leak: shutoff request enabled
 
-Reference defaults:
+Physical valve control is intentionally external and opt-in, so you decide which existing `valve.*` or `switch.*` should react.
 
-- nominal diameter: 25 mm / DN25
-- static pressure: 3.5 bar
+### Expert settings
 
-These settings form a plausibility envelope only. They are not an exact theoretical maximum-flow calculation.
+The integration options expose detector thresholds, durations, reset limits, bypass duration, hydraulic context, learning parameters and the mapping of detectors to the shutoff request.
 
-## Shutoff request
+Change these values only on the basis of measured household data where possible.
 
-Each detector can be configured independently to request shutoff.
+### Measurement validity and navigation
 
-The **Water shutoff request** entity is independent from acknowledgement.
+`source_max_age_seconds` defaults to 0 (no artificial gap limit), range 0–3600. This is the expert setting "Maximum credited gap between measurement reports".
 
-Typical conservative behavior:
+Only fresh valid flow reports confirm completed intervals. Ticks contribute zero. A positive limit includes equality: 60 s counts at a 60 s limit. Longer intervals add zero without removing confirmed monitoring evidence collected so far. Normal subsequent reports count immediately. Automatic mode never learns the reporting cadence.
 
-- Slow Leak: no shutoff by default
-- Low Flow: no shutoff by default
-- High Flow: no shutoff by default
-- Burst Leak: shutoff request enabled by default
+An observed invalid, unavailable or unknown flow breaks the chain, and the first report after recovery adds zero. Temporary interruptions of the same source keep confirmed Slow/Low/High monitoring progress, clear quiet windows and unconfirmed Burst candidates, and keep active leaks and shutoff requests. An outage is not zero flow. Values that actually return follow the existing detector and reset rules. Changing the configured source discards unconfirmed monitoring instead of transferring it.
 
-Physical valve control is intentionally external/opt-in so users can decide which existing `valve.*` or `switch.*` should react.
+Without a positive limit, legitimately slow reports and a silent communication failure between two valid reports cannot be told apart. The README explains this boundary.
 
-## Expert settings
+Negative and non-finite samples are invalid, not zero. The flow limits for Low/High quiet and Burst reset stay strictly positive. Other detector thresholds and detection times are unchanged. Since 3.1.0, the log warning about invalid flow values names the raw value and unit and appears at most once per hour.
 
-The integration options expose detector thresholds, durations, reset limits, bypass duration, hydraulic context, learning parameters, and detector-to-shutoff mapping.
+All source, expert and recipient forms provide "Back without saving". Recipient changes apply live and keep detection timers running. Source changes rebase the meter volume, reset unconfirmed windows and learning, and keep confirmed safety state. The README covers total-meter quantization, parallel dispatch in Home Assistant and interruption semantics.
 
-Change these values only with measured household data where possible.
+F02 is closed. The general learning path excludes High monitoring and bypass. Under F04 V3, a separate repeated-confirmation gate can admit only clean, normally completed High episodes into an independent Long-Term channel. The entity identity and translation key of `effective_high_threshold` are kept, and its displayed value stays static.
 
-## Measurement validity and navigation
+### F04 V3 configuration
 
-`source_max_age_seconds` defaults to 0 (no artificial gap limit), range 0–3600.
-This is the **Maximum credited gap between measurement reports** expert setting.
-Only fresh valid flow reports confirm completed intervals; ticks contribute zero.
-A positive limit includes equality (60 s counts at a 60 s limit); larger intervals
-add zero without removing previously accumulated confirmed monitoring evidence.
-Normal subsequent reports count immediately. Automatic mode never learns cadence.
-Observed invalid/unavailable/unknown flow breaks the chain; recovery's first report
-adds zero. Temporary interruptions of the same source preserve confirmed
-Slow/Low/High monitoring progress, clear quiet windows and unconfirmed Burst
-candidates, and retain active leaks/shutoff requests. An outage is not zero flow;
-actual returned values follow the existing detector/reset rules. Changing the
-configured source discards unconfirmed monitoring instead of transferring it.
-Without a positive limit, legitimate slow reports and silent communication failures
-between valid endpoints cannot be distinguished. See the README for this boundary.
-Negative and nonfinite samples are invalid, not zero. Low/High quiet and Burst reset
-flow limits remain strictly positive; legacy zero values are clamped to 1 L/h.
-Other detector thresholds and detection times are unchanged.
+The default Burst base is 3,500 L/h. Explicitly saved values stay intact.
 
-All source, expert and recipient forms provide **Back without saving**. Recipient
-changes apply live and preserve detection timers. Source changes rebase meter volume,
-reset unconfirmed windows and learning, and retain confirmed safety. See README for
-total-meter quantization, parallel HA dispatch and interruption semantics.
+External binary sensors can be added during setup or under Configure → External leak sensors. Every source has its own shutoff contribution (default true). Recipients have separate permissions for `allow_external_reset` (default false) and global acknowledgement. An external reset always requires the current tracker to be home.
 
-F02 is closed. The general learning path excludes High MONITORING and bypass;
-a separate repeated-confirmation gate can admit only clean, normally completed
-High episodes in an independent Long-Term channel under F04 V3.
-The `effective_high_threshold` entity identity and translation key are retained;
-its displayed value stays static.
+[F04 V3](wiki/F04-V3.md) covers all rules for lifecycle, restart, nonce, failed writes, calibration and the separate Rolling/Long-Term thresholds.
 
-## F04 V3 configuration and upgrade
+### Low reset, acknowledgement and duration follow-up
 
-The new default Burst base is **3,500 L/h**; explicitly saved values remain intact.
-External binary sensors can be added during setup or under Configure → External
-leak sensors. Every source has its own Shutoff contribution (default true).
-Recipients have independent `allow_external_reset` (default false) and global ACK
-permissions. External reset always requires the current tracker to be Home.
-See [F04 V3](wiki/F04-V3.md) for all lifecycle, restart, nonce, migration, failed-write,
-calibration and separate Rolling/Long-Term threshold rules.
+MQTT flow sensors need `force_update: true` so that repeated equal telegrams reach Home Assistant. A short MQTT expiry or an explicit source timeout can repeatedly interrupt reset evidence. Missing reports never mean zero.
 
-## Low reset, acknowledgement and duration follow-up
+Configure provides an authorized form to acknowledge active events. The numeric event duration in seconds also has display attributes in German and English.
 
-MQTT Flow sensors need `force_update: true` to expose repeated equal telegrams.
-Short MQTT expiry or explicit source timeout can repeatedly interrupt reset
-evidence. Missing reports never mean zero. Configure now provides an authorized
-active-event acknowledgement form; numeric event seconds gain DE/EN display
-attributes.
+#### F04 security review: MQTT measurement provenance and acknowledgement
 
+MQTT flow sources need the original, timezone-aware measurement time of the radio or receiver in the JSON field `timestamp`. `force_update` alone does not prove a new measurement. Retained, old or unbound messages provide no evidence. Missing provenance blocks evaluation and raises a repair. Existing active alarms are kept. The integration does not overwrite third-party discovery.
 
-### F04 Sicherheitsreview: MQTT-Messherkunft und Quittierung
+Since 3.0.5, an MQTT telegram without the field that the flow sensor's `value_template` reads no longer counts as a measurement (`measurement_field_missing`). This stops a template that passes on the previous value from reporting an old flow as a fresh measurement. The current wmbusmeters discovery is not affected.
 
-MQTT-Durchflussquellen benötigen jetzt die originale timezone-aware Radio-/
-Empfänger-Messzeit im JSON-Feld `timestamp`; `force_update` allein beweist keine
-neue Messung. Retained, alte oder ungebundene Nachrichten liefern keine Evidenz.
-Fehlende Messherkunft sperrt die Auswertung und erzeugt einen Repair-Hinweis;
-bestehende ACTIVE-Alarme bleiben erhalten. Die fremde Discovery wird nicht
-überschrieben.
+The startup boundary is recorded at the actual start of setup and bound to the provenance check after the Store is restored. A stricter stored boundary is kept. A new telegram is therefore not rejected as a pre-startup measurement just because of normal MQTT delivery latency. The first valid measurement still provides 0 seconds of evidence. Changing the measurement source sets a new boundary. Checks for interruptions, replay, retained messages and age stay in effect.
 
-Die Startup-Grenze wird am tatsächlichen Setupbeginn erfasst und nach dem Restore
-an die Messherkunft gebunden; eine strengere gespeicherte Grenze bleibt erhalten.
-Ein neues Telegramm wird dadurch nicht allein wegen normaler MQTT-Zustelllatenz
-als Vor-Startup-Messung abgelehnt. Die erste gültige Messung liefert weiterhin
-0 Sekunden Evidenz. Messquellenwechsel setzen eine neue Grenze; Unterbrechungs-,
-Replay-, Retained- und Altersprüfungen bleiben wirksam.
+An acknowledgement is published only after it has been saved successfully. The acknowledgement under Configure is an administrative delegation based on the selected recipient and that recipient's home tracker. Status and duration refer to the same hydraulic or external event.
 
-ACK wird erst nach erfolgreicher Persistenz veröffentlicht. Das Configure-ACK ist
-administrative Delegation anhand des ausgewählten Recipients und dessen Home-
-Tracker. Status und Dauer wählen dasselbe hydraulische oder externe Ereignis.
+#### Hydraulic monitoring
 
-### Hydraulische Überwachung
+Since 1.2.0-beta.3, the existing integration device has a regular sensor "Hydraulic monitoring" (`hydraulic_monitoring_status`). Its stable unique ID combines the config entry ID and this key.
 
-Ab 1.2.0-beta.3 besitzt das vorhandene Integrationsgerät einen regulären Sensor
-**Hydraulische Überwachung** (`hydraulic_monitoring_status`). Die stabile Unique-ID
-setzt sich aus Config-Entry-ID und diesem Schlüssel zusammen.
-
-| Zustand | Bedeutung |
+| State | Meaning |
 |---|---|
-| Aktiv (`active`) | Der Manager hat die Durchflussmessquelle freigegeben und verarbeitet ihre gültigen Messungen. |
-| Warte auf Messung (`waiting_for_measurement`) | Nach Start oder Quellenwechsel fehlt die erste gültige Messung, ohne bereits festgestellte ausdrückliche Sperre. |
-| Gesperrt (`blocked`) | Eine Messung wurde abgelehnt, die Quelle ist ungültig/nicht verfügbar oder ihr konfigurierter Timeout wurde erreicht. |
+| Active (`active`) | The manager has admitted the flow source and processes its valid measurements. |
+| Waiting for measurement (`waiting_for_measurement`) | After startup or a source change, the first valid measurement is still missing, and no explicit block has been found. |
+| Blocked (`blocked`) | A measurement was rejected, the source is invalid or unavailable, or its configured timeout was reached. |
 
-„Kein Alarm“ bedeutet nicht automatisch „Überwachung aktiv“. Auch bei einer
-Sperre bleibt der neue Sensor verfügbar. Ein zuvor bestätigter ACTIVE-Alarm und
-sein Shutoff-Beitrag bleiben entsprechend den bestehenden Resetregeln erhalten.
-ACK und Mute ändern die hydraulische Freigabe nicht.
+"No alarm" does not automatically mean "monitoring active". The sensor stays available while blocked. A previously confirmed active alarm and its shutoff contribution are kept according to the existing reset rules. Acknowledgement and mute do not change the hydraulic admission.
 
-Hilfreiche Attribute: `reason` nennt die tatsächliche letzte Annahme-/Sperrentscheidung
-des Managers; `source_entity_id` zeigt die Flowquelle, `source_available` den
-vorhandenen Manager-Freigabewert und `mqtt_provenance_status` die MQTT-Prüfung.
-`last_valid_measurement` ist der Zeitstempel des letzten gültigen **HA-Reports**
-(kein erfundener physischer Timestamp); `observation_age_seconds` ist dessen
-monotones Beobachtungsalter. Nicht vorhandene optionale Werte bleiben leer/null.
-Während eines Quellenwechsels wartet die Anzeige bis zur neuen Freigabe, auch wenn
-der vorhandene Manager-Freigabewert vorübergehend noch die alte Quelle beschreibt.
-Die Anzeige verändert weder diesen Wert noch Evidenz, Erkennung oder Persistenz.
+Useful attributes:
 
-#### State translations and diagnosis
+- `reason`: the manager's actual latest decision to admit or block.
+- `source_entity_id`: the flow source.
+- `source_available`: the manager's existing admission value.
+- `mqtt_provenance_status`: the MQTT check.
+- `last_valid_measurement`: the timestamp of the last valid report in Home Assistant, not an invented physical timestamp.
+- `observation_age_seconds`: the monotonic age of that observation.
 
-| Internal state | Deutsch | English |
+Optional values that do not exist stay empty or null. During a source change, the display waits until the new source is admitted, even if the manager's existing admission value still describes the old source for a moment. The display changes neither this value nor evidence, detection or persistence.
+
+##### State translations and diagnosis
+
+| Internal state | German | English |
 |---|---|---|
 | `active` | Aktiv | Active |
 | `waiting_for_measurement` | Warte auf Messung | Waiting for measurement |
 | `blocked` | Gesperrt | Blocked |
 
-The new sensor is regular, belongs to the existing integration device and remains
-available while blocked, provided the integration itself is loaded. Its entity ID
-may be renamed; identify it through the device or its translation key instead of
-assuming a fixed `sensor.*` ID. During a source rebind, waiting takes precedence
-over the temporarily retained old `source_available` value. An explicit
-unknown/unavailable report or rejected original measurement means blocked.
+The sensor is regular, belongs to the existing integration device and stays available while blocked, as long as the integration itself is loaded. Its entity ID can be renamed, so identify it through the device or its translation key instead of assuming a fixed `sensor.*` ID. During a source rebind, waiting takes precedence over the old `source_available` value that is kept for a moment. An explicit unknown or unavailable report, or a rejected original measurement, means blocked.
 
-`reason` describes the latest manager decision (for example `source_timeout`,
-`source_unavailable`, `invalid_flow_measurement`, `pre_startup_measurement` or
-`provenance_persistence_failed`). `mqtt_provenance_status` is the provenance
-adapter's status; after a later outage it may still name the earlier successful
-validation, so read it together with the current sensor state and `reason`.
-The overall status sensor also exposes these underlying diagnostics inside
-`measurement_diagnostics`, including `mqtt_measurement_provenance.admission_since`
-and the configured/effective source timeout. Follow the
-[diagnostic steps](wiki/Troubleshooting.md#hydraulische-überwachung-warten-oder-gesperrt).
+`reason` describes the manager's latest decision, for example `source_timeout`, `source_unavailable`, `invalid_flow_measurement`, `pre_startup_measurement` or `provenance_persistence_failed`.
 
-Setup records its actual start before Store I/O. After restore, the MQTT boundary
-is bound once to `max(persisted admission_since, setup start)`. Source-generation
-changes bind a new boundary. Neither first reception nor a validation call moves
-it forward just because of transport latency. Retained, replay, out-of-order,
-future, stale and pre-interruption originals remain rejected. Missing provenance
-never falls back to reception time or Total JSON attributes. The first accepted
-report starts with **zero seconds evidence**.
+`mqtt_provenance_status` is the status of the provenance adapter. After a later outage it may still name the earlier successful validation, so read it together with the current sensor state and `reason`. The overall status sensor also exposes these diagnostics in `measurement_diagnostics`, including `mqtt_measurement_provenance.admission_since` and the configured and effective source timeout. Follow the [diagnostic steps](wiki/Troubleshooting.md#hydraulische-überwachung-warten-oder-gesperrt).
+
+Setup records its actual start before Store I/O. After restore, the MQTT boundary is bound once to `max(persisted admission_since, setup start)`. Changes of the source generation bind a new boundary. Neither the first reception nor a validation call moves it forward just because of transport latency. Retained, replayed, out-of-order, future, stale and pre-interruption originals stay rejected. Missing provenance never falls back to the reception time or to JSON attributes of the total. The first accepted report starts with zero seconds of evidence.
+
+## Deutsch
+
+[English](#english) | **Deutsch**
+
+Die Wiederherstellung der Laufzeitsicherheit setzt nie einen Alarm zurück, indem sie den Store verwirft. Eine Reparaturmeldung der Stufe ERROR erklärt beschädigte gespeicherte Daten oder widersprüchliche externe Ereignisidentitäten. Dann bewahrst du die Datei auf, stoppst Home Assistant und stellst eine geprüfte vollständige Sicherung wieder her. Das Vorgehen steht im [Wiki](wiki/Persistenz-und-Betrieb.md). Quellen mit `identity_conflict` behalten Alarm und Absperranforderung und können keine mehrdeutigen Aktionen zum Quittieren oder Zurücksetzen nutzen. Die Grenzen für MQTT-Timeout und Neustart verwerfen außerdem gepufferte Werte von vor einem Ausfall.
+
+### Konfiguration wieder öffnen
+
+Nach der Installation öffnest du **Einstellungen → Geräte & Dienste → Integrationen → Wasserwächter → Konfigurieren**. Die Konfiguration bleibt bearbeitbar und enthält:
+
+- Messquellen
+- Benachrichtigungsempfänger
+- Externe Lecksensoren
+- Aktive Meldungen quittieren
+- Experteneinstellungen
+
+Das Formular für die Messquellen erreichst du auch über die Funktion „Neu konfigurieren“ von Home Assistant.
+
+Speichern in einem Bereich von Konfigurieren lässt den Dialog offen. Messquellen und Experteneinstellungen führen zurück ins Hauptmenü. Hinzufügen, Bearbeiten und Entfernen eines Empfängers führen zurück ins Untermenü der Benachrichtigungsempfänger, das einen eigenen Eintrag „Zurück zur Konfiguration“ hat. Seit 3.1.0 werden eigene Änderungen an den Optionen nur einmal angewendet und gespeichert.
+
+Seit 3.1.0 lassen sich Diagnosedaten auf der Seite der Integration herunterladen. Tokens und Namen sind darin geschwärzt.
+
+### Messquellen
+
+Ein Durchflusssensor ist Pflicht. Ein Sensor für den kumulierten Verbrauch ist optional, aber empfohlen.
+
+Du kannst einzelne Sensoren direkt auswählen oder ein Gerät in Home Assistant wählen und daraus passende Entitäten nehmen.
+
+Intern rechnet die Integration den Durchfluss in l/h und den kumulierten Verbrauch in Liter um. Einen fehlenden oder nicht verfügbaren Durchflusssensor wertet sie nie als null Durchfluss.
+
+### Slow Leak
+
+Standard: Schwelle 3 l/h, Erkennungszeit 60 min, Reset nach 10 min unter der Schwelle.
+
+Typische Ursachen sind ein undichter WC-Spülkasten, winzige dauerhafte Verluste und kleine Lecks an Anschlüssen. Slow Leak hat einen eigenen Schalter zum Ein- und Ausschalten.
+
+### Low Flow
+
+Standard: Startschwelle 150 l/h, Erkennungszeit 60 min, Ruheschwelle 20 l/h, Ruhe- und Resetzeit 3 min.
+
+Die typische Ursache ist ein vergessener offener Wasserhahn.
+
+Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < statische High-Schwelle (Standard 600 l/h):
+
+- Lang anhaltender Low Flow: Der normale Weg über 60 Minuten bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
+- Besonders gleichmäßiger Low Flow: Standardmäßig eingeschaltet. Er wird nach 30 Minuten zusammenhängender bestätigter Low-Evidenz aktiv, wenn das letzte 15-Minuten-Fenster stabil ist.
+
+Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
+
+Referenz ist der zeitgewichtete Median M des Fensters. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze gekürzt. Wie in F05 gehört ein angerechnetes Intervall zur aktuellen gültigen Meldung, und die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen deshalb kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
+
+Jede echte Meldung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei einer kurzen Pause. 15 Minuten gleichmäßig, 30 Sekunden Pause und weitere 15 Minuten gleichmäßig ergeben also keine Früherkennung. Der normale Low-Fortschritt folgt bis zu einem vollständigen Ruhe-Reset seinen eigenen Regeln. Eine zusammenhängende bestätigte Phase unter 20 l/h für 3 Minuten setzt Monitoring und aktive Low-Ereignisse zurück: 179 Sekunden reichen nicht, 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben unverändert.
+
+Meldungen im High-Band verwerfen die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität, und die erste Meldung nach der Rückkehr liefert null Evidenz. Seit Round7 übersteht der normale bestätigte Low-Fortschritt einen Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßiger Durchfluss kann ein bereits aktives Low-Ereignis nicht beenden. Das kann nur die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
+
+| Experteneinstellung | Standard |
+|---|---|
+| `low_stability_enabled` | true |
+| `low_stability_early_minutes` | 30 min |
+| `low_stability_window_minutes` | 15 min |
+| `low_stability_relative_percent` | 10 % |
+| `low_stability_absolute_lph` | 20 l/h |
+| `low_stability_required_percent` | 90 % |
+| `low_reset_minutes` (nur wenn nicht gesetzt) | 3 min |
+
+Bei eingeschalteter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein, und die Früherkennung muss kürzer als die normale Low-Erkennung sein. Bei ausgeschalteter Stabilität blockiert diese Zeitregel das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten erneut geprüft. Toleranzen müssen positiv sein, und der Anteil muss über 0 und höchstens 100 % liegen. Zusätzliche Entitäten entstehen nicht.
+
+Nur fehlende Stabilitätszeiten werden abgeleitet, für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Zeit / 2)` Minuten und `Fenster = min(15, aufgelöste Früherkennung / 2)` Minuten. Abgerundet wird auf das Raster der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, nutzt die Ableitung eine ausdrücklich gesetzte Früherkennung. Ausdrücklich gespeicherte Zeiten werden nie überschrieben. Bis hinunter zur kleinsten normalen Low-Zeit der Oberfläche von 1 Minute bleiben die abgeleiteten Zeiten gültig.
+
+| Normale Low-Erkennung | Abgeleitete Früherkennung | Abgeleitetes Fenster |
+|---|---:|---:|
+| 10 min | 5 min | 2,5 min |
+| 20 min | 10 min | 5 min |
+| 30 min | 15 min | 7,5 min |
+| 60 min | 30 min | 15 min |
+
+Low Flow hat einen eigenen Schalter zum Ein- und Ausschalten.
+
+### High Flow
+
+High Flow ist ungewöhnlich hoher, aber möglicherweise berechtigter Wasserverbrauch.
+
+Die Startschwelle ist statisch und in den Experteneinstellungen einstellbar (Standard 600 l/h). Low Flow deckt 150 l/h bis knapp unter diese Schwelle ab, und High Flow beginnt das Monitoring an der Schwelle, ohne Lücke. Gelernte Maxima, manuelle Maxima und Hydraulik können sie nicht anheben. Die Regeln für Dauer, Volumen, Ruhe und Bestätigung des Resets bleiben unverändert. 600 l/h zu erreichen ist also kein sofortiger Alarm.
+
+Der Burst-Multiplikator bleibt verfügbar. Burst bleibt adaptiv, und Rapid Rise greift nur ab der wirksamen Burst-Schwelle.
+
+High Flow lässt sich zeitweise per Bypass unterdrücken. Der Bypass schaltet Burst Leak nicht ab.
+
+### Burst Leak
+
+Burst Leak ist für große Schäden gedacht, etwa einen Rohrbruch oder einen geplatzten Schlauch. Die Erkennung kombiniert eine adaptive absolute Durchflussschwelle, die Erkennung eines schnellen Anstiegs, den gelernten Kontext des Haushalts und hydraulische Plausibilität.
+
+Burst Leak bleibt während eines High-Flow-Bypass aktiv.
+
+### High-Flow-Bypass
+
+Steuerungen im Backend:
+
+- Schalter High-Flow-Bypass
+- Zahlenfeld Dauer High-Flow-Bypass
+- Sensor Restzeit High-Flow-Bypass
+- `water_leak_detection.start_high_flow_bypass`
+- `water_leak_detection.cancel_high_flow_bypass`
+
+Der Bypass läuft automatisch ab, und sein Ablauf übersteht Neustarts von Home Assistant.
+
+### Geräte für Benachrichtigungen
+
+Empfänger kannst du bei der Ersteinrichtung auswählen und später unter **Konfigurieren → Benachrichtigungsempfänger** verwalten. Die Übersicht zeigt nur die Anzeigenamen. Die technischen IDs von Notify-Dienst und Tracker stehen in den Formularen zum Bearbeiten.
+
+Jeder Empfänger hat eigene Einstellungen:
+
+- Anzeigename,
+- Dienst `notify.mobile_app_*`,
+- passender `device_tracker.*`,
+- Berechtigung für kritische Alarme,
+- Berechtigung zur globalen Quittierung zuhause,
+- optionale Kennzeichnung als vertrauenswürdiges stationäres Gerät zuhause,
+- optionale Kopplung für die Dashboard-Karte: ein Benutzer von Home Assistant oder eine einzelne Anmeldung (Anmeldung seit 2.0.0-beta.1, Benutzer seit Karte 0.5.0).
+
+#### Empfänger Wanddisplay (ohne Push, immer zuhause)
+
+Eine Anleitung Schritt für Schritt für TouchKio auf einem Raspberry Pi (Kiosk-Benutzer, Formular, YAML der Karte, Automation zum Aufwecken, Fehlerbehebung) steht im Wiki: [Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio).
+
+Die Bilder des Raspberry-Pi-Displays stehen im englischen Teil oben.
+
+**Konfigurieren → Benachrichtigungsempfänger → Wanddisplay hinzufügen** legt einen Empfänger der Art `display` für ein fest montiertes Display an, etwa TouchKio auf einem Raspberry Pi oder einen anderen Kiosk-Browser. Er hat keinen Notify-Dienst, keinen Device Tracker und keine Einstellungen für Benachrichtigungen:
+
+- Er bekommt nie Benachrichtigungen und ist nie Teil des Versands. Es gibt nichts stummzuschalten: Die Karte blendet den Button aus, und der Befehl `mute` antwortet mit `mute_not_applicable`.
+- Er gilt bei jeder Prüfung auf „zuhause“ als zuhause: globale Quittierung, externer Reset und die Kartenaktionen, die einen Alarm beenden.
+- Er braucht eine Kopplung, entweder:
+  - einen Kiosk-Benutzer („👤“): nur ein eigener, aktiver Benutzer, der weder Besitzer noch Administrator ist und in keiner Kopplung eines anderen Empfängers vorkommt, weder als Benutzer noch über eine seiner Anmeldungen. Die Formularfehler lauten „Benutzer für Wanddisplay nicht erlaubt“ und „Benutzer bereits verwendet“. Umgekehrt kann kein anderer Empfänger diesen Benutzer oder eine seiner Anmeldungen wählen („für ein Wanddisplay reserviert“). Bei einer Kopplung an den Benutzer gilt jede Anmeldung des Kiosk-Benutzers als das Display und damit als zuhause, auch eine Anmeldung aus der Ferne mit seinem Passwort. Verwende einen eigenen Kiosk-Benutzer ohne Adminrechte mit einem eigenen, starken Passwort, das niemand anderswo nutzt.
+  - eine einzelne Anmeldung („🔑“, strenger): bindet die Rechte stattdessen an die eine Sitzung des Kiosks. Meldet sich das Kiosk-Gerät neu an, musst du die Kopplung erneuern. Anmeldungen der Companion App (Client-ID `https://home-assistant.io/iOS…` oder `…/android…`, also Handy oder Tablet) und Anmeldungen eines Benutzers, den die Kopplung eines Handy-Empfängers nutzt, werden nicht angeboten und abgelehnt („Anmeldung für Wanddisplay nicht erlaubt“). Sonst gälte dieses Handy überall als zuhause. Umgekehrt kann ein Handy-Empfänger den Benutzer einer Display-Anmeldung nicht wählen.
+
+  Alle diese Regeln zählen die Kopplungen aller Instanzen der Integration, weil Benutzer und Anmeldungen zu Home Assistant gehören und nicht zu einer Instanz.
+
+  Vorrang der Anmeldung, Eindeutigkeit und „nur normale Anmeldungen“ gelten wie bei Handy-Empfängern. Dieselben Regeln gelten zur Laufzeit. Ein von Hand bearbeitetes Display wird nie aufgelöst, wenn sein Benutzer Besitzer oder Administrator ist oder in der Kopplung eines anderen Empfängers vorkommt (als Benutzer oder über eine seiner Anmeldungen). Das Log nennt den Empfänger. Dasselbe gilt für ein Display, das über eine Anmeldung der Companion App oder eine Anmeldung eines von einem Handy-Empfänger genutzten Benutzers erkannt würde. Ein Display nutzt nie Aktionen in Benachrichtigungen: Die Aktion „Externes Leck zurücksetzen“ und der Dienst `external_reset` lehnen ein Display ab, weil sein Token nie den Server verlässt. Zurücksetzen kann es nur über die Dashboard-Karte.
+- Seine Rechte sind die üblichen Häkchen „Globales Quittieren erlauben“ und „Externen Reset erlauben“. Beide sind standardmäßig aus, auch bei einem von Hand bearbeiteten Eintrag ohne diese Schlüssel.
+- Die Art lässt sich nach dem Anlegen nicht ändern. Entferne den Empfänger und lege ihn neu an. Bearbeiten erhält ID, Token und Kopplung.
+
+Abwägung: Jede Sitzung, die als das Display erkannt wird, hat diese Rechte, nicht nur wer davor steht. Gib nur frei, was für alle im Haushalt und für Gäste in Ordnung ist.
+
+Ein Empfänger mit unbekannter oder leerer Art (`kind`) wird ignoriert und einmal im Log gemeldet. Er bekommt keine Benachrichtigungen und berechtigt zu nichts. Gespeicherte Einträge tragen `kind: display`. Einträge ohne `kind` sind Handy-Empfänger. Das Formular „Aktive Meldungen quittieren“ für Admins bietet nur Handy-Empfänger an.
+
+#### Kopplung für die Dashboard-Karte
+
+Das Feld „Kopplung für die Dashboard-Karte“ bietet:
+
+- „—“: nicht gekoppelt.
+- „👤 Name“ (Benutzer, steht oben, die Standardart der Kopplung): jede normale App- und Browser-Anmeldung dieses aktiven Benutzers, der nicht vom System stammt. Sie übersteht Ab- und Anmelden, eine Neuinstallation der App und einen neuen Browser („ein Gerät, immer ein Benutzer“). Gespeichert als `session_user_id`.
+- „🔑 Benutzer – App/Browser · zuletzt genutzt · IP“ (Anmeldung): genau eine Anmeldung. Gespeichert als `session_token_id`.
+
+Ein Empfänger speichert eines von beiden, nie beides. Für eine Verbindung der Dashboard-Karte akzeptiert das Backend nur eine normale Anmeldung (nie ein Long-Lived-Token) eines aktiven Benutzers, der nicht vom System stammt und zum Benutzer der Verbindung gehört. Ein Empfänger, der mit genau dieser Anmeldung gekoppelt ist, gewinnt. Sonst gilt der Empfänger, der mit dem Benutzer der Verbindung gekoppelt ist. Sonst kann die Sitzung nur anzeigen.
+
+Bei einer Kopplung an den Benutzer bekommt jede Anmeldung dieses Benutzers die Rechte des Empfängers, zum Beispiel auch ein Laptop-Browser. „Zuhause“ kommt weiter vom Device Tracker dieses Empfängers. Nutze eine Kopplung an eine Anmeldung, wenn ein Benutzer mehrere Geräte mit unterschiedlichen Rechten hat, etwa ein iPad zuhause und ein Telefon unterwegs. Eine Kopplung an eine Anmeldung hat Vorrang vor der Kopplung an den Benutzer.
+
+Das gekoppelte Gerät darf diesen Empfänger überall stummschalten. Globale Quittierung und externer Reset brauchen die Berechtigungen oben und den Tracker des Empfängers auf `home`. Das Backend prüft das bei jeder Aktion. Die Karte ist keine Autorisierung.
+
+Ein Benutzer und eine Anmeldung können jeweils nur zu einem Empfänger gehören (Fehler „Benutzer bereits gekoppelt“ und „Anmeldung bereits gekoppelt“). Ein gelöschter oder deaktivierter Benutzer und eine gelöschte Anmeldung werden abgelehnt. Speichern ohne Änderung des Felds behält die bestehende Kopplung, angezeigt mit „⚠“, falls sie nicht mehr gültig ist. Die Symbole sind sprachneutral, weil das Optionsformular die Sprache des Betrachters nicht kennt. „—“ entfernt die Kopplung. Die Kopplung ändert keine andere Einstellung des Empfängers. Einzelheiten stehen in der [Dokumentation der Dashboard-Karte](CARD.md#deutsch).
+
+#### Persönliches Stummschalten
+
+Ein berechtigtes Gerät kann das aktuelle Ereignis für sich selbst stummschalten. Das löscht weder den Zustand des Detektors noch das Ereignis, die Benachrichtigungen auf anderen Geräten oder die Absperranforderung.
+
+#### Globale Quittierung
+
+Eine globale Quittierung wird nur angenommen, wenn das Gerät sie darf und sein zugeordneter `device_tracker.*` gerade `home` meldet. Die Logik im Backend prüft die Berechtigung. Welche Schaltfläche in der Benachrichtigung erscheint, entscheidet das nicht.
+
+#### Vertrauenswürdiges stationäres Gerät zuhause
+
+Ein gemeinsames Tablet, das normalerweise zuhause bleibt, lässt sich als vertrauenswürdig und stationär kennzeichnen. Das Gerät dient dann als Terminal zuhause für die globale Quittierung, ohne dass die Integration annimmt, welche Person es gerade hält.
+
+#### Heimkehr
+
+Wechselt ein eingerichtetes Gerät von unterwegs zu zuhause, während ein Ereignis noch aktiv und nicht global quittiert ist, bekommt es eine neue Benachrichtigung. Eine Stummschaltung dieses Geräts für das Ereignis entfällt bei der Heimkehr.
+
+### Adaptives Lernen
+
+Das Lernfenster beträgt standardmäßig 30 Tage. Das Modell übernimmt abgeschlossene Episoden normaler Nutzung und schließt verdächtige Ereignisse und Zeiten mit Bypass aus.
+
+Zuverlässigkeitsstufen: `insufficient`, `learning` und `reliable`.
+
+Das Modell kombiniert jüngere und längerfristige Referenzen und passt sich so an die Jahreszeiten an.
+
+`water_leak_detection.reset_learning` löscht normale Samples, offene High-Kandidaten, die bestätigte High-Historie und ihren Kontext für Rücksprünge.
+
+#### Wiederholt bestätigte normale High-Episoden
+
+F04 V3 trennt das High-Lernen vollständig vom Rolling Learning. High bleibt statisch: standardmäßig 600 l/h, 45 Minuten oder 500 l und fünf Minuten unter 100 l/h.
+
+Nur saubere, vollständig beobachtete High-Episoden im Monitoring, deren Spitze unter der eingestellten Burst-Basis liegt, können ins Long-Term-Lernen. Drei unabhängige Episoden mit `max_peak <= min_peak * 1.15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. High-Spitzen werden nie zu Samples des Rolling Learning und bekommen nie wieder den alten Multiplikator.
+
+Offene und bestätigte Audit-Historie des Long-Term-Lernens verfallen nicht. Validierte Identitäten teilen sich ein festes Budget der neuesten 4096 Einträge, während das getrennt gespeicherte bestätigte Maximum monoton bleibt. Originalzeitstempel und genaue F15-Berechtigungen pro Liste bleiben erhalten. Laufende Episoden sind flüchtig. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Nach jedem Start muss der vollständige eingestellte physische High-Ruhe-Reset erfolgen, bevor eine neue Episode zählen kann. Rolling P95, das Standardfenster von 30 Tagen und die Confidence bleiben für gewöhnliche Samples unverändert.
+
+[F04 V3](wiki/F04-V3.md) beschreibt die getrennte Formel für die Schwelle, Reset des Lernens und Identität der Quelle sowie externe Sensoren.
+
+### Hydraulische Einstellungen
+
+Referenzwerte: Nennweite 25 mm (DN25) und statischer Druck 3,5 bar.
+
+Diese Einstellungen bilden nur einen Plausibilitätsrahmen. Eine exakte theoretische Berechnung des maximalen Durchflusses sind sie nicht.
+
+### Absperranforderung
+
+Jeder Detektor lässt sich einzeln so einstellen, dass er eine Absperrung anfordert. Die Entität „Absperranforderung“ ist unabhängig von der Quittierung.
+
+Vorsichtige Standardwerte:
+
+- Slow Leak: keine Absperrung
+- Low Flow: keine Absperrung
+- High Flow: keine Absperrung
+- Burst Leak: Absperranforderung eingeschaltet
+
+Die Steuerung des Ventils liegt bewusst außerhalb und muss ausdrücklich eingerichtet werden. So entscheidest du, welches vorhandene `valve.*` oder `switch.*` reagieren soll.
+
+### Experteneinstellungen
+
+Die Optionen der Integration zeigen Schwellen der Detektoren, Dauern, Resetgrenzen, Dauer des Bypass, hydraulischen Kontext, Lernparameter und die Zuordnung der Detektoren zur Absperranforderung.
+
+Ändere diese Werte möglichst nur auf Grundlage gemessener Daten aus dem Haushalt.
+
+### Gültigkeit der Messungen und Navigation
+
+`source_max_age_seconds` steht standardmäßig auf 0 (keine künstliche Grenze für Lücken), Bereich 0 bis 3600. Das ist die Experteneinstellung „Maximal anrechenbarer Abstand zwischen zwei Messwertmeldungen“.
+
+Nur frische, gültige Durchflussmeldungen bestätigen abgeschlossene Intervalle. Ticks liefern null. Eine positive Grenze schließt Gleichheit ein: 60 s zählen bei einer Grenze von 60 s. Längere Intervalle fügen null hinzu, ohne bisher gesammelte bestätigte Monitoring-Evidenz zu entfernen. Normale folgende Meldungen zählen sofort. Der Automatikbetrieb lernt nie die Meldekadenz.
+
+Ein beobachteter ungültiger, nicht verfügbarer oder unbekannter Durchfluss unterbricht die Kette, und die erste Meldung nach der Rückkehr fügt null hinzu. Kurze Unterbrechungen derselben Quelle erhalten bestätigten Monitoring-Fortschritt von Slow, Low und High, löschen Ruhefenster und unbestätigte Burst-Kandidaten und erhalten aktive Lecks und Absperranforderungen. Ein Ausfall ist kein Durchfluss von null. Werte, die tatsächlich zurückkommen, folgen den bestehenden Regeln für Erkennung und Reset. Ein Wechsel der eingestellten Quelle verwirft unbestätigtes Monitoring, statt es zu übertragen.
+
+Ohne positive Grenze lassen sich berechtigt langsame Meldungen und ein stiller Ausfall der Kommunikation zwischen zwei gültigen Meldungen nicht unterscheiden. Die README erklärt diese Grenze.
+
+Negative und nicht endliche Samples sind ungültig und nicht null. Die Durchflussgrenzen für Low- und High-Ruhe und für den Burst-Reset bleiben strikt positiv. Andere Schwellen und Erkennungszeiten bleiben unverändert. Seit 3.1.0 nennt die Warnung im Log zu ungültigen Durchflusswerten Rohwert und Einheit und erscheint höchstens einmal pro Stunde.
+
+Alle Formulare für Quellen, Experteneinstellungen und Empfänger bieten „Zurück ohne Speichern“. Änderungen an Empfängern wirken sofort und lassen die Erkennungstimer weiterlaufen. Änderungen an Quellen setzen den Zählerbezug neu, setzen unbestätigte Fenster und das Lernen zurück und erhalten bestätigte Sicherheitszustände. Die README behandelt die Stufung des Gesamtzählers, den parallelen Versand in Home Assistant und die Bedeutung von Unterbrechungen.
+
+F02 ist abgeschlossen. Der allgemeine Lernpfad schließt High-Monitoring und Bypass aus. Unter F04 V3 kann ein getrenntes Tor mit wiederholter Bestätigung nur saubere, normal beendete High-Episoden in einen unabhängigen Long-Term-Kanal aufnehmen. Identität und Übersetzungsschlüssel der Entität `effective_high_threshold` bleiben erhalten, und ihr angezeigter Wert bleibt statisch.
+
+### Konfiguration für F04 V3
+
+Die Standard-Basis für Burst beträgt 3.500 l/h. Ausdrücklich gespeicherte Werte bleiben erhalten.
+
+Externe Binärsensoren lassen sich bei der Einrichtung oder unter Konfigurieren → Externe Lecksensoren hinzufügen. Jede Quelle hat ihren eigenen Beitrag zur Absperranforderung (Standard true). Empfänger haben getrennte Berechtigungen für `allow_external_reset` (Standard false) und die globale Quittierung. Ein externer Reset verlangt immer, dass der aktuelle Tracker „zuhause“ meldet.
+
+[F04 V3](wiki/F04-V3.md) beschreibt alle Regeln zu Lebenszyklus, Neustart, Nonce, fehlgeschlagenem Speichern, Kalibrierung und den getrennten Schwellen für Rolling und Long-Term.
+
+### Low-Reset, Quittierung und Dauer: Nachtrag
+
+MQTT-Durchflusssensoren brauchen `force_update: true`, damit wiederholte gleiche Telegramme Home Assistant erreichen. Ein kurzes MQTT-Ablaufintervall oder ein ausdrücklich gesetzter Timeout der Quelle kann die Reset-Evidenz immer wieder unterbrechen. Fehlende Meldungen bedeuten nie null.
+
+Unter Konfigurieren gibt es ein Formular zur berechtigten Quittierung aktiver Ereignisse. Die Dauer eines Ereignisses in Sekunden hat zusätzlich Anzeigeattribute auf Deutsch und Englisch.
+
+#### F04-Sicherheitsreview: MQTT-Messherkunft und Quittierung
+
+MQTT-Durchflussquellen brauchen die originale Messzeit von Funk oder Empfänger mit Zeitzone im JSON-Feld `timestamp`. `force_update` allein beweist keine neue Messung. Retained, alte oder nicht gebundene Nachrichten liefern keine Evidenz. Fehlt die Messherkunft, sperrt die Integration die Auswertung und legt einen Reparaturhinweis an. Bestehende aktive Alarme bleiben erhalten. Fremde Discovery überschreibt die Integration nicht.
+
+Seit 3.0.5 gilt ein MQTT-Telegramm ohne das Feld, das das `value_template` des Durchflusssensors liest, nicht mehr als Messung (`measurement_field_missing`). So kann ein Template, das den vorigen Wert weitergibt, keinen alten Durchfluss als frische Messung ausgeben. Die aktuelle Discovery von wmbusmeters ist davon nicht betroffen.
+
+Die Startgrenze wird zum tatsächlichen Beginn des Setups erfasst und nach dem Wiederherstellen des Stores an die Prüfung der Messherkunft gebunden. Eine strengere gespeicherte Grenze bleibt erhalten. Ein neues Telegramm wird deshalb nicht nur wegen normaler Zustellverzögerung von MQTT als Messung von vor dem Start abgelehnt. Die erste gültige Messung liefert weiterhin 0 Sekunden Evidenz. Ein Wechsel der Messquelle setzt eine neue Grenze. Die Prüfungen auf Unterbrechung, Wiederholung, retained Nachrichten und Alter bleiben wirksam.
+
+Eine Quittierung wird erst nach erfolgreichem Speichern veröffentlicht. Die Quittierung unter Konfigurieren ist eine administrative Delegation anhand des gewählten Empfängers und seines Trackers für „zuhause“. Status und Dauer beziehen sich auf dasselbe hydraulische oder externe Ereignis.
+
+#### Hydraulische Überwachung
+
+Seit 1.2.0-beta.3 hat das vorhandene Gerät der Integration einen regulären Sensor „Hydraulische Überwachung“ (`hydraulic_monitoring_status`). Seine stabile Unique-ID setzt sich aus der ID des Config Entry und diesem Schlüssel zusammen.
+
+| Zustand | Bedeutung |
+|---|---|
+| Aktiv (`active`) | Der Manager hat die Durchflussquelle zugelassen und verarbeitet ihre gültigen Messungen. |
+| Warte auf Messung (`waiting_for_measurement`) | Nach dem Start oder einem Quellenwechsel fehlt noch die erste gültige Messung, und eine ausdrückliche Sperre wurde nicht festgestellt. |
+| Gesperrt (`blocked`) | Eine Messung wurde abgelehnt, die Quelle ist ungültig oder nicht verfügbar, oder ihr eingestellter Timeout wurde erreicht. |
+
+„Kein Alarm“ heißt nicht automatisch „Überwachung aktiv“. Der Sensor bleibt auch bei einer Sperre verfügbar. Ein zuvor bestätigter aktiver Alarm und sein Beitrag zur Absperrung bleiben nach den bestehenden Resetregeln erhalten. Quittierung und Stummschaltung ändern die hydraulische Zulassung nicht.
+
+Hilfreiche Attribute:
+
+- `reason`: die tatsächliche letzte Entscheidung des Managers über Zulassung oder Sperre.
+- `source_entity_id`: die Durchflussquelle.
+- `source_available`: der vorhandene Freigabewert des Managers.
+- `mqtt_provenance_status`: die Prüfung von MQTT.
+- `last_valid_measurement`: der Zeitstempel der letzten gültigen Meldung in Home Assistant und kein erfundener physischer Zeitstempel.
+- `observation_age_seconds`: das monotone Alter dieser Beobachtung.
+
+Nicht vorhandene optionale Werte bleiben leer oder null. Während eines Quellenwechsels wartet die Anzeige, bis die neue Quelle zugelassen ist, auch wenn der Freigabewert des Managers kurz noch die alte Quelle beschreibt. Die Anzeige ändert weder diesen Wert noch Evidenz, Erkennung oder Persistenz.
+
+##### Übersetzung der Zustände und Diagnose
+
+| Interner Zustand | Deutsch | Englisch |
+|---|---|---|
+| `active` | Aktiv | Active |
+| `waiting_for_measurement` | Warte auf Messung | Waiting for measurement |
+| `blocked` | Gesperrt | Blocked |
+
+Der Sensor ist regulär, gehört zum vorhandenen Gerät der Integration und bleibt bei einer Sperre verfügbar, solange die Integration selbst geladen ist. Seine Entitäts-ID lässt sich umbenennen. Finde ihn deshalb über das Gerät oder seinen Übersetzungsschlüssel, statt eine feste ID `sensor.*` anzunehmen. Bei einer Neubindung der Quelle hat Warten Vorrang vor dem alten Wert `source_available`, der kurz erhalten bleibt. Eine ausdrücklich unbekannte oder nicht verfügbare Meldung oder eine abgelehnte Originalmessung bedeutet Gesperrt.
+
+`reason` beschreibt die letzte Entscheidung des Managers, zum Beispiel `source_timeout`, `source_unavailable`, `invalid_flow_measurement`, `pre_startup_measurement` oder `provenance_persistence_failed`.
+
+`mqtt_provenance_status` ist der Status des Adapters für die Messherkunft. Nach einem späteren Ausfall kann er noch die frühere erfolgreiche Prüfung nennen. Lies ihn deshalb zusammen mit dem aktuellen Zustand des Sensors und `reason`. Der Gesamtstatus zeigt diese Diagnosen auch unter `measurement_diagnostics`, darunter `mqtt_measurement_provenance.admission_since` und den eingestellten und wirksamen Timeout der Quelle. Folge den [Schritten zur Diagnose](wiki/Troubleshooting.md#hydraulische-überwachung-warten-oder-gesperrt).
+
+Das Setup erfasst seinen tatsächlichen Beginn vor dem Zugriff auf den Store. Nach dem Wiederherstellen wird die MQTT-Grenze einmal an `max(gespeichertes admission_since, Beginn des Setups)` gebunden. Ein Wechsel der Generation der Quelle bindet eine neue Grenze. Weder der erste Empfang noch ein Aufruf der Prüfung verschiebt sie nur wegen der Übertragungsdauer nach vorn. Retained, wiederholte, außer der Reihe eintreffende, zukünftige, veraltete und vor einer Unterbrechung entstandene Originale bleiben abgelehnt. Fehlt die Messherkunft, weicht die Integration nie auf die Empfangszeit oder auf JSON-Attribute des Gesamtwerts aus. Die erste angenommene Meldung beginnt mit null Sekunden Evidenz.

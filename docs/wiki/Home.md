@@ -41,7 +41,7 @@ Diese Trennung ist eine der wichtigsten Sicherheitsentscheidungen des Projekts.
 - [Water Shut Off](Water-Shut-Off)
 - [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik)
 - [Designentscheidungen und Sicherheitsinvarianten](Designentscheidungen)
-- [F04 V3: Burst, Langzeitlernen, Migration und externe Sensoren](F04-V3)
+- [F04 V3: Burst, Langzeitlernen und externe Sensoren](F04-V3)
 
 ### Home Assistant
 

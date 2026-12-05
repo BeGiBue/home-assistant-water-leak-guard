@@ -9,27 +9,9 @@ Prüfen:
 3. Das Verzeichnis `<config>/custom_components/water_leak_detection` ist vorhanden.
 4. In den Logs von Home Assistant nach `water_leak_detection` suchen.
 
-Wer früher ein benutzerdefiniertes Repository genutzt hat, stellt nach [Installation und Konfiguration](Installation-und-Konfiguration#umstieg-von-einem-benutzerdefinierten-repository) auf den Katalog um.
-
 ---
 
-# 2. Alte Vorabversion war als Helfer sichtbar
-
-Eine frühe Vorabversion war fälschlich als Helfer eingestuft. Ein alter Config Entry konnte deshalb unter Helfer statt unter Integrationen erscheinen und die neue Einrichtung derselben Domain blockieren.
-
-So bereinigst du das:
-
-1. Den alten Eintrag „Wasserwächter“ oder „Water Leak“ unter Helfer löschen. Damit verschwinden auch alle Entitäten dieses Config Entry.
-2. Home Assistant neu starten.
-3. Die aktuelle Integration neu einrichten.
-
-Dass dabei mehrere „Helfer“ gemeinsam verschwinden, ist in diesem Sonderfall richtig. Sie gehörten alle zum selben alten Config Entry.
-
-Bearbeite `.storage/core.config_entries` nicht selbst, solange sich der Eintrag normal über Home Assistant entfernen lässt.
-
----
-
-# 3. Durchflusssensor wird abgelehnt
+# 1. Durchflusssensor wird abgelehnt
 
 Der Sensor braucht eine unterstützte Einheit für Durchfluss, typisch l/h, l/min, l/s, m³/h, m³/min oder m³/s. Bei einem Sensor ohne verständliche Einheit rät die Integration nicht.
 
@@ -37,13 +19,13 @@ Seit 3.1.0 nennt die Warnung zu ungültigen Durchflusswerten im Log den Rohwert 
 
 ---
 
-# 4. Kein Sensor für den Gesamtverbrauch vorhanden
+# 2. Kein Sensor für den Gesamtverbrauch vorhanden
 
 Der Gesamtverbrauch ist optional. Die Erkennung funktioniert auch ohne ihn. Das Volumen eines Ereignisses schätzt die Integration dann aus Durchfluss und Zeit.
 
 ---
 
-# 5. Keine Benachrichtigungsempfänger auswählbar
+# 3. Keine Benachrichtigungsempfänger auswählbar
 
 Prüfen:
 
@@ -55,13 +37,13 @@ Empfänger lassen sich bei der Ersteinrichtung und später unter *Konfigurieren 
 
 ---
 
-# 6. „Für alle quittieren“ fehlt
+# 4. „Für alle quittieren“ fehlt
 
 Die Schaltfläche erscheint nur, wenn der Empfänger global quittieren darf und sein Tracker gerade `home` meldet. Beim Tippen prüft das Backend das erneut.
 
 ---
 
-# 7. Globale Quittierung wird abgelehnt
+# 5. Globale Quittierung wird abgelehnt
 
 Prüfen:
 
@@ -75,25 +57,25 @@ Ein Gerät außerhalb der Home-Zone kann weiterhin nur sich selbst stummschalten
 
 ---
 
-# 8. Alarm ist quittiert, aber weiter rot und aktiv
+# 6. Alarm ist quittiert, aber weiter rot und aktiv
 
 Das ist so gewollt. Eine Quittierung beendet nur weitere Benachrichtigungen im jeweiligen Umfang. Der Detektor bleibt aktiv, bis seine physische Resetbedingung erfüllt ist. Siehe [Leckageklassen und Erkennungslogik](Leckageklassen-und-Erkennungslogik) und [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung).
 
 ---
 
-# 9. Der High-Flow-Bypass unterdrückt einen Alarm nicht
+# 7. Der High-Flow-Bypass unterdrückt einen Alarm nicht
 
 Der Bypass unterdrückt nur High Flow. Slow Leak, Low Flow und Burst Leak bleiben aktiv. Das ist eine Sicherheitsentscheidung und kein Fehler.
 
 ---
 
-# 10. Burst wird trotz Bypass ausgelöst
+# 8. Burst wird trotz Bypass ausgelöst
 
 Das ist ausdrücklich gewollt. Ein geplatzter Schlauch beim Befüllen eines Pools soll weiterhin erkannt werden.
 
 ---
 
-# 11. Gelernter Maximaldurchfluss wirkt unplausibel
+# 9. Gelernter Maximaldurchfluss wirkt unplausibel
 
 Prüfe den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, die High-Flow-Schwelle, die wirksame Burst-Grenze, das manuell bekannte Maximum sowie Rohrdurchmesser und Druck.
 
@@ -101,7 +83,7 @@ Bei Bedarf setzt `water_leak_detection.reset_learning` das Lernmodell zurück.
 
 ---
 
-# 12. Sensor wird unavailable
+# 10. Sensor wird unavailable
 
 Unavailable gilt nicht als 0. Die Folgen:
 
@@ -112,19 +94,13 @@ Unavailable gilt nicht als 0. Die Folgen:
 
 ---
 
-# 13. Water Shut Off bleibt trotz Quittierung aktiv
+# 11. Water Shut Off bleibt trotz Quittierung aktiv
 
 Das ist richtig. Die Absperranforderung hängt von den aktiven Detektoren und ihrer Zuordnung zum Absperren ab. Die Quittierung gehört zur Alarmierung und ändert diese Entscheidung nicht.
 
 ---
 
-# 14. Reparatur „Lerndaten sicher neu gestartet“ kommt immer wieder
-
-Bis 3.1.3 legte die Integration diesen Hinweis nach jedem Speichern neu an, und er ließ sich nur ignorieren. Seit 3.1.4 erledigst du ihn mit „Beheben“ → „Absenden“. Das löscht die gespeicherten Quarantäne-Reste der alten Lerndaten und entfernt den Hinweis dauerhaft. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.
-
----
-
-# 15. Debug-Logging und Diagnosedaten
+# 12. Debug-Logging und Diagnosedaten
 
 Für die Fehlersuche vorübergehend:
 
@@ -141,7 +117,7 @@ Seit 3.1.0 lassen sich Diagnosedaten auf der Seite der Integration herunterladen
 
 ---
 
-# 16. Fehler melden
+# 13. Fehler melden
 
 Issues bitte unter `https://github.com/BeGiBue/home-assistant-water-leak-guard/issues` melden. Hilfreich sind:
 
