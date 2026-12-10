@@ -4,7 +4,7 @@
 
 # Water Leak Guard
 
-[![Open your Home Assistant instance and open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeGiBue&repository=home-assistant-water-leak-guard&category=integration)
+[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeGiBue&repository=home-assistant-water-leak-guard&category=integration)
 
 **English** | [Deutsch](https://github.com/BeGiBue/home-assistant-water-leak-guard#deutsch)
 
@@ -31,10 +31,10 @@ Home Assistant integration that detects abnormal water consumption and possible 
 
 ### Installation
 
-Water Leak Guard is in the official HACS catalog.
+Water Leak Guard is in the official Marketplace catalog.
 
-1. Search for Water Leak Guard in HACS and download it.
-2. Restart Home Assistant.
+1. Open it with the button at the top, or go to Settings → Marketplace and search for "Water Leak Guard". Install it. Before Home Assistant 2026.11 the button opens HACS.
+2. Restart Home Assistant if the Marketplace asks for it under Repairs.
 3. Add the integration under **Settings → Devices & services → Add integration**.
 
 Manual installation: copy `custom_components/water_leak_detection` to `<config>/custom_components/` and restart.
@@ -102,10 +102,10 @@ Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks
 
 ### Installation
 
-Der Wasserwächter steht im offiziellen HACS-Katalog.
+Der Wasserwächter steht im offiziellen Katalog des Marketplace.
 
-1. In HACS nach Water Leak Guard suchen und herunterladen.
-2. Home Assistant neu starten.
+1. Mit dem Button oben öffnen oder unter Einstellungen → Marketplace nach „Water Leak Guard“ suchen, dann installieren. Vor Home Assistant 2026.11 führt der Button zu HACS.
+2. Home Assistant neu starten, wenn der Marketplace unter Reparaturen dazu auffordert.
 3. Die Integration unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** einrichten.
 
 Manuelle Installation: `custom_components/water_leak_detection` nach `<config>/custom_components/` kopieren und neu starten.

@@ -57,7 +57,7 @@ Validate läuft bei Pull Requests automatisch. Hassfest, HACS und Publish Wiki l
 
 Die Integration steht seit 3.0.0 im offiziellen HACS-Katalog. Dafür wichtig sind ein öffentliches Repository, `hacs.json`, ein gültiges `manifest.json`, die README, Topics, die Brand-Bilder im Ordner `brand` (seit 3.0.4) und ein veröffentlichtes GitHub-Release je Version.
 
-Der Name in HACS ist „Water Leak Guard“. Auf Deutsch heißt die Integration erst innerhalb von Home Assistant „Wasserwächter“.
+Seit Home Assistant 2026.11 zeigt der eingebaute Marketplace diesen Katalog, ein eigenes HACS gibt es dort nicht mehr. Der Name im Katalog ist „Water Leak Guard“. Auf Deutsch heißt die Integration erst innerhalb von Home Assistant „Wasserwächter“.
 
 ---
 

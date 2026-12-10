@@ -3,17 +3,21 @@
 ## Voraussetzungen
 
 - Home Assistant 2026.9.0 oder neuer
-- HACS (empfohlen)
+- ab Home Assistant 2026.11 der eingebaute Marketplace, auf 2026.9 und 2026.10 HACS
 - mindestens ein kompatibler Durchflusssensor
 - optional ein Sensor für den kumulierten Gesamtverbrauch
 - für Benachrichtigungen die Companion App von Home Assistant mit einem registrierten Dienst `notify.mobile_app_*`
 
-## Installation über HACS
+## Installation über den Marketplace
 
-Die Integration steht im offiziellen HACS-Katalog.
+Die Integration steht im offiziellen Katalog des Marketplace.
 
-1. In HACS nach „Water Leak Guard“ suchen und herunterladen.
-2. Home Assistant neu starten.
+1. Im Marketplace öffnen und installieren:
+
+   [![Im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeGiBue&repository=home-assistant-water-leak-guard&category=integration)
+
+   Ohne Button: *Einstellungen → Marketplace*, nach „Water Leak Guard“ suchen. Vor Home Assistant 2026.11 führt derselbe Button zu HACS.
+2. Home Assistant neu starten, wenn der Marketplace unter *Reparaturen* dazu auffordert.
 3. *Einstellungen → Geräte & Dienste → Integration hinzufügen* öffnen.
 4. Nach „Wasserwächter“ suchen und die Einrichtung starten.
 
@@ -91,7 +95,7 @@ Die Integration folgt der Sprache von Home Assistant. Bei `de` erscheinen unter 
 
 Die Konfigurationsbereiche nutzen die vorhandenen Wege für Update und Neuladen. Reine Änderungen an Empfängern wirken sofort, ohne laufende Erkennungstimer zurückzusetzen.
 
-Nach einem Update über HACS startest du Home Assistant vollständig neu, wenn HACS das verlangt.
+Nach einem Update startest du Home Assistant vollständig neu. Der Marketplace meldet das unter *Reparaturen* und kann den Neustart dort selbst auslösen.
 
 ## Low-Flow-Stabilität in den Experteneinstellungen (F08)
 

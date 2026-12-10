@@ -14,7 +14,7 @@
 | Aktueller Release | 3.1.4 (stabil) |
 | Mitgelieferte Karte | Dashboard-Karte, gleiche Versionsnummer wie die Integration |
 | Repository | `BeGiBue/home-assistant-water-leak-guard` |
-| Verteilung | offizieller HACS-Katalog |
+| Verteilung | offizieller Katalog des Marketplace (bis Home Assistant 2026.10 HACS) |
 | Fokus | Backend-Integration |
 | Sprache | folgt der Sprache von Home Assistant. Deutsch und Englisch sind enthalten |
 

@@ -14,7 +14,7 @@ The card has been tested with a simulated Home Assistant in the browser and in C
 
 The card comes with the integration. There is nothing to copy and no resource to add.
 
-1. Install or update the integration through HACS and restart Home Assistant.
+1. Install or update the integration through the Marketplace (HACS before Home Assistant 2026.11) and restart Home Assistant.
 2. Reload the browser or Companion app.
 3. In the dashboard, choose *Add card → Water Leak Guard*.
 
@@ -111,7 +111,7 @@ Das Vorschaubild steht im englischen Teil oben.
 
 Die Karte kommt mit der Integration. Du musst nichts kopieren und keine Ressource eintragen.
 
-1. Die Integration über HACS installieren oder aktualisieren und Home Assistant neu starten.
+1. Die Integration über den Marketplace (vor Home Assistant 2026.11 über HACS) installieren oder aktualisieren und Home Assistant neu starten.
 2. Browser oder Companion App neu laden.
 3. Im Dashboard *Karte hinzufügen → Water Leak Guard* wählen.
 

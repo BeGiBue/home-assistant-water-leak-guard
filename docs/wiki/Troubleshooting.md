@@ -1,10 +1,10 @@
 # Fehlerbilder und Troubleshooting
 
-## 1. Integration erscheint nach der Installation über HACS nicht
+## 1. Integration erscheint nach der Installation über den Marketplace nicht
 
 Prüfen:
 
-1. HACS hat „Water Leak Guard“ aus dem offiziellen Katalog als Integration installiert.
+1. „Water Leak Guard“ steht unter *Einstellungen → Marketplace → Installiert* (vor Home Assistant 2026.11 in HACS).
 2. Home Assistant wurde vollständig neu gestartet.
 3. Das Verzeichnis `<config>/custom_components/water_leak_detection` ist vorhanden.
 4. In den Logs von Home Assistant nach `water_leak_detection` suchen.

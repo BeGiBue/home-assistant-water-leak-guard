@@ -10,13 +10,13 @@ Die Karte ist eine Ansicht und Bedienoberfläche, aber keine Vertrauensgrenze. O
 
 Du musst nichts kopieren und keine Ressource eintragen.
 
-1. Die Integration über HACS installieren oder aktualisieren und Home Assistant neu starten.
+1. Die Integration über den Marketplace (vor Home Assistant 2026.11 über HACS) installieren oder aktualisieren und Home Assistant neu starten.
 2. Browser oder Companion App neu laden.
 3. Im Dashboard *Karte hinzufügen → Water Leak Guard* wählen.
 
 Die Integration stellt die Datei beim Start unter `/water_leak_detection/water-leak-guard-card.js` bereit und lädt sie in jedes Dashboard, im UI- und im YAML-Modus. Die Adresse enthält einen Prüfwert aus dem Dateiinhalt. So bleibt nach Updates keine alte Version im Browser-Cache. `frontend` und `http` bestimmen nur die Reihenfolge beim Laden. Scheitert die Registrierung, startet die Leckerkennung trotzdem. Dann fehlt nur die Karte, und im Log steht eine Warnung.
 
-Im UI-Modus für Ressourcen legt die Integration zusätzlich genau einen Eintrag unter *Ressourcen* an: „water-leak-guard-card loader“ (`data:text/javascript…`). Er lädt die Karte auch auf einer Seite, die während des Starts von Home Assistant geöffnet wurde, und verhindert so den „Konfigurationsfehler“ bis zum Neuladen. Lösche ihn nicht. Er verschwindet mit dem letzten Eintrag der Integration. Beim Deinstallieren entfernst du deshalb zuerst die Einträge der Integration und dann die Integration in HACS.
+Im UI-Modus für Ressourcen legt die Integration zusätzlich genau einen Eintrag unter *Ressourcen* an: „water-leak-guard-card loader“ (`data:text/javascript…`). Er lädt die Karte auch auf einer Seite, die während des Starts von Home Assistant geöffnet wurde, und verhindert so den „Konfigurationsfehler“ bis zum Neuladen. Lösche ihn nicht. Er verschwindet mit dem letzten Eintrag der Integration. Beim Deinstallieren entfernst du deshalb zuerst die Einträge der Integration und dann die Integration im Marketplace.
 
 Seit 3.0.3 bleibt die Karte auffindbar, wenn eine andere Karte oder ein Add-on den Polyfill `@webcomponents/scoped-custom-element-registry` lädt. Dieser ersetzt `window.customElements` durch eine neue, leere Registry, und Home Assistant meldet dann „Custom element doesn't exist“. Die Karte meldet sich und ihren Editor jetzt in der jeweils aktuellen Registry an.
 
