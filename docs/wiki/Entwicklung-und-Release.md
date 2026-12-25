@@ -1,81 +1,20 @@
 # Entwicklung, Tests und Release
 
-## Repository
-
 Repository: `BeGiBue/home-assistant-water-leak-guard`. Technische Domain: `water_leak_detection`.
 
-Der sichtbare Name darf sich ändern und übersetzt werden. Die Domain soll nach der Veröffentlichung stabil bleiben.
+Die Regeln für die Entwicklung stehen im Repository:
 
----
+- [Arbeitsregeln](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/AGENTS.md)
+- [Prüfungen und Reviews](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/development/testing.md)
+- [Freigabe und Veröffentlichung](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/development/release-process.md)
 
-# 1. Entwicklungsmodell
-
-Änderungen entstehen auf Branches für Features oder Fixes und kommen per Pull Request nach `main`. Je nach Änderung werden geprüft: JSON, Python-Kompilierung, Ruff, Pytest, die Node-Tests der Karte, Hassfest und der HACS-Validator.
-
----
-
-# 2. Tests
-
-Die Tests sind bewusst deterministisch. Sie decken unter anderem ab:
-
-- die Zustandsautomaten der Detektoren und ihr Resetverhalten,
-- den High-Flow-Bypass und die Unabhängigkeit von Burst vom Bypass,
-- Rapid-Rise-Burst,
-- das Lernmodell mit Confidence und saisonaler Anpassung,
-- die hydraulischen Grenzen,
-- Config Flow, Benachrichtigungen und Quittierung zuhause und unterwegs,
-- die Rückkehr nach Hause,
-- die Metadaten für Übersetzungen und Oberfläche,
-- die Logik der Karte und ihre Anmeldung in der Registry für Custom Elements (`tests/card/*.test.mjs`, reines Node ohne Pakete).
-
-Der Stand vor dem ersten Release 0.3.0 bestand 94 Tests. Zusätzlich prüfen die Tests die Release-Metadaten darauf, dass die Integration nicht als Helfer von Home Assistant eingestuft ist.
-
----
-
-# 3. Hassfest
-
-Hassfest prüft Metadaten und Strukturen, die Home Assistant verlangt. Der dokumentierte Stand ergab `Invalid integrations: 0`.
-
----
-
-# 4. GitHub Actions
-
-| Workflow | Auslöser | Zweck |
-|---|---|---|
-| Validate | Pull Requests, manuell, Aufruf durch Release | JSON, Kompilierung, Ruff, Pytest und Node-Tests der Karte gegen Home Assistant 2026.9.4 und 2026.11.0 |
-| Hassfest | manuell | Vorgaben von Home Assistant |
-| HACS | manuell | Vorgaben von HACS |
-| Beta | wöchentlich montags und manuell | Tests gegen die aktuelle Beta von Home Assistant (seit 3.1.0) |
-| Publish release | Push auf `main` mit Änderung an Manifest, CHANGELOG oder Workflow, oder manuell | prüft mit Validate denselben Commit und legt Tag und Release an |
-| Publish Wiki | manuell | spiegelt `docs/wiki/` ins GitHub-Wiki |
-
-Validate läuft bei Pull Requests automatisch. Hassfest, HACS und Publish Wiki laufen bewusst nur von Hand. Früher erzeugten automatische Prüfungen bei jedem Push zu viele Benachrichtigungen. Weitere automatische Auslöser sollen nicht ohne bewusste Entscheidung dazukommen.
-
----
-
-# 5. HACS
+## HACS
 
 Die Integration steht seit 3.0.0 im offiziellen HACS-Katalog. Dafür wichtig sind ein öffentliches Repository, `hacs.json`, ein gültiges `manifest.json`, die README, Topics, die Brand-Bilder im Ordner `brand` (seit 3.0.4) und ein veröffentlichtes GitHub-Release je Version.
 
 Seit Home Assistant 2026.11 zeigt der eingebaute Marketplace diesen Katalog, ein eigenes HACS gibt es dort nicht mehr. Der Name im Katalog ist „Water Leak Guard“. Auf Deutsch heißt die Integration erst innerhalb von Home Assistant „Wasserwächter“.
 
----
-
-# 6. Release
-
-Ein Release läuft so:
-
-1. Version in `manifest.json`, `pyproject.toml` und in der Karte (`CARD_VERSION`) gleich setzen. Seit 3.0.0 tragen Integration, Paket und Karte dieselbe Nummer.
-2. In `CHANGELOG.md` einen Abschnitt `## X.Y.Z` ergänzen. Daraus entsteht der Text des Releases. Fehlt der Abschnitt oder ist er leer, bricht der Workflow ab.
-3. Per Pull Request nach `main` bringen.
-
-Der Workflow „Publish release“ prüft den Commit mit Validate und legt danach Tag und Release für genau diesen Commit an. Ein vorhandener Tag muss auf denselben Commit zeigen. Das Wiki veröffentlicht er nicht. Dafür startest du „Publish Wiki“ von Hand.
-
-Historisch: Der Tag 0.3.0 enthielt noch `integration_type: "helper"`. Das wurde erst nach dem Tag auf `main` korrigiert. 1.0.0 war deshalb der erste stabile Release, den Home Assistant als normale Integration und nicht als Helfer einsortiert. Release 1.0.2 entstand noch über einen eigenen manuellen Workflow, der die Version im Manifest und `integration_type: "service"` prüfte.
-
----
-
-# 7. Versionsgeschichte im Überblick
+## Versionsgeschichte im Überblick
 
 - 0.1: Erkennung im Kern und Backend für Home Assistant.
 - 0.2: Benachrichtigungen über die Companion App und Quittierung pro Gerät.
@@ -86,32 +25,13 @@ Historisch: Der Tag 0.3.0 enthielt noch `integration_type: "helper"`. Das wurde 
 - 2.0.0: Erster stabiler Stand mit Dashboard-Karte, Wanddisplay und externen Lecksensoren (Einzelheiten unten).
 - 3.0.0 bis 3.1.4: HACS-Katalog und Pflege (siehe [Projektüberblick](Projektueberblick#3x-hacs-katalog-und-pflege) und [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md)).
 
----
-
-# 8. Regressionen, die nicht passieren dürfen
-
-Änderungen dürfen vor allem nicht dazu führen, dass:
-
-- der High-Flow-Bypass Burst ausschaltet,
-- eine Quittierung einen Detektor beendet,
-- eine Quittierung Shut Off löscht,
-- `unknown` als 0 gilt,
-- verdächtige Episoden das Lernmodell anheben,
-- ein Gerät unterwegs global quittieren kann,
-- sich Slow und Low nur noch gemeinsam abschalten lassen,
-- die Integration im Manifest wieder als `helper` statt als normale `service`-Integration eingestuft wird.
-
-Bei Änderungen an Engine, Manager oder Benachrichtigungen bleiben diese Punkte als Regressionstests erhalten.
-
----
-
-# 9. Lizenz
+## Lizenz
 
 Das Projekt steht unter der GNU Affero General Public License v3.0 only (AGPL-3.0-only). Die vollständigen Bedingungen stehen in der Datei `LICENSE` im Repository. Änderungen und Weitergabe bleiben an die AGPLv3 gebunden. Wer eine geänderte Fassung über ein Netzwerk bereitstellt, muss den passenden Quellcode den Nutzern zugänglich machen.
 
----
-
 # Historische Abschnitte
+
+Der Stand vor dem ersten Release 0.3.0 bestand 94 Tests. Der Tag 0.3.0 enthielt noch `integration_type: "helper"`. Das wurde erst nach dem Tag auf `main` korrigiert. 1.0.0 war deshalb der erste stabile Release, den Home Assistant als normale Integration und nicht als Helfer einsortiert. Release 1.0.2 entstand noch über einen eigenen manuellen Workflow, der die Version im Manifest und `integration_type: "service"` prüfte.
 
 ## Unveröffentlichte Korrekturrunde 1
 

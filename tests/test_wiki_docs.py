@@ -62,7 +62,7 @@ def test_five_core_project_topics_are_documented() -> None:
         encoding="utf-8"
     )
     shutoff = (WIKI / "Water-Shut-Off.md").read_text(encoding="utf-8")
-    decisions = (WIKI / "Designentscheidungen.md").read_text(encoding="utf-8")
+    decisions = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
 
     for detector in ("Slow Leak", "Low Flow", "High Flow", "Burst Leak"):
         assert detector in detection
