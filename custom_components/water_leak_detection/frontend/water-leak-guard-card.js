@@ -18,12 +18,12 @@
  *   - External reset: external leaks only, Home and permission required; asks first.
  *   - Hydraulic alarms have no card command. They end when the flow meets their
  *     quiet/reset condition. Switching the Slow Leak or Low Flow detector off, or
- *     starting the High Flow bypass, also ends that detector's ACTIVE alarm at
+ *     starting the bypass (Slow Leak, Low Flow, High Flow), also ends that detector's ACTIVE alarm at
  *     once (incl. its share of the shutoff request) without fixing the cause; the
  *     card asks for confirmation first. Burst Leak can be neither disabled nor bypassed.
  *   - Since 0.5.0 the card has no detector switches. "Disable detection" exists
  *     only inside the alarm box while that detector's alarm is ACTIVE, and both
- *     alarm-ending actions (disable, bypass start during a High Flow alarm) are
+ *     alarm-ending actions (disable, bypass start during a Slow, Low or High alarm) are
  *     offered only to a paired device at home – the same rule as every other
  *     action that ends an alarm ("acknowledge from anywhere, clear only from
  *     home"). This is a card rule only: HA entities and services stay unrestricted.
@@ -32,7 +32,7 @@
  * License: AGPL-3.0-only (same as the integration).
  */
 
-const CARD_VERSION = "3.1.4";
+const CARD_VERSION = "3.2.0-beta.1";
 const DOMAIN = "water_leak_detection";
 const CARD_TAG = "water-leak-guard-card";
 const EDITOR_TAG = "water-leak-guard-card-editor";
@@ -92,6 +92,8 @@ const I18N = {
       idle: "Kein Alarm",
       all_quiet: "Alles ruhig",
       impaired: "Überwachung eingeschränkt",
+      detectors_off: "Erkennung teilweise aus",
+      bypass_active: "Bypass aktiv",
       slow_leak_monitoring: "Slow Leak wird geprüft",
       low_flow_monitoring: "Low Flow wird geprüft",
       high_flow_monitoring: "High Flow wird geprüft",
@@ -127,7 +129,7 @@ const I18N = {
       impaired: "Eingeschränkt",
     },
     monitoring_hint: {
-      impaired: "Die Überwachung meldet „aktiv“, aber Messquelle oder Laufzeitspeicher sind gestört. Der Zustand der Erkennung ist nicht gesichert; bestehende Alarme bleiben bestehen.",
+      impaired: "Die Überwachung meldet „aktiv“, aber die Messquelle liefert nichts oder der Speicher ist gestört. Ein Leck wird möglicherweise nicht erkannt; bestehende Alarme bleiben bestehen.",
       active: "Der Durchfluss wird ausgewertet.",
       waiting_for_measurement: "Seit dem Start liegt noch keine gültige Messung vor. Die Leckerkennung wertet noch nichts aus.",
       blocked: "Messwerte werden zurzeit nicht ausgewertet. Bestehende Alarme bleiben bestehen.",
@@ -152,7 +154,7 @@ const I18N = {
       source_missing: "Messquellen-Entität fehlt",
       source_timeout: "Zu lange keine neue Messung (Expertengrenze überschritten)",
       invalid_flow_measurement: "Ungültiger Messwert",
-      provenance_persistence_failed: "Messherkunft konnte nicht gespeichert werden",
+      clock_changed: "Systemuhr wurde korrigiert, warte auf die nächste Messung",
       awaiting_original_measurement: "Warte auf originale Messzeit des Zählers",
       startup_not_initialized: "Start noch nicht abgeschlossen",
       unsupported_mqtt_adapter: "MQTT-Quelle wird nicht unterstützt",
@@ -190,7 +192,7 @@ const I18N = {
     requires_home: "Nur zuhause möglich",
     external_reset: "Externes Leck zurücksetzen",
     external_reset_confirm: "Externes Leck „{name}“ zurücksetzen?\n\nDer Alarm dieses Sensors und sein Beitrag zur Absperranforderung enden sofort. Das Wasser am Sensor wird dadurch nicht beseitigt. Der Sensor wird erst wieder scharf, wenn er trocken meldet.",
-    how_external_reset: "Endet durch „Externes Leck zurücksetzen“ – nur zuhause und mit Berechtigung, hier oder in der Benachrichtigung. Der Sensor wird erst wieder scharf, wenn er trocken meldet.",
+    how_external_reset: "Endet, sobald der Sensor wieder trocken meldet. Vorher geht es nur mit „Externes Leck zurücksetzen“, zuhause und mit Berechtigung, hier oder in der Benachrichtigung.",
     session_unpaired: "Dieses Gerät ist nicht gekoppelt – nur Anzeige.",
     session_pair_hint: "Koppeln: Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte (Benutzer oder einzelne Anmeldung).",
     session_no_backend: "Dieses Backend bietet keine Kartenaktionen an.",
@@ -214,13 +216,15 @@ const I18N = {
       unknown: "Aktion fehlgeschlagen: {msg}",
     },
     open_integration: "Zur Integration",
-    hydraulic_clears_itself: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Slow Leak und Low Flow enden auch beim Ausschalten ihres Detektors, High Flow beim Start des Bypass – die Ursache wird dadurch nicht behoben. Burst Leak endet nur physisch.",
-    ends_slow_low: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. „Erkennung abschalten“ beendet den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
-    ends_high: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Der Start des High-Flow-Bypass beendet den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
+    hydraulic_clears_itself: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Slow Leak und Low Flow enden auch beim Ausschalten ihres Detektors. Der Start des Bypass beendet Slow Leak, Low Flow und High Flow – die Ursache wird dadurch nicht behoben. Burst Leak endet nur physisch.",
+    ends_slow_low: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. „Erkennung abschalten“ oder der Start des Bypass beenden den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
+    ends_high: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Der Start des Bypass beendet den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
     ends_burst: "Endet nur physisch: sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Burst Leak lässt sich weder ausschalten noch per Bypass überbrücken.",
     confirm_disable: "Ein Alarm „{kind}“ läuft. Ausschalten des Detektors beendet diesen Alarm und seinen Beitrag zur Absperranforderung sofort. Die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben. Der Burst-Leak-Schutz bleibt aktiv.\n\nDetektor trotzdem ausschalten?",
-    confirm_bypass: "Ein High-Flow-Alarm läuft. Der Start des Bypass beendet diesen Alarm und seinen Beitrag zur Absperranforderung sofort. Die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben. Der Burst-Leak-Schutz bleibt aktiv.\n\nBypass trotzdem starten?",
+    confirm_bypass: "Ein Alarm läuft. Der Start des Bypass beendet laufende Alarme von Slow Leak, Low Flow und High Flow und ihren Beitrag zur Absperranforderung sofort. Die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben. Der Burst-Leak-Schutz bleibt aktiv.\n\nBypass trotzdem starten?",
     storage_paused_hint: "Laufzeitspeicher beschädigt – der Zustand der Erkennung ist nicht gesichert.",
+    overdue_banner: "Seit längerer Zeit keine gültige Messung (letzte: {time}). Ein Leck wird möglicherweise nicht erkannt.",
+    detectors_off_banner: "Ausgeschaltet: {kinds}. Solche Lecks werden nicht erkannt. Einschalten auf der Geräteseite der Integration.",
     external_offline_banner: "Ein externer Lecksensor ist nicht erreichbar. Ein Leck an dieser Stelle würde nicht erkannt.",
     action_failed: "Aktion abgelehnt: {msg}",
     confirm_ok: "Bestätigen",
@@ -236,13 +240,13 @@ const I18N = {
     disable_detection_hint: "Schaltet diesen Detektor aus und beendet damit seinen Alarm. Wieder einschalten über die Geräteseite der Integration.",
     bypass_start_alarm: "Bypass starten",
     bypass: "High-Flow-Bypass",
-    bypass_off: "Aus – High Flow wird überwacht",
+    bypass_off: "Aus – nichts wird unterdrückt",
     bypass_on: "Aktiv – noch {left}",
     bypass_until: "bis {time}",
     bypass_presets: "Dauer wählen",
     bypass_stop: "Beenden",
     bypass_default: "Standard",
-    bypass_note: "Burst-Leak-Schutz bleibt immer aktiv.",
+    bypass_note: "Unterdrückt Slow Leak, Low Flow und High Flow. Burst Leak und externe Lecksensoren melden weiter.",
     external: "Externe Lecksensoren",
     external_phase: { ARMED: "Trocken", ACTIVE: "Leck", RESET_WAITING_FOR_OFF: "Wartet auf trocken" },
     external_conflict: "Identitätskonflikt",
@@ -257,6 +261,13 @@ const I18N = {
     long_term_max: "Langzeit-Max.",
     long_term_max_long: "Langzeitmaximum",
     samples: "Lernwerte",
+    learned_burst: {
+      learning: "Gelernte Rohrbruch-Grenze: ab {date}, danach zuerst im Probebetrieb.",
+      learning_open: "Gelernte Rohrbruch-Grenze: Es fehlen noch Lernwerte.",
+      trial: "Gelernte Rohrbruch-Grenze im Probebetrieb: {limit} l/h. Seit {date} hätte sie {n}-mal ausgelöst. Aktiv ist weiter {current} l/h. Einschalten auf der Geräteseite der Integration.",
+      active: "Gelernte Rohrbruch-Grenze aktiv: {limit} l/h.",
+      not_needed: "Für eine engere Rohrbruch-Grenze ist euer normaler Verbrauch zu hoch. Aktiv ist weiter {current} l/h.",
+    },
     reset_learning: "Lernmodell zurücksetzen",
     reset_learning_confirm: "Alle gelernten Werte löschen? Detektoreinstellungen und aktive Alarme bleiben unverändert.",
     storage_recovery: "Laufzeitspeicher beschädigt – Alarm und Absperrung bleiben aus Sicherheitsgründen aktiv. Bitte Backup wiederherstellen.",
@@ -285,6 +296,8 @@ const I18N = {
       idle: "No alarm",
       all_quiet: "All quiet",
       impaired: "Monitoring impaired",
+      detectors_off: "Detection partly off",
+      bypass_active: "Bypass active",
       slow_leak_monitoring: "Checking Slow Leak",
       low_flow_monitoring: "Checking Low Flow",
       high_flow_monitoring: "Checking High Flow",
@@ -320,7 +333,7 @@ const I18N = {
       impaired: "Impaired",
     },
     monitoring_hint: {
-      impaired: "Monitoring reports “active”, but the measurement source or the runtime store is impaired. The detection state is not reliable; existing alarms stay active.",
+      impaired: "Monitoring reports “active”, but the source delivers nothing or the storage is impaired. A leak may go undetected; existing alarms stay active.",
       active: "Flow is being evaluated.",
       waiting_for_measurement: "No valid measurement since startup yet. Leak detection is not evaluating anything yet.",
       blocked: "Measurements are currently not evaluated. Existing alarms stay active.",
@@ -345,7 +358,7 @@ const I18N = {
       source_missing: "Source entity is missing",
       source_timeout: "No new measurement for too long (expert limit exceeded)",
       invalid_flow_measurement: "Invalid measurement",
-      provenance_persistence_failed: "Measurement provenance could not be saved",
+      clock_changed: "System clock was corrected, waiting for the next measurement",
       awaiting_original_measurement: "Waiting for the meter's original measurement time",
       startup_not_initialized: "Startup not finished yet",
       unsupported_mqtt_adapter: "Unsupported MQTT source",
@@ -383,7 +396,7 @@ const I18N = {
     requires_home: "Only possible at home",
     external_reset: "Reset external leak",
     external_reset_confirm: "Reset external leak “{name}”?\n\nThis sensor's alarm and its contribution to the shutoff request end immediately. The water at the sensor is not removed. The sensor re-arms only after it reports dry.",
-    how_external_reset: "Ends with “Reset external leak” – only at home and with permission, here or from the notification. The sensor re-arms only after it reports dry.",
+    how_external_reset: "Ends as soon as the sensor reports dry again. Before that, only “Reset external leak” ends it, at home and with permission, here or from the notification.",
     session_unpaired: "This device is not paired – view only.",
     session_pair_hint: "To pair: Configure → Notification recipients → Edit recipient → Pairing for the dashboard card (user or single login).",
     session_no_backend: "This backend does not offer card actions.",
@@ -407,13 +420,15 @@ const I18N = {
       unknown: "Action failed: {msg}",
     },
     open_integration: "Open integration",
-    hydraulic_clears_itself: "Ends once the flow meets its quiet/reset condition. Slow Leak and Low Flow also end when their detector is switched off, High Flow when the bypass is started – without fixing the cause. Burst Leak ends only physically.",
-    ends_slow_low: "Ends once the flow meets its quiet/reset condition. “Disable detection” also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
-    ends_high: "Ends once the flow meets its quiet/reset condition. Starting the High Flow bypass also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
+    hydraulic_clears_itself: "Ends once the flow meets its quiet/reset condition. Slow Leak and Low Flow also end when their detector is switched off. Starting the bypass ends Slow Leak, Low Flow and High Flow – without fixing the cause. Burst Leak ends only physically.",
+    ends_slow_low: "Ends once the flow meets its quiet/reset condition. “Disable detection” or starting the bypass also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
+    ends_high: "Ends once the flow meets its quiet/reset condition. Starting the bypass also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
     ends_burst: "Ends only physically: once the flow meets its quiet/reset condition. Burst Leak can be neither switched off nor bypassed.",
     confirm_disable: "A {kind} alarm is running. Switching the detector off ends this alarm and its contribution to the shutoff request immediately. The cause (e.g. an open tap or a leak) is not fixed. Burst Leak protection stays active.\n\nSwitch the detector off anyway?",
-    confirm_bypass: "A High Flow alarm is running. Starting the bypass ends this alarm and its contribution to the shutoff request immediately. The cause (e.g. an open tap or a leak) is not fixed. Burst Leak protection stays active.\n\nStart the bypass anyway?",
+    confirm_bypass: "An alarm is running. Starting the bypass ends running Slow Leak, Low Flow and High Flow alarms and their contribution to the shutoff request immediately. The cause (e.g. an open tap or a leak) is not fixed. Burst Leak protection stays active.\n\nStart the bypass anyway?",
     storage_paused_hint: "Runtime store damaged – the detection state is not reliable.",
+    overdue_banner: "No valid measurement for a long time (last: {time}). A leak may go undetected.",
+    detectors_off_banner: "Switched off: {kinds}. Such leaks are not detected. Switch on via the device page of the integration.",
     external_offline_banner: "An external leak sensor is unreachable. A leak at that spot would not be detected.",
     action_failed: "Action rejected: {msg}",
     confirm_ok: "Confirm",
@@ -429,13 +444,13 @@ const I18N = {
     disable_detection_hint: "Switches this detector off and so ends its alarm. Switch it back on from the integration's device page.",
     bypass_start_alarm: "Start bypass",
     bypass: "High Flow bypass",
-    bypass_off: "Off – High Flow is monitored",
+    bypass_off: "Off – nothing is suppressed",
     bypass_on: "Active – {left} left",
     bypass_until: "until {time}",
     bypass_presets: "Choose duration",
     bypass_stop: "Stop",
     bypass_default: "Default",
-    bypass_note: "Burst Leak protection always stays active.",
+    bypass_note: "Suppresses Slow Leak, Low Flow and High Flow. Burst Leak and external leak sensors keep reporting.",
     external: "External leak sensors",
     external_phase: { ARMED: "Dry", ACTIVE: "Leak", RESET_WAITING_FOR_OFF: "Waiting for dry" },
     external_conflict: "Identity conflict",
@@ -450,6 +465,13 @@ const I18N = {
     long_term_max: "Long-term max",
     long_term_max_long: "Long-term maximum",
     samples: "Samples",
+    learned_burst: {
+      learning: "Learned Burst Leak limit: from {date}, on trial first.",
+      learning_open: "Learned Burst Leak limit: more samples needed.",
+      trial: "Learned Burst Leak limit on trial: {limit} L/h. Alarms it would have raised since {date}: {n}. Still in use: {current} L/h. Switch it on via the device page of the integration.",
+      active: "Learned Burst Leak limit in use: {limit} L/h.",
+      not_needed: "Your normal consumption is too high for a tighter Burst Leak limit. Still in use: {current} L/h.",
+    },
     reset_learning: "Reset learning",
     reset_learning_confirm: "Delete all learned values? Detector settings and active alarms stay unchanged.",
     storage_recovery: "Runtime store damaged – alarm and shutoff stay active for safety. Please restore a backup.",
@@ -1037,7 +1059,7 @@ class WaterLeakGuardCard extends HTMLElement {
    * True if opening this entity's more-info dialog would offer a control the
    * card must not offer: the Slow Leak/Low Flow detector switches never (the
    * card has no switches since 0.5.0; disabling exists only as a confirmed alarm
-   * action), the bypass switch/duration during an ACTIVE High Flow alarm.
+   * action), the bypass switch/duration during an ACTIVE alarm it would end.
    * Rendering never links these entities; this is defense in depth.
    */
   _guardedEntity(entityId) {
@@ -1046,8 +1068,13 @@ class WaterLeakGuardCard extends HTMLElement {
     if ([map.slow_leak_detection, map.low_flow_detection].includes(entityId)) return true;
     return (
       [map.high_flow_bypass, map.high_flow_bypass_duration].includes(entityId) &&
-      this._detectorPhase("high_flow") === "active"
+      this._bypassEndsAlarm()
     );
+  }
+
+  /** Whether starting the bypass would end an ACTIVE alarm (never Burst Leak). */
+  _bypassEndsAlarm() {
+    return ["slow_leak", "low_flow", "high_flow"].some((kind) => this._detectorPhase(kind) === "active");
   }
 
   async _run(key, job) {
@@ -1129,7 +1156,7 @@ class WaterLeakGuardCard extends HTMLElement {
       canReset: paired && d.can_external_reset === true,
       // A stationary display (kind "display") receives no notifications: no mute.
       canMute: paired && d.can_mute !== false && d.kind !== "display",
-      // Ending an alarm (disable detection, bypass start during High Flow) needs
+      // Ending an alarm (disable detection, bypass start) needs
       // the same as the external reset: a paired device at home right now.
       canClear: paired && d.home === true && (!this._trackerState() || this._trackerState().state === "home"),
       error: s.state === "error" ? s.code : undefined,
@@ -1216,7 +1243,7 @@ class WaterLeakGuardCard extends HTMLElement {
       }
       case "bypass-start": {
         const minutes = num(target.dataset.minutes);
-        // Starting the bypass ends an ACTIVE High Flow alarm at once: only a
+        // Starting the bypass ends an ACTIVE Slow, Low or High alarm at once: only a
         // device that may end alarms, and only after confirmation.
         const start = () =>
           this._run("bypass", async () =>
@@ -1226,11 +1253,11 @@ class WaterLeakGuardCard extends HTMLElement {
               await this._serviceData(minutes ? { duration_minutes: minutes } : {})
             )
           );
-        if (this._detectorPhase("high_flow") === "active") {
+        if (this._bypassEndsAlarm()) {
           if (!this._perm.canClear) return;
           this._ask(t("confirm_bypass"), () => {
             // Still an alarm: still only for a device that may end alarms.
-            if (this._detectorPhase("high_flow") === "active" && !this._perm.canClear) return this._render();
+            if (this._bypassEndsAlarm() && !this._perm.canClear) return this._render();
             start();
           });
           break;
@@ -1329,7 +1356,11 @@ class WaterLeakGuardCard extends HTMLElement {
             ? "neutral"
             : String(status.state).endsWith("_monitoring")
               ? "watch"
-              : "ok";
+              : this._detectorsOff(status).length
+                ? "warn"
+                : status.attributes?.high_flow_bypass === true
+                  ? "watch"
+                  : "ok";
 
     const compactMonitoring = this._monitoringOk(monitoring, status, extOffline);
     const headerPill = !this._config.show_flow && compactMonitoring ? this._monitoringPill(t) : "";
@@ -1519,14 +1550,24 @@ class WaterLeakGuardCard extends HTMLElement {
       // With the monitoring entity, its own row explains the source problem.
       return monitoring.state === "missing" ? label("source_unavailable") : t("status.idle");
     }
-    if (status.state === "idle") return monitoring.state === "active" ? t("status.all_quiet") : t("status.idle");
+    if (status.state === "idle" && monitoring.state === "active") {
+      if (this._detectorsOff(status).length) return t("status.detectors_off");
+      return status.attributes?.high_flow_bypass === true ? t("status.bypass_active") : t("status.all_quiet");
+    }
+    if (status.state === "idle") return t("status.idle");
     return label(status.state);
   }
 
   /** Source or runtime store problem reported by the status sensor. */
   _impaired(status) {
     const a = status?.attributes || {};
-    return Boolean(a.storage_recovery_required) || status?.state === "source_unavailable" || a.source_available === false;
+    return Boolean(a.storage_recovery_required) || status?.state === "source_unavailable" || a.source_available === false || a.measurement_overdue === true;
+  }
+
+  /** Detectors the user switched off; "all quiet" would hide that. */
+  _detectorsOff(status) {
+    const a = status?.attributes || {};
+    return [a.slow_leak_enabled === false && "slow_leak", a.low_flow_enabled === false && "low_flow"].filter(Boolean);
   }
 
   /**
@@ -1583,6 +1624,14 @@ class WaterLeakGuardCard extends HTMLElement {
     const out = [];
     if (a.storage_recovery_required) {
       out.push(`<div class="banner banner-alarm"><ha-icon icon="mdi:database-alert"></ha-icon><span>${esc(t("storage_recovery"))}</span></div>`);
+    }
+    if (a.measurement_overdue === true) {
+      const last = monitoring.attrs?.last_valid_measurement;
+      out.push(`<div class="banner banner-warn"><ha-icon icon="mdi:timer-alert-outline"></ha-icon><span>${esc(t("overdue_banner", { time: last ? formatClock(this._hass, last) : "–" }))}</span></div>`);
+    }
+    const off = this._detectorsOff(status);
+    if (off.length) {
+      out.push(`<div class="banner banner-warn"><ha-icon icon="mdi:shield-off-outline"></ha-icon><span>${esc(t("detectors_off_banner", { kinds: off.map((k) => t(`detector.${k}`)).join(", ") }))}</span></div>`);
     }
     // The external section shows which sensor; without it, explain the yellow tone here.
     if (extOffline && !this._config.show_external) {
@@ -1859,7 +1908,7 @@ class WaterLeakGuardCard extends HTMLElement {
       let phase = phases[kind] || "idle";
       let pillClass = null;
       if (!enabled) phase = "off";
-      else if (kind === "high_flow" && bypass && phase !== "active") phase = "bypass";
+      else if (kind !== "burst_leak" && bypass && phase !== "active") phase = "bypass";
       // Without an evaluated measurement no detector is "ready"; ACTIVE alarms stay visible.
       // A damaged runtime store makes the detector state unreliable: never reassure.
       let pausedHint = "paused_hint";
@@ -1892,11 +1941,10 @@ class WaterLeakGuardCard extends HTMLElement {
     const sw = this._state(map, "high_flow_bypass");
     if (!sw) return "";
     const active = sw.state === "on";
-    // Starting the bypass during an ACTIVE High Flow alarm ends that alarm: only
+    // Starting the bypass during an ACTIVE Slow, Low or High alarm ends it: only
     // a paired device at home may do that from the card (and only after confirmation).
-    const highAlarm = status?.attributes?.detectors?.high_flow === "active";
     const perm = this._perm;
-    const startBlocked = highAlarm && !perm.canClear;
+    const startBlocked = this._bypassEndsAlarm() && !perm.canClear;
     const remaining = num(this._state(map, "high_flow_bypass_remaining")?.state) ?? num(sw.attributes?.remaining_seconds) ?? 0;
     const finishes = sw.attributes?.finishes_at;
     const defaultMinutes = num(this._state(map, "high_flow_bypass_duration")?.state);
@@ -1959,6 +2007,23 @@ class WaterLeakGuardCard extends HTMLElement {
     return `<section class="block"><div class="block-head"><span>${esc(t("external"))}</span></div>${rows}</section>`;
   }
 
+  /** One line on the learned Burst limit; it is switched on from the device page. */
+  _renderLearnedBurst(t, map) {
+    const limit = this._state(map, "learned_burst_limit");
+    const a = limit?.attributes || {};
+    if (!["learning", "trial", "active", "not_needed"].includes(a.status)) return "";
+    const day = (iso) => new Date(iso).toLocaleDateString(this._hass.locale?.language || this._hass.language);
+    const fmt = (v) => formatNumber(this._hass, num(v) ?? 0);
+    const key = a.status === "learning" && !(new Date(a.available_from) > new Date()) ? "learning_open" : a.status;
+    const text = t(`learned_burst.${key}`, {
+      limit: fmt(limit.state),
+      date: day(key === "learning" ? a.available_from : a.trial_since),
+      n: fmt(a.trial_alarms),
+      current: fmt(this._state(map, "effective_burst_threshold")?.state),
+    });
+    return `<div class="note subtle">${esc(text)}</div>`;
+  }
+
   _renderLearning(t, map) {
     const conf = this._state(map, "learning_confidence");
     if (!conf) return "";
@@ -1996,6 +2061,7 @@ class WaterLeakGuardCard extends HTMLElement {
             ${stat(longTerm?.entity_id, "long_term_max", fmt(longVal), t("unit_lph"), "long_term_max_long")}
             ${stat(undefined, "samples", samples == null ? "–" : esc(formatNumber(this._hass, samples)), "")}
           </div>
+          ${this._renderLearnedBurst(t, map)}
           ${isAdmin ? `<div class="actions end">
             <button class="btn btn-quiet" data-action="reset-learning" data-focus="reset-learning" ${this._busy.has("learning") ? "disabled" : ""}>
               <ha-icon icon="mdi:restore"></ha-icon>${esc(t("reset_learning"))}

@@ -4,7 +4,7 @@
 
 ## English
 
-The dashboard card ships with Water Leak Guard and has the same version number as the integration (currently 3.1.4). It is a view of the existing entities, services and card commands, not a trust boundary. The card holds no recipient token or reset nonce. Only the backend checks permissions, presence and allowed alarm actions. The integration works fully without the card.
+The dashboard card ships with Water Leak Guard and has the same version number as the integration (currently 3.2.0-beta.1). It is a view of the existing entities, services and card commands, not a trust boundary. The card holds no recipient token or reset nonce. Only the backend checks permissions, presence and allowed alarm actions. The integration works fully without the card.
 
 The card has been tested with a simulated Home Assistant in the browser and in CI, but not yet in a real installation.
 
@@ -41,10 +41,10 @@ Use `collapsed: true` on low screens such as the 7″ Raspberry Pi display in la
 ### What the card shows
 
 - Header with the alarm state, leak alarm and shutoff request. An active alarm always stays visible.
-- Hydraulic monitoring: active, waiting for measurement or blocked, with reason. Green and "All quiet" appear only when monitoring is confirmed active.
+- Hydraulic monitoring: active, waiting for measurement or blocked, with reason. Green and "All quiet" appear only when monitoring is confirmed active, measurements are current and no detector is switched off. While the bypass runs, it says "Bypass active". With Slow Leak or Low Flow switched off, the card is yellow and says "Detection partly off".
 - During an alarm, the alarm box directly below the header.
 - Flow with High and Burst markers, and a status grid of the four detectors (display only).
-- High Flow bypass and learning model as collapsible sections.
+- High Flow bypass and learning model as collapsible sections. The learning section also shows the learned Burst Leak limit and its trial.
 - External leak sensors, if configured.
 
 The card has no on/off switches. Switch detectors on or off on the integration's device page.
@@ -60,7 +60,7 @@ Rights belong to a notification recipient. Pair a device under *Configure → No
 |---|---|
 | not paired | none, "display only" |
 | paired, away | mute for this recipient. Global acknowledgement and alarm-ending actions show "Only possible at home" |
-| paired, at home, with permission | mute, acknowledge globally, reset an external leak, "Switch off detection" for Slow/Low, "Start bypass" for High |
+| paired, at home, with permission | mute, acknowledge globally, reset an external leak, "Switch off detection" for Slow/Low, "Start bypass" for High (via the bypass section also for Slow/Low) |
 | wall display (always home) | as permitted by its flags, no mute |
 
 Actions that end an alarm ("Switch off detection", "Start bypass", "Reset external leak") ask for confirmation inside the card. The confirmation expires after 30 seconds. Burst Leak can neither be switched off nor bypassed. Muting and acknowledging only affect notifications. They end neither detection, alarm nor shutoff request.
@@ -101,7 +101,7 @@ More details are in the Wiki (German): [Dashboard-Karte](https://github.com/BeGi
 
 [English](#english) | **Deutsch**
 
-Die Dashboard-Karte wird mit Water Leak Guard ausgeliefert und trägt dieselbe Versionsnummer wie die Integration (derzeit 3.1.4). Sie ist eine Ansicht auf die vorhandenen Entitäten, Dienste und Kartenbefehle und keine Vertrauensgrenze. Die Karte enthält weder Empfänger-Token noch Reset-Nonce. Berechtigungen, Anwesenheit und erlaubte Alarmaktionen prüft nur das Backend. Die Integration funktioniert auch ohne Karte vollständig.
+Die Dashboard-Karte wird mit Water Leak Guard ausgeliefert und trägt dieselbe Versionsnummer wie die Integration (derzeit 3.2.0-beta.1). Sie ist eine Ansicht auf die vorhandenen Entitäten, Dienste und Kartenbefehle und keine Vertrauensgrenze. Die Karte enthält weder Empfänger-Token noch Reset-Nonce. Berechtigungen, Anwesenheit und erlaubte Alarmaktionen prüft nur das Backend. Die Integration funktioniert auch ohne Karte vollständig.
 
 Getestet ist die Karte mit simuliertem Home Assistant im Browser und in der CI, aber noch nicht in einer echten Installation.
 
@@ -138,10 +138,10 @@ collapsed: false                      # true: Bypass und Lernmodell starten eing
 ### Was die Karte zeigt
 
 - Kopf mit Alarmstatus, Leckalarm und Absperranforderung. Ein aktiver Alarm bleibt immer sichtbar.
-- Hydraulische Überwachung: aktiv, warte auf Messung oder gesperrt, mit Grund. Grün und „Alles ruhig“ erscheinen nur bei bestätigt aktiver Überwachung.
+- Hydraulische Überwachung: aktiv, warte auf Messung oder gesperrt, mit Grund. Grün und „Alles ruhig“ erscheinen nur bei bestätigt aktiver Überwachung, aktueller Messung und ohne ausgeschalteten Detektor. Während eines Bypass steht oben „Bypass aktiv“. Sind Slow Leak oder Low Flow ausgeschaltet, ist die Karte gelb und meldet „Erkennung teilweise aus“.
 - Bei einem Alarm der Alarmkasten direkt unter dem Kopf.
 - Durchfluss mit Marken für High und Burst und ein Statusraster der vier Detektoren (nur Anzeige).
-- High-Flow-Bypass und Lernmodell als einklappbare Abschnitte.
+- High-Flow-Bypass und Lernmodell als einklappbare Abschnitte. Beim Lernmodell steht auch die gelernte Rohrbruch-Grenze mit ihrem Probebetrieb.
 - Externe Lecksensoren, wenn eingerichtet.
 
 Ein- und Ausschalter hat die Karte nicht. Detektoren schaltest du auf der Geräteseite der Integration ein oder aus.
@@ -157,7 +157,7 @@ Die Rechte gehören zu einem Benachrichtigungsempfänger. Gekoppelt wird unter *
 |---|---|
 | nicht gekoppelt | keine, „nur Anzeige“ |
 | gekoppelt, unterwegs | Stummschalten für diesen Empfänger. Globale Quittierung und Aktionen, die einen Alarm beenden, zeigen „Nur zuhause möglich“ |
-| gekoppelt, zuhause, mit Berechtigung | Stummschalten, global quittieren, externes Leck zurücksetzen, „Erkennung abschalten“ bei Slow/Low, „Bypass starten“ bei High |
+| gekoppelt, zuhause, mit Berechtigung | Stummschalten, global quittieren, externes Leck zurücksetzen, „Erkennung abschalten“ bei Slow/Low, „Bypass starten“ bei High (über den Abschnitt Bypass auch bei Slow/Low) |
 | Wanddisplay (immer zuhause) | je nach Häkchen, kein Stummschalten |
 
 Aktionen, die einen Alarm beenden („Erkennung abschalten“, „Bypass starten“, „Externes Leck zurücksetzen“), fragen in der Karte nach. Die Rückfrage verfällt nach 30 Sekunden. Burst Leak lässt sich weder abschalten noch per Bypass unterdrücken. Stummschalten und Quittieren betreffen nur die Benachrichtigungen. Sie beenden weder Erkennung noch Alarm noch Absperranforderung.

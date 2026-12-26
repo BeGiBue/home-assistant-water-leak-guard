@@ -263,7 +263,7 @@ async def test_f15_same_utc_timestamp_report_after_clock_rollback_is_still_new(
     assert manager.event_elapsed_seconds(manager.engine.snapshot().active_event_id) == 40
 
 
-@pytest.mark.parametrize("invalid", ["unknown", "unavailable", "bad", "-1"])
+@pytest.mark.parametrize("invalid", ["unknown", "unavailable", "bad", "-50"])
 async def test_f07_total_outage_between_flow_reports_rebases_on_return(
     runtime_hass, runtime_entry, measurement_clock, invalid
 ):

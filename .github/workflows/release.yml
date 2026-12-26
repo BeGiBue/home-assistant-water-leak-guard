@@ -24,13 +24,13 @@ concurrency:
 
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release ')
+    if: github.repository == 'BeGiBue/home-assistant-water-leak-guard' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release '))
     uses: ./.github/workflows/validate.yml
     permissions:
       contents: read
 
   release:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release ')
+    if: github.repository == 'BeGiBue/home-assistant-water-leak-guard' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release '))
     needs: validate
     runs-on: ubuntu-latest
     steps:

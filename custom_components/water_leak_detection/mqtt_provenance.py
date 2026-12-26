@@ -16,6 +16,15 @@ from .validation import parse_datetime
 MAX_MEASUREMENT_DELIVERY_AGE_SECONDS = 300
 MAX_MEASUREMENT_FUTURE_SKEW_SECONDS = 2
 MAX_PAYLOAD_BYTES = 65536
+DUPLICATE = "duplicate_measurement"
+REPLAYED = "replayed_or_out_of_order_measurement"
+_CLOCK_REASONS = {
+    "future_measurement",
+    "stale_measurement",
+    "pre_startup_measurement",
+    "out_of_order_original_message",
+    REPLAYED,
+}
 _TEMPLATE_FIELD = re.compile(r"\bvalue_json\.([A-Za-z_]\w*)")
 
 
@@ -26,6 +35,24 @@ def _measurement_fields(config: Mapping) -> set[str]:
     return set(_TEMPLATE_FIELD.findall(source)) if isinstance(source, str) else set()
 
 
+def original_time_missing(hass, entity_id) -> bool:
+    """Whether the latest telegram of an MQTT sensor provably has no usable time."""
+    data = hass.data.get("mqtt")
+    info = getattr(data, "debug_info_entities", {}).get(entity_id, {})
+    component = hass.data.get("sensor")
+    entity = component.get_entity(entity_id) if hasattr(component, "get_entity") else None
+    config = getattr(entity, "_config", {})
+    topic = config.get("state_topic") if isinstance(config, Mapping) else None
+    messages = info.get("subscriptions", {}).get(topic, {}).get("messages", ())
+    if not messages:
+        return False  # Nothing received yet: unknown, so no warning.
+    try:
+        raw = json.loads(messages[-1].payload)
+    except ValueError, TypeError, UnicodeError:
+        return True
+    return not isinstance(raw, dict) or parse_datetime(raw.get("timestamp")) is None
+
+
 class MqttProvenance:
     """Durable per-generation strictly increasing original measurement timestamp."""
 
@@ -33,6 +60,7 @@ class MqttProvenance:
         self.generation = generation
         self.timestamp = None
         self.sequence = None
+        self.observed = None
         self.started_at = None
         self._startup_bound = False
         self.reason = "awaiting_original_measurement"
@@ -60,6 +88,7 @@ class MqttProvenance:
 
     def validate(self, hass, entity_id, state, now):
         """Return a new provenance marker or refuse all consumption/reset credit."""
+        self.observed = None
         if not self._startup_bound:
             # Reception can follow the physical timestamp by normal transport
             # latency. Only the manager knows the actual startup/rebind boundary.
@@ -90,6 +119,7 @@ class MqttProvenance:
         except ValueError, TypeError, UnicodeError:
             return None
         stamp = parse_datetime(raw.get("timestamp")) if isinstance(raw, dict) else None
+        self.observed = stamp
         # Invalid/template-suppressed packets are still observed by MQTT. An
         # older valid value must not outrun a newer original frame in that queue.
         for earlier in messages:
@@ -146,7 +176,8 @@ class MqttProvenance:
         if self.timestamp is not None and (
             stamp < self.timestamp or (stamp == self.timestamp and not same_time_new_frame)
         ):
-            self.reason = "replayed_or_out_of_order_measurement"
+            same = stamp == self.timestamp and seq == self.sequence
+            self.reason = DUPLICATE if same else REPLAYED
             return None
         age = (now - stamp).total_seconds()
         if age < -MAX_MEASUREMENT_FUTURE_SKEW_SECONDS:
@@ -157,6 +188,28 @@ class MqttProvenance:
             return None
         self.reason = "verified_original_measurement"
         return stamp, seq
+
+    def follows_corrected_clock(self, now, wall) -> bool:
+        """Whether the rejected original only fits the host clock after a correction.
+
+        ``now`` continues the clock the measurements were accepted on, ``wall`` is
+        the current system clock. An independent sender keeps fitting ``now``.
+        """
+        if self.reason not in _CLOCK_REASONS or self.observed is None:
+            return False
+        if abs((wall - now).total_seconds()) <= MAX_MEASUREMENT_FUTURE_SKEW_SECONDS:
+            return False
+        age = (wall - self.observed).total_seconds()
+        return (
+            -MAX_MEASUREMENT_FUTURE_SKEW_SECONDS <= age <= MAX_MEASUREMENT_DELIVERY_AGE_SECONDS
+            and abs(age) < abs((now - self.observed).total_seconds())
+        )
+
+    def rebind_clock(self, wall) -> None:
+        """Start over on the corrected clock; earlier originals stay excluded."""
+        self.timestamp = None
+        self.sequence = None
+        self.started_at = wall
 
     def commit(self, marker) -> None:
         self.timestamp, self.sequence = marker

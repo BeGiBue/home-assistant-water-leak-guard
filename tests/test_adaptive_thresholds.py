@@ -40,7 +40,7 @@ def _manager_with_learning(
         window_days=30,
         confidence=confidence,
     )
-    manager.learner = SimpleNamespace(snapshot=lambda _now: snapshot)
+    manager.learner = SimpleNamespace(snapshot=lambda _now, _below=None: snapshot)
     return manager
 
 

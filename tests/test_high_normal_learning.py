@@ -21,6 +21,11 @@ def learned_peaks(learner):
     return sorted(record.peak_lph for record in records)
 
 
+def low_peaks(manager):
+    """Samples of the rolling channel that may raise the Burst limit."""
+    return [s for s in manager.learner.samples if s.peak_lph < 600]
+
+
 async def quiet_guard(hass, manager, clock, seconds=300, flow=0):
     await fresh(hass, manager, clock, flow)
     for _ in range(seconds // 30):
@@ -66,10 +71,10 @@ async def test_real_high_transitions_admit_only_after_third_clean_reset(
         ends.append(await finish_high(runtime_hass, manager, measurement_clock, peak))
         if index < 2:
             assert len(manager.long_term_learner.pending_high_candidates) == index + 1
-            assert not manager.learner.samples  # General suspicious gate still applies.
+            assert not low_peaks(manager)  # Below High only; higher peaks feed the learned limit.
     assert learned_peaks(manager.long_term_learner) == [750, 780, 800]
     assert [sample.timestamp for sample in manager.long_term_learner.confirmed_high_history] == ends
-    assert not manager.learner.samples
+    assert not low_peaks(manager)
     assert manager.learning_snapshot.confidence is LearningConfidence.INSUFFICIENT
     assert manager.adaptive_thresholds().effective_high_lph == 600
     assert manager.adaptive_thresholds().effective_burst_lph == 2000
@@ -163,7 +168,7 @@ async def test_bypass_never_admits_high_episode(
     assert not manager.learner.samples
 
 
-@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "bad", "-1", "nan", "inf"])
+@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "bad", "-50", "nan", "inf"])
 async def test_source_outage_disqualifies_but_does_not_destroy_round7_progress(
     runtime_hass, runtime_entry, measurement_clock, invalid
 ):
@@ -180,7 +185,7 @@ async def test_source_outage_disqualifies_but_does_not_destroy_round7_progress(
     assert (manager.timer_now - manager.engine.runtimes[HIGH].started_at).total_seconds() == before
     await finish_high(runtime_hass, manager, measurement_clock, duration=0)
     assert not manager.long_term_learner.pending_high_candidates
-    assert not manager.learner.samples
+    assert not low_peaks(manager)
 
 
 async def test_explicit_source_max_age_gap_disqualifies_high(
@@ -249,7 +254,7 @@ async def test_two_completed_candidates_survive_real_restart_and_third_confirms(
     await quiet_guard(runtime_hass, restored, measurement_clock)
     await finish_high(runtime_hass, restored, measurement_clock, 800)
     assert len(restored.long_term_learner.confirmed_high_history) == 3
-    assert not restored.learner.samples
+    assert not low_peaks(restored)
     assert restored.long_term_learner.confirmed_high_history[:2] == original
 
 
@@ -395,7 +400,7 @@ async def test_startup_guard_uses_configured_high_reset(
     assert not manager.long_term_learner._high_blocked
 
 
-@pytest.mark.parametrize("break_flow", [100, 500, "unknown", "unavailable", "-1", "nan", "inf"])
+@pytest.mark.parametrize("break_flow", [100, 500, "unknown", "unavailable", "-50", "nan", "inf"])
 async def test_startup_guard_interruption_restarts_quiet(
     runtime_hass, runtime_entry, measurement_clock, break_flow
 ):

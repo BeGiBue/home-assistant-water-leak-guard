@@ -45,7 +45,7 @@ const K = {
   effective_high_threshold: "sensor.h", effective_burst_threshold: "sensor.b",
   slow_leak_detection: "switch.slow", low_flow_detection: "switch.low",
   high_flow_bypass: "switch.bypass", high_flow_bypass_duration: "number.bypass_duration",
-  learning_confidence: "sensor.conf", learning_coverage: "sensor.cov",
+  learned_burst_limit: "sensor.learned_burst", learning_confidence: "sensor.conf", learning_coverage: "sensor.cov",
 };
 const SWITCHES = [K.slow_leak_detection, K.low_flow_detection, K.high_flow_bypass, K.high_flow_bypass_duration];
 const HOME = { paired: true, recipient_id: "phone", recipient_name: "Bea", home: true, tracker_entity: "device_tracker.phone", can_global_ack: true, can_external_reset: true };
@@ -275,6 +275,32 @@ test("impaired monitoring: warn tone and 'Überwachung eingeschränkt', alarm ke
   card.disconnectedCallback();
 });
 
+test("overdue measurement and switched-off detectors are never green", async () => {
+  const show = async (attrs, opts = {}) => {
+    const card = await mount(opts);
+    Object.assign(card._hass.states[K.status].attributes, attrs);
+    card._signature = "";
+    card._render();
+    const h = html(card);
+    card.disconnectedCallback();
+    return h;
+  };
+  let h = await show({ measurement_overdue: true });
+  assert.equal(toneOf(h), "warn");
+  assert.equal(headline(h), "Überwachung eingeschränkt");
+  assert.ok(h.includes("Seit längerer Zeit keine gültige Messung") && !h.includes("mon-ok"));
+  h = await show({ low_flow_enabled: false });
+  assert.equal(toneOf(h), "warn");
+  assert.equal(headline(h), "Erkennung teilweise aus");
+  assert.ok(h.includes("Ausgeschaltet: Low Flow."));
+  h = await show({ slow_leak_enabled: false, low_flow_enabled: false }, { lang: "en" });
+  assert.ok(h.includes("Switched off: Slow Leak, Low Flow."));
+  h = await show({ slow_leak_enabled: true, low_flow_enabled: true, measurement_overdue: false });
+  assert.equal(toneOf(h), "ok");
+  h = await show({ low_flow_enabled: false }, { alarm: "burst_leak" });
+  assert.equal(toneOf(h), "alarm");
+});
+
 test("_monitoringOk guards each input on its own (defense in depth)", async () => {
   const card = await mount();
   const okStatus = { state: "idle", attributes: {} };
@@ -358,6 +384,45 @@ test("disable detection: only during the detector's alarm, only paired and at ho
 
   card = await mount({ alarm: "burst_leak" });
   assert.ok(!html(card).includes("disable-detection"), "never for Burst Leak");
+  card.disconnectedCallback();
+});
+
+test("learned burst limit: one line per status, nothing without the sensor", async () => {
+  const show = async (attributes, state = "1500", lang = "de") => {
+    const card = await mount({ lang });
+    if (attributes) card._hass.states[K.learned_burst_limit] = { entity_id: K.learned_burst_limit, state, attributes, last_updated: "x" };
+    card._signature = "";
+    card._render();
+    const h = html(card);
+    card.disconnectedCallback();
+    return h;
+  };
+  const trial = await show({ status: "trial", trial_since: "2026-01-02T10:00:00+00:00", trial_alarms: 0 });
+  assert.ok(trial.includes("im Probebetrieb: 1.500 l/h. Seit 2.1.2026 hätte sie 0-mal ausgelöst. Aktiv ist weiter 3.500 l/h. Einschalten auf der Geräteseite"), trial);
+  assert.ok((await show({ status: "active" })).includes("Gelernte Rohrbruch-Grenze aktiv: 1.500 l/h."));
+  assert.ok((await show({ status: "learning", available_from: "2999-01-02T10:00:00+00:00" }, "unknown")).includes("ab 2.1.2999"));
+  assert.ok((await show({ status: "learning", available_from: null }, "unknown")).includes("Es fehlen noch Lernwerte"));
+  assert.ok(!(await show(null)).includes("Rohrbruch-Grenze"));
+});
+
+test("bypass covers slow, low and high: not green, confirmation, tiles", async () => {
+  for (const alarm of ["slow_leak", "low_flow"]) {
+    const card = await mount({ alarm });
+    click(card, { action: "bypass-start", minutes: "60" });
+    await settle();
+    assert.ok(asking(card), alarm);
+    assert.equal(services(card).length, 0);
+    card.disconnectedCallback();
+  }
+  const card = await mount({});
+  card._hass.states[K.status].attributes.high_flow_bypass = true;
+  card._hass.states[K.high_flow_bypass].state = "on";
+  card._signature = "";
+  card._render();
+  const h = html(card);
+  assert.equal(headline(h), "Bypass aktiv");
+  assert.equal(toneOf(h), "watch");
+  assert.equal((h.match(/pill pill-bypass/g) || []).length, 3);
   card.disconnectedCallback();
 });
 

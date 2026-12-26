@@ -153,6 +153,7 @@ def _controller_for_action(*, tracker_state: str):
         active_started_at=datetime(2026, 10, 6, 7, 0, tzinfo=UTC),
     )
     manager = SimpleNamespace(
+        timer_now=datetime(2026, 10, 6, 7, 0, tzinfo=UTC),
         current_total_l=None,
         current_flow_lph=7.0,
         engine=SimpleNamespace(

@@ -40,6 +40,7 @@ async def async_setup_entry(
             EffectiveHighThresholdSensor(manager),
             EffectiveBurstThresholdSensor(manager),
             LongTermMaximumFlowSensor(manager),
+            LearnedBurstLimitSensor(manager),
         ]
     )
 
@@ -71,7 +72,7 @@ class WaterLeakStatusSensor(WaterLeakEntity, SensorEntity):
             and not self.manager.engine.snapshot().alarm_active
         ):
             return "external_leak"
-        if not self.manager.source_available:
+        if not self.manager.source_available and not self.manager.engine.snapshot().alarm_active:
             return "source_unavailable"
         return self.manager.engine.snapshot(self.manager.current_total_l).status
 
@@ -104,6 +105,7 @@ class WaterLeakStatusSensor(WaterLeakEntity, SensorEntity):
             "flow_source": self.manager.flow_entity_id,
             "total_source": self.manager.total_entity_id,
             "source_available": self.manager.source_available,
+            "measurement_overdue": self.manager.measurement_overdue,
             "active_event_id": display["event_id"],
             "active_detector": display["type"],
             "globally_acknowledged": (
@@ -407,6 +409,35 @@ class EffectiveBurstThresholdSensor(WaterLeakEntity, SensorEntity):
             "normal_reference_lph": thresholds.normal_reference_lph,
             "hydraulic_reference_lph": thresholds.hydraulic_reference_lph,
             "hydraulic_model_is_plausibility_only": True,
+        }
+
+
+class LearnedBurstLimitSensor(WaterLeakEntity, SensorEntity):
+    """Burst limit derived from normal use, on trial until switched on."""
+
+    _attr_translation_key = "learned_burst_limit"
+    _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.LITERS_PER_HOUR
+    _attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:pipe-leak"
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, manager: WaterLeakManager) -> None:
+        super().__init__(manager, "learned_burst_limit")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.manager.adaptive_thresholds().learned_burst_lph
+
+    @property
+    def extra_state_attributes(self):
+        learner = self.manager.learner
+        return {
+            "status": self.manager.learned_burst_status,
+            "available_from": learner.burst_reference_from,
+            "trial_since": learner.trial_since,
+            "trial_alarms": learner.trial_count,
+            "last_trial_alarm": learner.trial_last,
         }
 
 

@@ -86,6 +86,8 @@ actions:
 
 Die genaue Entitäts-ID kann in jeder Installation anders sein.
 
+> Achtung: Öffne das Ventil nie automatisch, wenn die Anforderung auf `off` geht. Nach dem Schließen fließt kein Wasser mehr, deshalb gilt ein Rohrbruch nach etwa 60 Sekunden als beendet. Eine Automation, die dann öffnet, lässt das Wasser wieder in die Bruchstelle laufen. Öffne das Ventil von Hand, nachdem du die Ursache gefunden hast.
+
 ---
 
 # 7. Warum eine eigene Automation statt fester Ventilkopplung?

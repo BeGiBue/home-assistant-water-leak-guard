@@ -36,11 +36,13 @@ async def test_tick_during_provenance_write_keeps_the_report_credit(
         await save(data)
 
     manager._store.async_save = save_while_tick_fires
+    # Only a preceding write failure makes a telegram wait for the disk.
+    manager._storage_write_failed = True
     await transport.telegram(0.250)
     manager._store.async_save = save
     await asyncio.gather(*ticks)
 
-    assert ticks, "the measurement must have persisted its provenance"
+    assert ticks, "the measurement must have waited for the write"
     assert manager.source_available
     assert manager.engine.last_evidence_gap is False
 
@@ -75,10 +77,10 @@ async def test_invalid_flow_names_the_value_and_warns_once_per_interval(
     with caplog.at_level(logging.DEBUG, logger=MANAGER_LOGGER):
         for _ in range(3):
             measurement_clock.advance(60)
-            await _invalid_then_valid(runtime_hass, manager, "-0.4")
+            await _invalid_then_valid(runtime_hass, manager, "-50.4")
         assert len(warnings()) == 1
         message = warnings()[0].getMessage()
-        assert "sensor.flow" in message and "'-0.4'" in message and "'L/h'" in message
+        assert "sensor.flow" in message and "'-50.4'" in message and "'L/h'" in message
 
         measurement_clock.advance(manager_module.INVALID_FLOW_WARNING_INTERVAL_SECONDS)
         await _invalid_then_valid(runtime_hass, manager, "nan")

@@ -21,7 +21,9 @@ Die Leckageklassen haben diese Dringlichkeit:
 
 ## Priorität beim Versand an die Companion App
 
-Derzeit bekommt vor allem Burst Leak bei einem entsprechend eingestellten Empfänger eine Critical-Payload:
+Eine kritische Meldung soll auch bei „Nicht stören“ einen Ton abspielen. Pro Handy stellst du getrennt ein, ob sie bei Rohrbruch (Burst Leak) und bei externen Lecks kommt. Beides ist bei neuen Empfängern eingeschaltet. Auf dem iPhone musst du kritische Hinweise für die Home-Assistant-App erlauben.
+
+So wird sie verschickt:
 
 - iOS: Critical Interruption
 - Android: hohe Priorität und Alarm-Stream
@@ -29,6 +31,10 @@ Derzeit bekommt vor allem Burst Leak bei einem entsprechend eingestellten Empfä
 - Priority high
 
 Die Stufen sind wichtiger als ein einzelnes plattformspezifisches Feld der Benachrichtigung.
+
+## Erinnerungen
+
+Rohrbruch und externe Lecks werden alle 15 Minuten erneut gemeldet, bis der Alarm endet, quittiert oder auf dem Handy stummgeschaltet wird. Slow Leak, Low Flow und High Flow melden sich einmal, und noch einmal bei deiner Heimkehr.
 
 ---
 
@@ -47,7 +53,7 @@ Eine frühere Quittierung kann künftige Leckagen also nie dauerhaft stummschalt
 
 # 3. Persönliche Stummschaltung
 
-Jeder Benachrichtigungsempfänger kann den aktuellen Alarm für sein eigenes Gerät stummschalten. Dieses Gerät bekommt dann für die aktuelle Event-ID keine normalen Folgebenachrichtigungen mehr. Andere Geräte sind davon nicht betroffen.
+Jeder Benachrichtigungsempfänger kann den aktuellen Alarm für sein eigenes Gerät stummschalten. Dieses Gerät bekommt dann für die aktuelle Event-ID keine Erinnerungen mehr, bis du nach Hause kommst. Andere Geräte sind davon nicht betroffen.
 
 Unverändert bleiben auch der Zustand des Detektors, die Entität des Leckalarms, die Anforderung zum Absperren, andere Empfänger und künftige Event-IDs.
 
@@ -151,7 +157,7 @@ Der gesonderte Reset externer Melder (External Reset) verlangt die eigene Berech
 
 Persönliche Stummschaltung und globale Quittierung ändern weder die Freigabe der Quelle noch `hydraulic_monitoring_status`. Aktiv, Warten und Gesperrt hängen nicht davon ab, ob Benachrichtigungen quittiert sind. Eine persönliche Stummschaltung unterwegs ist keine globale Quittierung. Diese verlangt weiterhin die aktuelle Berechtigung des Empfängers und die Home-Zone, geprüft auf dem Server. Eine Schaltfläche in der Oberfläche ist keine Autorisierung.
 
-Hydraulische Alarme haben keinen Befehl zum Löschen oder Zurücksetzen. Sie enden nach ihren physischen Resetregeln. Slow und Low enden außerdem, wenn der Detektor ausgeschaltet wird, und High Flow, wenn der Bypass startet. Burst endet nur physisch. Der gesonderte, berechtigte External Reset betrifft ausschließlich seine externe Quelle. Siehe [Sensor und Kartenbefehle](Home-Assistant-Schnittstellen).
+Hydraulische Alarme haben keinen Befehl zum Löschen oder Zurücksetzen. Sie enden nach ihren physischen Resetregeln. Slow und Low enden außerdem, wenn der Detektor ausgeschaltet wird. Slow, Low und High enden, wenn der Bypass startet. Burst endet nur physisch. Der gesonderte, berechtigte External Reset betrifft ausschließlich seine externe Quelle. Siehe [Sensor und Kartenbefehle](Home-Assistant-Schnittstellen).
 
 ## Quittierung in der Dashboard-Karte
 

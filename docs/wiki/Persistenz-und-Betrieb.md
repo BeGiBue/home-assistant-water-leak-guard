@@ -17,6 +17,12 @@ Jeder Config Entry hat einen eigenen Store in Home Assistant mit dem Schlüssel 
 - die Quittierungszustände,
 - die zugelassenen Lernwerte.
 
+Beginn und Ende eines Alarms werden innerhalb von 1 Sekunde gespeichert, eine laufende Erkennung innerhalb von 10 Sekunden. Ist nichts auffällig, wird höchstens alle 15 Minuten geschrieben. Das schont SD-Karten.
+
+Löschst du die Integration, werden auch Alarme, Quittierungen und Lerndaten endgültig gelöscht. Beim Deaktivieren oder Neuladen bleiben sie erhalten.
+
+Schlägt das Speichern fehl, erscheint ein Reparaturhinweis. Lecks werden weiter erkannt. Ein laufender Alarm endet bei MQTT-Zählern erst, wenn das Speichern wieder gelingt.
+
 Seit 3.0.5 läuft das Speichern auch unter Home Assistant 2026.11. Vorher scheiterte dort jedes Speichern des Laufzeitzustands, weil Home Assistant ein internes Feld von `Store` entfernt hatte. Die hydraulische Überwachung blieb dann mit `provenance_persistence_failed` gesperrt, und auch Quittierungen ließen sich nicht speichern. Seit 3.0.0 läuft die Prüfung des Dateisystems beim Start im Executor, damit langsame Datenträger den Event-Loop nicht blockieren.
 
 ---
@@ -94,11 +100,11 @@ Aktive Ereignisse sind deshalb langlebig. Unbestätigte Zeitfenster werden bei f
 
 ## Korrekturrunde 1 (veröffentlicht in 1.0.3, historisch)
 
-Sicherheitsübergänge werden mit einer festen Frist von 1 s gespeichert, Updates von Messung und Lernen mit 10 s ab dem ersten vorgemerkten Update. Weitere Samples verschieben die Frist nicht. Blockaden des Event-Loops und Speicherfehler können diese Fristen überschreiten.
+Seit dieser Runde gelten feste Speicherfristen ab dem ersten vorgemerkten Update (aktuelle Werte in Abschnitt 1). Weitere Samples verschieben die Frist nicht. Blockaden des Event-Loops und Speicherfehler können diese Fristen überschreiten.
 
 Pro Event und Empfänger wird gespeichert, dass der Notify-Dienst die Meldung angenommen hat. Nicht verfügbare oder fehlgeschlagene Dienste werden erneut versucht. Quittierungen bleiben wirksam. Ein Absturz zwischen Versand und Speichern kann eine doppelte Meldung verursachen.
 
-Negative, nicht endliche und veraltete Messungen sind keine Evidenz für Ruhe. `last_reported` unterscheidet neue identische Meldungen von eingefrorenen Zuständen. Die frühere automatische Meldekadenz wurde später entfernt. Die Option 0 setzt heute keine künstliche Grenze für den maximalen Abstand (siehe die aktuellen Regeln unten). Laufzeitintervalle nutzen eine monotone Uhr. Neustarts setzen unbestätigte Intervalle zurück.
+Negative Messungen unter -20 l/h, nicht endliche und veraltete Messungen sind keine Evidenz für Ruhe. `last_reported` unterscheidet neue identische Meldungen von eingefrorenen Zuständen. Die frühere automatische Meldekadenz wurde später entfernt. Die Option 0 setzt heute keine künstliche Grenze für den maximalen Abstand (siehe die aktuellen Regeln unten). Laufzeitintervalle nutzen eine monotone Uhr. Neustarts setzen unbestätigte Intervalle zurück.
 
 Ein zurückgesetzter Zähler, ein unplausibler Sprung und ein Quellenwechsel lösen den alten Volumenbezug. Aktive Leckage und Absperranforderung bleiben dabei erhalten. Eingefrorene oder fehlende Gesamtwerte ersetzt die Integration durch Integration des Durchflusses.
 
@@ -112,7 +118,7 @@ Die Zeitachse der Engine und die laufende Dauer des Bypass sind monoton. Beim Sp
 
 Der Fortschritt des Zählers nutzt einen gemeinsamen Referenzzeitraum über mehrere Durchflussmeldungen. Eine feste Auflösung von 1 Liter wird nicht angenommen. Noch nicht belegte positive Sprünge bleiben vorgemerkt. Eingefrorene Gesamtwerte blockieren die Integration des Durchflusses nicht.
 
-Aufgaben für Notify sind pro Event und Empfänger getrennt. Eine normale Rückmeldung des Dienstes heißt, dass Home Assistant die Meldung angenommen hat. Die Zustellung auf dem Telefon ist damit nicht bestätigt. Laufende Aufrufe werden nicht nach 5 Sekunden als fehlgeschlagen abgebrochen und erneut gesendet. Beim Entladen unterbrochene, bereits laufende Übergaben sind unklar und werden nicht automatisch wiederholt. Beschädigte Laufzeitfelder löschen kein aktives Ereignis, das sich an verbleibenden Bestätigungsdaten klar erkennen lässt. Unbestätigtes Monitoring bleibt verwerfbar.
+Aufgaben für Notify sind pro Event und Empfänger getrennt. Eine normale Rückmeldung des Dienstes heißt, dass Home Assistant die Meldung angenommen hat. Die Zustellung auf dem Telefon ist damit nicht bestätigt. Laufende Aufrufe werden nicht nach 5 Sekunden als fehlgeschlagen abgebrochen und erneut gesendet. Beim Entladen unterbrochene, bereits laufende Übergaben sind unklar und werden nicht sofort wiederholt. Bei Rohrbruch und externen Lecks folgt die nächste Erinnerung nach 15 Minuten. Beschädigte Laufzeitfelder löschen kein aktives Ereignis, das sich an verbleibenden Bestätigungsdaten klar erkennen lässt. Unbestätigtes Monitoring bleibt verwerfbar.
 
 ## Korrekturrunde 3 (veröffentlicht in 1.0.3, historisch)
 

@@ -9,7 +9,7 @@ from custom_components.water_leak_detection.engine import DetectorSettings
 
 BANDS = [(DetectorKind.SLOW_LEAK, 7), (DetectorKind.LOW_FLOW, 200),
          (DetectorKind.HIGH_FLOW, 800)]
-INVALID = ['unavailable', 'unknown', '-1', 'nan', 'inf', 'bad']
+INVALID = ['unavailable', 'unknown', '-50', 'nan', 'inf', 'bad']
 
 
 def settings(duration=3600):

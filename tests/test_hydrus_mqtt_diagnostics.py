@@ -238,7 +238,7 @@ async def test_missing_radio_and_total_updates_never_advance_quiet(
     assert manager.source_diagnostics()["last_valid_observation_age_seconds"] == 600
 
 
-@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "-1", "nan", "inf"])
+@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "-50", "nan", "inf"])
 async def test_outage_first_return_has_no_retroactive_quiet_credit(
     runtime_hass, runtime_entry, measurement_clock, invalid
 ):

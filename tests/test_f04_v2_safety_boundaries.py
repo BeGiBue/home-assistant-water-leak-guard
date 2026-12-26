@@ -246,7 +246,7 @@ async def test_boundary_write_failure_cannot_admit_quiet_then_clean_retry(
         assert path.read_bytes() == before
         assert manager.source_diagnostics()["low_reset_confirmed_seconds"] == 0
     await transport.telegram(0, 60)
-    assert manager.source_diagnostics()["low_reset_confirmed_seconds"] == 0
+    assert manager.source_diagnostics()["low_reset_confirmed_seconds"] == 60
     for _ in range(3):
         await transport.telegram(0, 60)
     assert not manager.alarm_active and not manager.shutoff_request

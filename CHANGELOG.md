@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.2.0-beta.1 — 2026-12-26
+
+Testversion. Lege vor dem Update ein Backup an. Die letzte stabile Version ist 3.1.4. Das Wiki beschreibt noch 3.1.4, die neuen Funktionen stehen in `docs/CONFIGURATION.md`.
+
+- Fix MQTT: Nach einer Korrektur der Systemuhr erkennt die Integration weiter Lecks. Vorher blieb die Überwachung bis zum Neuladen gesperrt. Geht die Uhr des Senders bis zu 5 Minuten nach, startet die Überwachung trotzdem, um diesen Rückstand verzögert.
+- Fix MQTT: Doppelt gelieferte Telegramme unterbrechen die Erkennung nicht mehr.
+- Fix MQTT: Ein volles oder defektes Laufwerk schaltet die Erkennung nicht mehr ab, auch nicht beim Neuladen der Integration. Ein laufender Alarm endet erst, wenn das Speichern wieder gelingt.
+- Neuer Reparaturhinweis, wenn Daten nicht gespeichert werden können.
+- Deutlich weniger Schreibzugriffe: Ohne laufende Erkennung wird höchstens alle 15 Minuten gespeichert.
+- Neuer Hinweis, wenn länger keine gültige Messung kommt: nach 1 Stunde bei nicht verfügbaren Sensoren und MQTT-Zählern mit `force_update`, sonst nach 24 Stunden. Die Karte ist dann nicht mehr grün.
+- Neuer Hinweis, wenn ein externer Lecksensor 1 Stunde nicht erreichbar ist.
+- Bei beiden Ausfällen bekommen die eingerichteten Handys einmal eine Nachricht.
+- Karte: Ist Slow Leak oder Low Flow ausgeschaltet, zeigt sie gelb „Erkennung teilweise aus“ statt „Alles ruhig“.
+- Neuer Hinweis, wenn der Benachrichtigungsdienst eines Empfängers fehlt, zum Beispiel nach einem Handywechsel.
+- Die Einrichtung warnt, wenn einem MQTT-Sensor die Messzeit im Feld `timestamp` fehlt.
+- Fix: Eine kurz ausgefallene Ortung oder ein Neustart gilt nicht mehr als Heimkehr und hebt die Stummschaltung nicht mehr auf.
+- Fix: Die Status-Entität nennt den laufenden Alarm auch dann, wenn der Sensor ausfällt.
+- Fix: Beim Löschen der Integration werden gespeicherte Daten und Hinweise mit entfernt.
+- **Geändert: Der High-Flow-Bypass unterdrückt jetzt auch Slow Leak und Low Flow**, damit Gartenschlauch und Tropfbewässerung keine Fehlalarme auslösen. Er beendet auch deren laufende Alarme. Burst Leak und externe Lecksensoren melden weiter. Die Karte zeigt während des Bypass „Bypass aktiv“.
+- Neu: Rohrbruch und externe Lecks werden alle 15 Minuten erneut gemeldet, bis der Alarm endet, quittiert oder auf dem Handy stummgeschaltet wird.
+- Neu: Kritische Meldung auch bei externen Lecks, pro Handy einstellbar. Vorhandene Empfänger übernehmen ihre Einstellung für Rohrbruch.
+- **Neu: Gelernte Rohrbruch-Grenze.** Die Integration leitet aus eurem normalen Verbrauch eine engere Grenze ab, damit auch Rohrbrüche unter 3.500 l/h schnell erkannt werden. Sie erscheint frühestens nach 14 Tagen und läuft dann im Probebetrieb: Karte und Sensor zeigen, wie oft sie ausgelöst hätte. Wirksam wird sie erst mit dem Schalter „Gelernte Rohrbruch-Grenze verwenden“. Nach dem Zurücksetzen des Lernmodells oder einem Zählerwechsel beginnt der Probebetrieb neu.
+- Das Lernmodell berücksichtigt jetzt auch normale Spitzen ab 600 l/h. Der Sensor „Gelernter Maximaldurchfluss“ kann dadurch steigen.
+- Fix: Kleine Minuswerte des Wasserzählers bis -20 l/h gelten als Stillstand. Vorher unterbrachen sie die Messung, und viele Entnahmen fehlten im Lernmodell.
+- Anleitung: Ein Spülkasten, der nur immer wieder kurz nachfüllt, wird nicht erkannt.
+- Verständlichere Texte in Benachrichtigungen und Hinweisen. Die Karte erklärt das Ende eines externen Lecks jetzt richtig.
+
 ## 3.1.4 — 2026-11-28
 
 - Reparatur „Lerndaten sicher neu gestartet“ lässt sich jetzt beheben: Über „Beheben“ → „Absenden“ werden die gespeicherten Quarantäne-Reste (Migrationsmarker der alten Lerndaten) gelöscht und der Hinweis dauerhaft entfernt. Vorher wurde er nach jedem Speichern neu angelegt und ließ sich nur ignorieren. Aktuelle Lerndaten, Schwellen, Quittierungen und aktive Alarme bleiben unverändert.

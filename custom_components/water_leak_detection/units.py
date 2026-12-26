@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from math import isfinite
 
+# Ultrasonic meters report slightly negative flow around standstill.
+STANDSTILL_NOISE_LPH = 20.0
+
 
 class UnsupportedUnitError(ValueError):
     """Raised when a source sensor uses an unsupported unit."""
@@ -17,8 +20,8 @@ def _clean(unit: str | None) -> str:
 
 def normalize_flow_lph(value: float, unit: str | None) -> float:
     """Convert a flow value to litres per hour."""
-    if not isfinite(value) or value < 0:
-        raise ValueError("Flow value must be finite and nonnegative")
+    if not isfinite(value):
+        raise ValueError("Flow value must be finite")
     u = _clean(unit)
     factors = {
         "l/h": 1.0,
@@ -39,7 +42,9 @@ def normalize_flow_lph(value: float, unit: str | None) -> float:
         result = value * factors[u]
         if not isfinite(result):
             raise ValueError("Normalized measurement must be finite")
-        return result
+        if result < -STANDSTILL_NOISE_LPH:
+            raise ValueError("Flow value must not be negative beyond standstill noise")
+        return max(0.0, result)
     except KeyError as err:
         raise UnsupportedUnitError(f"Unsupported flow unit: {unit}") from err
 

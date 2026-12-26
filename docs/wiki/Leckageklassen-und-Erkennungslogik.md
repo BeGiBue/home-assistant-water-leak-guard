@@ -13,9 +13,11 @@ Die vier Klassen sind keine vier Stufen eines einzigen Schwellwertalarms. Jede K
 
 ## Definition
 
-Ein Slow Leak ist ein sehr kleiner, aber dauerhafter Wasserverlust. Typische Beispiele sind ein undichter WC-Spülkasten, ein kleines dauerhaftes Rohrleck, eine tropfende Armatur oder eine kleine Undichtigkeit an einem Anschluss.
+Ein Slow Leak ist ein sehr kleiner, aber dauerhafter Wasserverlust. Typische Beispiele sind ein ständig laufender WC-Spülkasten, ein kleines dauerhaftes Rohrleck, eine tropfende Armatur oder eine kleine Undichtigkeit an einem Anschluss.
 
 Entscheidend ist nicht die Menge pro Minute. Entscheidend ist, dass der Verlust ununterbrochen anhält.
+
+> Ein Spülkasten, der nur immer wieder kurz nachfüllt, wird nicht erkannt. Der Durchfluss hört dazwischen auf, und die Messung beginnt von vorn. Du merkst es am Tagesverbrauch im Energie-Dashboard von Home Assistant: Er steigt ohne erkennbaren Grund. Gib zur Probe etwas Lebensmittelfarbe in den Spülkasten. Färbt sich das Wasser im Becken ohne Spülen, ist er undicht.
 
 ## Standardwerte
 
@@ -43,7 +45,7 @@ Ein zusätzlicher großer Verbrauch beweist nicht, dass der kleine Verlust aufge
 - Slow Leak wird bestätigt.
 - Danach duscht jemand mit 500 l/h.
 
-Durch das Duschen wird der Spülkasten nicht dicht. Ein aktiver Slow Leak endet deshalb nur nach mindestens 10 Minuten unter 3 l/h. Höherer Verbrauch löscht ihn nicht.
+Durch das Duschen wird der Spülkasten nicht dicht. Ein aktiver Slow Leak endet deshalb erst nach mindestens 10 Minuten unter 3 l/h, oder wenn du den Bypass startest oder die Erkennung ausschaltest. Höherer Verbrauch löscht ihn nicht.
 
 ## Ein- und Ausschalten
 
@@ -96,11 +98,11 @@ High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High ble
 
 ## Warum nutzt Low Flow die statische High-Basis?
 
-High Flow darf das Lernmodell nach oben anpassen. Low Flow soll dadurch aber nicht plötzlich bis zu sehr hohen Durchflüssen reichen. Sonst könnte ein normaler hoher Spitzenverbrauch als „Low Flow“ gelten. Die obere Low-Grenze richtet sich deshalb nach der statischen High-Basis.
+Low Flow endet dort, wo High Flow beginnt. Die High-Grenze ist fest eingestellt, das Lernmodell ändert sie nicht. So reicht Low Flow nie plötzlich bis zu sehr hohen Durchflüssen.
 
 ## Warum bleibt ein aktiver Low Flow bei höherem Verbrauch stehen?
 
-Auch hier beweist ein zusätzlicher höherer Verbrauch nicht, dass der lang anhaltende Verbrauch davor beendet ist. Ein aktiver Low Flow endet deshalb nur nach der eingestellten Ruhebedingung: 3 Minuten unter 20 l/h.
+Auch hier beweist ein zusätzlicher höherer Verbrauch nicht, dass der lang anhaltende Verbrauch davor beendet ist. Ein aktiver Low Flow endet deshalb erst nach der eingestellten Ruhebedingung (3 Minuten unter 20 l/h), oder wenn du den Bypass startest oder die Erkennung ausschaltest.
 
 ## Ein- und Ausschalten
 
@@ -153,7 +155,7 @@ Ein sehr hoher Verbrauch erreicht schon in kurzer Zeit eine auffällige Menge. E
 
 ## High-Flow-Bypass
 
-High Flow ist die einzige Klasse mit einem vorgesehenen Bypass. Ein aktiver Bypass setzt High Flow auf `idle` und unterdrückt die Erkennung für seine Dauer. Er ist für geplante hohe Verbräuche gedacht, die der Benutzer kennt. Der Bypass läuft automatisch ab.
+Ein aktiver Bypass setzt Slow Leak, Low Flow und High Flow auf `idle` und unterdrückt ihre Erkennung für seine Dauer. Er ist für geplanten Verbrauch gedacht, den der Benutzer kennt. Slow Leak und Low Flow gehören dazu, weil ein Gartenschlauch oft unter der High-Grenze bleibt. Der Bypass läuft automatisch ab.
 
 Burst Leak unterdrückt der Bypass nie.
 
@@ -181,6 +183,8 @@ Burst Leak steht für einen massiven oder sehr schnell einsetzenden Wasserverlus
 | Resetzeit | 60 Sekunden |
 | adaptiver Faktor | 1,80 × Normalreferenz |
 
+Liegt euer normaler Verbrauch deutlich darunter, kann die Integration eine engere Grenze lernen, frühestens nach 14 Tagen und erst wirksam, wenn du sie einschaltest. Mehr unter [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
+
 ## Zwei Erkennungswege
 
 ### Absolute Burst-Erkennung
@@ -195,7 +199,9 @@ Zusätzlich muss der aktuelle Durchfluss mindestens die wirksame Burst-Grenze er
 
 ## Warum absolute und dynamische Erkennung?
 
-Ein Burst kann zwei Signaturen haben: einen sofort extrem hohen Durchfluss oder einen sehr schnellen, ungewöhnlichen Sprung, der noch unter der absoluten Grenze liegt. Mit der absoluten Grenze allein würde die zweite Art unnötig spät erkannt.
+Beide Wege brauchen einen Durchfluss ab der wirksamen Burst-Grenze. Springt er sehr schnell dorthin, genügen 10 statt 30 Sekunden.
+
+Ein Bruch unter dieser Grenze, etwa an einem dünnen Schlauch, gilt nicht als Burst Leak. Ab 600 l/h meldet ihn High Flow, bei 1.200 l/h nach rund 25 Minuten. Darunter meldet ihn Low Flow nach 30 bis 60 Minuten, sofern Low Flow eingeschaltet ist. Beide fordern ab Werk keine Absperrung an. Das lässt sich in den Experteneinstellungen einschalten.
 
 ## Warum ignoriert Burst den High-Flow-Bypass?
 
@@ -221,9 +227,9 @@ Sind mehrere Detektoren aktiv, gilt `Slow Leak < Low Flow < High Flow < Burst Le
 
 | Klasse | Wird aktiv durch | Bleibt aktiv bis |
 |---|---|---|
-| Slow Leak | 3 bis unter 150 l/h für 60 min | unter 3 l/h für 10 min |
-| Low Flow | 150 bis unter 600 l/h, Zeitkontext 60 min | unter 20 l/h für 3 min |
-| High Flow | wirksame High-Grenze und 45 min oder 500 l | unter 100 l/h für 5 min oder bewusster High-Bypass |
+| Slow Leak | 3 bis unter 150 l/h für 60 min | unter 3 l/h für 10 min oder Bypass |
+| Low Flow | 150 bis unter 600 l/h, Zeitkontext 60 min | unter 20 l/h für 3 min oder Bypass |
+| High Flow | wirksame High-Grenze und 45 min oder 500 l | unter 100 l/h für 5 min oder Bypass |
 | Burst Leak | absolute Grenze für 30 s oder Rapid Rise für 10 s | unter 500 l/h für 60 s |
 
 Diese Resetbedingungen sind der Hauptgrund, warum ein quittierter Alarm weiter als aktiv angezeigt werden kann.

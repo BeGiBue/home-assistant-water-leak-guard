@@ -24,6 +24,7 @@ async def async_setup_entry(
             SlowLeakDetectionSwitch(manager),
             LowFlowDetectionSwitch(manager),
             HighFlowBypassSwitch(manager),
+            LearnedBurstLimitSwitch(manager),
         ]
     )
 
@@ -69,7 +70,7 @@ class LowFlowDetectionSwitch(WaterLeakEntity, SwitchEntity):
 
 
 class HighFlowBypassSwitch(WaterLeakEntity, SwitchEntity):
-    """Temporarily suppress only High Flow detection."""
+    """Temporarily suppress Slow Leak, Low Flow and High Flow detection."""
 
     _attr_translation_key = "high_flow_bypass"
     _attr_icon = "mdi:water-off-outline"
@@ -98,3 +99,23 @@ class HighFlowBypassSwitch(WaterLeakEntity, SwitchEntity):
             else None,
             "burst_leak_protection_active": True,
         }
+
+
+class LearnedBurstLimitSwitch(WaterLeakEntity, SwitchEntity):
+    """Use the learned Burst limit instead of only trying it out."""
+
+    _attr_translation_key = "use_learned_burst_limit"
+    _attr_icon = "mdi:brain"
+
+    def __init__(self, manager: WaterLeakManager) -> None:
+        super().__init__(manager, "use_learned_burst_limit")
+
+    @property
+    def is_on(self) -> bool:
+        return self.manager.learned_burst_enabled
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.manager.async_set_learned_burst_enabled(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.manager.async_set_learned_burst_enabled(False)

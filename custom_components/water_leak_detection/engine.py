@@ -254,6 +254,12 @@ class DetectionEngine:
         self.last_flow_lph = None
         self.reset_total_reference()
 
+    def hold_active_alarms(self) -> None:
+        """Discard quiet time of confirmed alarms; detection keeps its progress."""
+        for runtime in self.runtimes.values():
+            if runtime.phase is DetectorPhase.ACTIVE:
+                runtime.quiet_since = None
+
     def pause_source_evidence(self) -> None:
         """Pause the same source without invalidating confirmed Slow/Low/High time.
 
@@ -407,7 +413,7 @@ class DetectionEngine:
 
         transitions: list[DetectorTransition] = []
 
-        if self.settings.slow_enabled:
+        if self.settings.slow_enabled and not high_flow_bypassed:
             transitions.extend(self._sample_slow(now, flow_lph, total_l))
         elif self.runtimes[DetectorKind.SLOW_LEAK].phase is not DetectorPhase.IDLE:
             self._append_transition(
@@ -418,7 +424,7 @@ class DetectionEngine:
                 total_l=total_l,
             )
 
-        if self.settings.low_enabled:
+        if self.settings.low_enabled and not high_flow_bypassed:
             transitions.extend(
                 self._sample_low(
                     now,
@@ -544,13 +550,21 @@ class DetectionEngine:
     def apply_controls(
         self, now: datetime, *, high_flow_bypassed: bool
     ) -> list[DetectorTransition]:
-        """Apply non-measurement controls without reusing a cached flow sample."""
+        """Apply non-measurement controls without reusing a cached flow sample.
+
+        The bypass (historically named after High Flow) also covers Low Flow and
+        Slow Leak: a garden hose often stays below the High threshold. Never Burst.
+        """
         transitions: list[DetectorTransition] = []
-        if not self.settings.low_enabled or not self.settings.low_stability_enabled:
+        if (
+            high_flow_bypassed
+            or not self.settings.low_enabled
+            or not self.settings.low_stability_enabled
+        ):
             self._clear_low_stability()
         disabled = {
-            DetectorKind.SLOW_LEAK: not self.settings.slow_enabled,
-            DetectorKind.LOW_FLOW: not self.settings.low_enabled,
+            DetectorKind.SLOW_LEAK: high_flow_bypassed or not self.settings.slow_enabled,
+            DetectorKind.LOW_FLOW: high_flow_bypassed or not self.settings.low_enabled,
             DetectorKind.HIGH_FLOW: high_flow_bypassed,
         }
         for kind, reset in disabled.items():
@@ -852,7 +866,8 @@ class DetectionEngine:
                 )
             return out
 
-        if flow < s.burst_reset_lph:
+        # The learned limit may lie below a raised reset limit: a leak above it is not quiet.
+        if flow < min(s.burst_reset_lph, burst_threshold_lph):
             runtime.quiet_since = runtime.quiet_since or now
             if self._elapsed(now, runtime.quiet_since) >= s.burst_reset_seconds:
                 self._append_transition(

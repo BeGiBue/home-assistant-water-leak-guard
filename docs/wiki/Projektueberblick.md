@@ -75,7 +75,7 @@ Der High-Flow-Bypass darf einen Burst Leak nicht unterdrücken.
 
 ### Lernen darf Gefahren nicht normalisieren
 
-Verdächtige High- und Burst-Situationen und Zeiten mit High-Flow-Bypass fließen nicht als normales Verhalten ins Lernmodell ein.
+Alarme und Zeiten mit High-Flow-Bypass fließen nicht als normales Verhalten ins Lernmodell ein. Hohe normale Spitzen können die Rohrbruch-Grenze nur nach mehrfacher Bestätigung anheben.
 
 ### Unbekannt ist nicht null
 

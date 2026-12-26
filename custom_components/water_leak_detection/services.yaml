@@ -1,6 +1,6 @@
 start_high_flow_bypass:
   name: Start high-flow bypass
-  description: Temporarily suppress only High Flow detection. Burst Leak stays active.
+  description: Temporarily suppress Slow Leak, Low Flow and High Flow. Burst Leak and external sensors stay active.
   fields:
     config_entry_id:
       name: Config entry ID
@@ -21,7 +21,7 @@ start_high_flow_bypass:
 
 cancel_high_flow_bypass:
   name: Cancel high-flow bypass
-  description: Re-enable High Flow detection immediately.
+  description: Ends the bypass immediately.
   fields:
     config_entry_id:
       name: Config entry ID

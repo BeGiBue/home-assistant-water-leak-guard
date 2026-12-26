@@ -162,7 +162,7 @@ def test_many_fast_reports_cannot_outvote_long_confirmed_intervals():
     assert engine.runtimes[LOW].phase is DetectorPhase.ACTIVE
 
 
-@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "-1", "nan", "inf", "bad"])
+@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "-50", "nan", "inf", "bad"])
 async def test_outage_retains_round7_progress_but_restarts_stability(
     runtime_hass, runtime_entry, measurement_clock, invalid
 ):

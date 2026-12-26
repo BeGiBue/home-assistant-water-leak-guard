@@ -69,7 +69,7 @@ def test_manager_keeps_high_static_and_burst_adaptive(confidence, learned, optio
         long_reference_lph=learned, sample_count=30, coverage_days=20,
         age_days=20, window_days=30, confidence=confidence,
     )
-    manager.learner = SimpleNamespace(snapshot=lambda _now: snapshot)
+    manager.learner = SimpleNamespace(snapshot=lambda _now, _below=None: snapshot)
     thresholds = manager.adaptive_thresholds(at(0))
     high = options.get(CONF_HIGH_THRESHOLD_LPH, 600)
     assert thresholds.effective_high_lph == high

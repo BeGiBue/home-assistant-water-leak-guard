@@ -108,6 +108,85 @@ def reconcile_mqtt_provenance_repair(hass, entry, rejected: bool) -> None:
     )
 
 
+def reconcile_overdue_repair(hass, entry, overdue: bool) -> None:
+    """No measurement for a long time: a leak would go unnoticed."""
+    issue_id = f"{entry.entry_id}_measurement_overdue"
+    if not overdue:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="measurement_overdue",
+        translation_placeholders={"entity_id": entry.data["flow_entity"]},
+    )
+
+
+def reconcile_external_offline_repair(hass, entry, names: tuple[str, ...]) -> None:
+    """These external leak sensors cannot report a leak."""
+    issue_id = f"{entry.entry_id}_external_sensor_offline"
+    if not names:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="external_sensor_offline",
+        translation_placeholders={"names": ", ".join(names)},
+    )
+
+
+def reconcile_missing_notify_repair(hass, entry, names: tuple[str, ...]) -> None:
+    """Alarms cannot reach these recipients."""
+    issue_id = f"{entry.entry_id}_notify_service_missing"
+    if not names:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="notify_service_missing",
+        translation_placeholders={"names": ", ".join(names)},
+    )
+
+
+def delete_all_repairs(hass, entry_id: str) -> None:
+    """Remove every notice of a deleted entry."""
+    for domain, issue_id in tuple(ir.async_get(hass).issues):
+        if domain == DOMAIN and issue_id.startswith(f"{entry_id}_"):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+def reconcile_storage_repair(hass, entry, failed: bool) -> None:
+    """Detection continues without a disk, but alarms would not survive a restart."""
+    issue_id = f"{entry.entry_id}_runtime_storage_failed"
+    if not failed:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="runtime_storage_failed",
+        translation_placeholders={"name": entry.title},
+    )
+
+
 def reconcile_runtime_recovery(hass, entry, required: bool) -> None:
     """A safety quarantine needs operator recovery, never an automatic reset."""
     issue_id = f"{entry.entry_id}_runtime_safety_recovery"

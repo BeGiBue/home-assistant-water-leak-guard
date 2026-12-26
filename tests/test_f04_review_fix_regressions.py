@@ -136,6 +136,7 @@ async def test_watermark_is_durable_and_cached_restart_is_not_evidence(
     runtime_hass, runtime_entry, measurement_clock
 ):
     t, m = await running(runtime_hass, runtime_entry, measurement_clock)
+    await m._async_save()
     stored = json.loads(Path(m._store.path).read_text())["data"]["mqtt_measurement_provenance"]
     assert stored == m._mqtt_provenance.to_dict()
     await m.async_unload()

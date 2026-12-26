@@ -159,7 +159,7 @@ async def test_outage_boundary_survives_later_original_reception(
     assert manager._mqtt_provenance.started_at == boundary
 
 
-async def test_first_marker_write_failure_never_admits_source(
+async def test_marker_write_failure_does_not_stop_detection(
     runtime_hass, runtime_entry, measurement_clock, monkeypatch
 ):
     transport = HydrusTransport(runtime_hass, runtime_entry, measurement_clock, True)
@@ -171,9 +171,11 @@ async def test_first_marker_write_failure_never_admits_source(
     with monkeypatch.context() as patch:
         patch.setattr(manager._store, "async_save", fail)
         await deliver(transport, measurement_clock, 0.25, 60, 0.1, 0)
-        assert not manager.source_available
-        assert manager._mqtt_provenance.reason == "provenance_persistence_failed"
+        assert manager.source_available
+        assert manager._mqtt_provenance.reason == "verified_original_measurement"
         assert manager._flow_evidence.credited_seconds == 0
+        with pytest.raises(OSError):
+            await manager._async_save()
         stored = json.loads(Path(manager._store.path).read_text())["data"]
         assert stored["mqtt_measurement_provenance"]["measurement_timestamp"] is None
 
@@ -212,7 +214,7 @@ def test_start_binding_keeps_existing_rejection_rules(case):
     assert proof.validate(hass, "sensor.flow", state, now) is None
     assert proof.reason == {
         "retained": "retained_or_unbound_message",
-        "replay": "replayed_or_out_of_order_measurement",
+        "replay": "duplicate_measurement",
         "out_of_order": "out_of_order_original_message",
         "future": "future_measurement",
         "stale": "stale_measurement",
@@ -246,6 +248,7 @@ async def test_real_store_commit_admits_source_and_persists_marker(
 
     assert manager.source_available
     assert manager._mqtt_provenance.reason == "verified_original_measurement"
+    await manager._async_save()
     stored = json.loads(Path(manager._store.path).read_text())["data"]
     assert stored["mqtt_measurement_provenance"]["measurement_timestamp"] is not None
 

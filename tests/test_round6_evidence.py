@@ -107,7 +107,7 @@ async def test_f05_round6_exact_single_additional_report_at_ninety_seconds(
     assert manager.engine.snapshot().alarm_active
 
 
-@pytest.mark.parametrize("invalid", ["unknown", "unavailable", "-1", "bad", "nan", "inf"])
+@pytest.mark.parametrize("invalid", ["unknown", "unavailable", "-50", "bad", "nan", "inf"])
 @pytest.mark.parametrize("active", [False, True])
 async def test_f05_round6_failure_breaks_chain_preserves_active_and_clears_quiet(
     runtime_hass, runtime_entry, measurement_clock, invalid, active

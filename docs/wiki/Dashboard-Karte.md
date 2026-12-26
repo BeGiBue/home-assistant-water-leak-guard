@@ -36,10 +36,10 @@ bypass_presets: [60, 120, 240]        # Minuten, 1–1440
 ## Was die Karte zeigt
 
 - Kopf: nur der Alarmstatus, dazu „Leckalarm“ und „Absperrung angefordert“. Ein aktiver Alarm bleibt immer sichtbar, auch wenn die Messquelle ausfällt.
-- Hydraulische Überwachung: eine eigene Zeile mit Aktiv, Warte auf Messung oder Gesperrt, bei Gesperrt mit Grund und Messherkunft. Grün und „Alles ruhig“ erscheinen nur bei bestätigt aktiver Überwachung und ohne ausgefallenen externen Sensor. Sonst ist die Zeile grau oder gelb mit „Kein Alarm“.
+- Hydraulische Überwachung: eine eigene Zeile mit Aktiv, Warte auf Messung oder Gesperrt, bei Gesperrt mit Grund und Messherkunft. Grün und „Alles ruhig“ erscheinen nur bei bestätigt aktiver Überwachung, aktueller Messung und ohne ausgefallenen externen Sensor. Während eines Bypass steht oben „Bypass aktiv“. Sind Slow Leak oder Low Flow ausgeschaltet, ist die Karte gelb, und oben steht „Erkennung teilweise aus“.
 - Bei einem Alarm steht der Alarmkasten direkt unter dem Kopf.
 - Der Durchfluss mit High- und Burst-Grenze und ein kompaktes 2×2-Raster der Detektoren Slow, Low, High und Burst. Das Raster ist reine Anzeige ohne Schalter.
-- High-Flow-Bypass und Lernmodell sind einklappbar. Die Zusammenfassung zeigt zum Beispiel „Aus – High Flow wird überwacht“ oder „Aktiv – noch 1 h 30 min (bis 21:00)“ mit „Beenden“ und „Zuverlässig · 30/30 Tage“. Grün ist nur ein zuverlässiges Lernmodell.
+- High-Flow-Bypass und Lernmodell sind einklappbar. Die Zusammenfassung zeigt zum Beispiel „Aus – nichts wird unterdrückt“ oder „Aktiv – noch 1 h 30 min (bis 21:00)“ mit „Beenden“ und „Zuverlässig · 30/30 Tage“. Grün ist nur ein zuverlässiges Lernmodell. Darunter steht die gelernte Rohrbruch-Grenze: ab wann sie verfügbar ist, wie oft sie im Probebetrieb ausgelöst hätte oder dass sie aktiv ist. Einschalten kannst du sie auf der Geräteseite.
 - Externe Lecksensoren, wenn eingerichtet.
 
 Seit 3.1.2 ändert die Karte bei einem neuen Messwert nur, was sich wirklich geändert hat, also die Zahl und den Balken. Ihren Inhalt baut sie dafür nicht neu auf. Das Dashboard springt deshalb nicht mehr nach oben, wenn ein neuer Wert kommt oder ein Abschnitt auf- oder zugeklappt wird, auch nicht in Safari und der App für iOS und macOS. Ein aufgeklappter Abschnitt „Grund und Messherkunft“ bleibt bei Aktualisierungen offen, und der Durchflussbalken gleitet zum neuen Wert. Der Tastaturfokus bleibt nach dem Neuzeichnen auf dem Bedienelement.
@@ -111,7 +111,7 @@ Zeigt der Kiosk sonst eine andere Seite, lässt sich zusätzlich die Adresse der
 
 ## Bedienung mit Rückfrage
 
-Die Karte hat keine Ein- und Ausschalter mehr. Slow Leak und Low Flow lassen sich in der Karte nur im Alarmkasten abschalten, solange ihr Alarm läuft („Erkennung abschalten“). Bei High Flow bietet der Alarmkasten „Bypass starten“. Beides beendet den laufenden Alarm sofort, einschließlich seines Beitrags zur Absperranforderung, ohne die Ursache zu beheben.
+Die Karte hat keine Ein- und Ausschalter mehr. Slow Leak und Low Flow lassen sich in der Karte nur im Alarmkasten abschalten, solange ihr Alarm läuft („Erkennung abschalten“). Bei High Flow bietet der Alarmkasten „Bypass starten“. Über den Abschnitt „High-Flow-Bypass“ geht das auch bei Slow Leak und Low Flow. Beides beendet den laufenden Alarm sofort, einschließlich seines Beitrags zur Absperranforderung, ohne die Ursache zu beheben.
 
 Die Karte fragt deshalb mit einer Warnung nach. Die Rückfrage erscheint in der Karte selbst und nicht als Browser-Dialog und verfällt nach 30 Sekunden. Beide Aktionen bietet die Karte, wie das Zurücksetzen eines externen Lecks, nur einem gekoppelten Gerät zuhause an. Kurz gesagt: Quittieren geht von überall, einen Alarm beenden nur von zuhause.
 

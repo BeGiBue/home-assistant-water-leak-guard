@@ -21,8 +21,6 @@ REQUIRED_PAGES = {
     "Persistenz-und-Betrieb.md",
     "Troubleshooting.md",
     "Wanddisplay-TouchKio.md",
-    "Entwicklung-und-Release.md",
-    "Designentscheidungen.md",
     "_Sidebar.md",
     "_Footer.md",
 }
@@ -62,7 +60,6 @@ def test_five_core_project_topics_are_documented() -> None:
         encoding="utf-8"
     )
     shutoff = (WIKI / "Water-Shut-Off.md").read_text(encoding="utf-8")
-    decisions = (WIKI / "Designentscheidungen.md").read_text(encoding="utf-8")
 
     for detector in ("Slow Leak", "Low Flow", "High Flow", "Burst Leak"):
         assert detector in detection
@@ -70,8 +67,8 @@ def test_five_core_project_topics_are_documented() -> None:
     assert "Quittierung" in alarms
     assert "globale Quittierung" in alarms
     assert "Absperranforderung" in shutoff
-    assert "Quittierung löscht keinen Water-Shut-Off-Request" in decisions
-    assert "Alarme bleiben bis zur physischen Resetbedingung stehen" in decisions
+    assert "Quittierung ändert die Anforderung nicht" in shutoff
+    assert "Warum bleibt der Alarm trotz Quittierung sichtbar?" in alarms
 
 
 def test_wiki_uses_current_product_names() -> None:

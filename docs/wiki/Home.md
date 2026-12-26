@@ -2,7 +2,7 @@
 
 Der Wasserwächter (englisch Water Leak Guard) ist eine Custom-Integration für Home Assistant. Sie erkennt auffällige Wasserverbräuche und mögliche Leckagen.
 
-Dieses Wiki beschreibt den stabilen Stand 3.1.4 vom 28. November 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. F02, F08 und F04 V3 sind umgesetzt, und externe Lecksensoren werden unterstützt (F04-FSR-H01 ist seit 2.0.0 behoben). Die Release-Geschichte steht unter [Entwicklung und Release](Entwicklung-und-Release).
+Dieses Wiki beschreibt den stabilen Stand 3.1.4 vom 28. November 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. F02, F08 und F04 V3 sind umgesetzt, und externe Lecksensoren werden unterstützt (F04-FSR-H01 ist seit 2.0.0 behoben). Änderungen je Version stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
 
 > Wichtig: Die technische Domain bleibt `water_leak_detection`. Der sichtbare deutsche Name ist Wasserwächter.
 
@@ -40,7 +40,6 @@ Diese Trennung ist eine der wichtigsten Sicherheitsentscheidungen des Projekts.
 - [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung)
 - [Water Shut Off](Water-Shut-Off)
 - [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik)
-- [Designentscheidungen und Sicherheitsinvarianten](Designentscheidungen)
 - [F04 V3: Burst, Langzeitlernen und externe Sensoren](F04-V3)
 
 ### Home Assistant
@@ -50,10 +49,6 @@ Diese Trennung ist eine der wichtigsten Sicherheitsentscheidungen des Projekts.
 - [Wanddisplay mit TouchKio: Anleitung Schritt für Schritt](Wanddisplay-TouchKio)
 - [Persistenz und Neustartverhalten](Persistenz-und-Betrieb)
 - [Fehlerbilder und Troubleshooting (Warten und Gesperrt)](Troubleshooting)
-
-### Entwicklung
-
-- [Entwicklung, Tests und Release](Entwicklung-und-Release)
 
 ## Die fünf zentralen Fragen
 
@@ -75,7 +70,7 @@ Siehe [Water Shut Off](Water-Shut-Off). Die Anforderung zum Absperren ist bewuss
 
 ### Warum bleibt ein Alarm stehen?
 
-Jede aktive Erkennung endet nur durch ihre physische Resetbedingung. Eine Quittierung beendet nie die Erkennung. Die Gründe und Resetbedingungen stehen bei den einzelnen Leckageklassen und unter [Designentscheidungen](Designentscheidungen).
+Jede aktive Erkennung endet nur durch ihre physische Resetbedingung. Eine Quittierung beendet nie die Erkennung. Die Gründe und Resetbedingungen stehen bei den einzelnen Leckageklassen.
 
 ## Sicherheitsgrundsatz
 

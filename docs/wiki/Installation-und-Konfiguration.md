@@ -29,6 +29,8 @@ Es gibt zwei Wege: einzelne Entitäten direkt auswählen oder ein Gerät in Home
 
 Erforderlich ist der Durchflusssensor. Der Sensor für den Gesamtverbrauch ist optional.
 
+Kommt der Durchfluss über MQTT, muss jedes Telegramm die Messzeit mit Zeitzone im Feld `timestamp` enthalten. Bei wmbusmeters ist das so. Fehlt das Feld, bleibt die Leckerkennung gesperrt. Die Einrichtung warnt dann einmal. Mit erneutem Absenden lässt sich der Sensor trotzdem übernehmen.
+
 ### 2. Benachrichtigungsempfänger
 
 Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufügen. Pro Gerät legst du fest:
@@ -36,7 +38,8 @@ Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufüg
 - Anzeigename
 - Dienst `notify.mobile_app_*`
 - passender `device_tracker.*`
-- Critical-Alarm bei Burst (ja oder nein)
+- kritische Meldung bei Rohrbruch (ja oder nein)
+- kritische Meldung bei externem Leck (ja oder nein)
 - globale Quittierung zuhause erlaubt (ja oder nein)
 - stationäres, vertrauenswürdiges Gerät zuhause (ja oder nein)
 
@@ -81,9 +84,9 @@ Die Funktion „Neu konfigurieren“ von Home Assistant für die Messquellen wir
 
 ## High-Flow-Bypass
 
-Der High-Flow-Bypass ist für geplante hohe Verbräuche gedacht, zum Beispiel einen Pool befüllen, länger den Garten bewässern oder bewusst viel Wasser entnehmen.
+Der High-Flow-Bypass ist für geplanten Verbrauch gedacht, zum Beispiel einen Pool befüllen oder den Garten bewässern, auch mit Tropfbewässerung.
 
-Er unterdrückt nur High Flow. Slow Leak, Low Flow und Burst Leak bleiben aktiv.
+Er unterdrückt Slow Leak, Low Flow und High Flow. Burst Leak und externe Lecksensoren melden weiter. Ein anderes Leck unter der Burst-Grenze bleibt in dieser Zeit unbemerkt. Wähle die Dauer deshalb nicht länger als nötig.
 
 Der Bypass läuft immer nach einer festen Zeit ab. Er kann also nicht versehentlich dauerhaft aktiv bleiben.
 

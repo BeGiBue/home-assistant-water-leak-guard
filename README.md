@@ -12,19 +12,21 @@
 
 Home Assistant integration that detects abnormal water consumption and possible leaks from the flow sensor of an existing water meter. It ships with a matching dashboard card.
 
-- **Current release:** 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Current release:** 3.2.0-beta.1, a test version. Latest stable: 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Minimum Home Assistant version: 2026.9.0
 - Domain: `water_leak_detection`
+
+> MQTT flow sensors need the time of measurement in the JSON field `timestamp`, including the time zone. wmbusmeters provides it. Without it, leak detection stays blocked.
 
 > Important: The integration detects suspicious water usage and provides a shutoff request. It cannot guarantee that water damage is prevented. It never operates a valve itself. Closing a valve automatically is an automation you set up yourself, and you should test it carefully.
 
 ### Features
 
 - Four separate detectors: Slow Leak, Low Flow, High Flow and Burst Leak.
-- Temporary High Flow bypass, for example while filling a pool. Burst Leak stays active.
+- Temporary High Flow bypass, for example for the garden or pool. It suppresses Slow Leak, Low Flow and High Flow. Burst Leak and external sensors stay active.
 - Notifications to several Companion App devices, with per-device mute and global acknowledgement only at home.
 - A separate shutoff request entity for your own valve automation. Acknowledging an alarm never clears it.
-- Continuous learning of normal peak consumption and a hydraulic plausibility check.
+- Learns your normal peak consumption and suggests a tighter Burst Leak limit. It runs on trial until you switch it on.
 - Optional external leak sensors (`binary_sensor`).
 - Dashboard card with per-device alarm actions and support for wall displays.
 - Alarms, acknowledgements and learned data survive restarts. An unavailable sensor never counts as zero flow, and only real flow reports count as evidence (`last_reported` tells new reports from cached states).
@@ -48,7 +50,7 @@ Manual installation: copy `custom_components/water_leak_detection` to `<config>/
 | High Flow | Sustained unusually high use | from 600 L/h, for 45 min or 500 L |
 | Burst Leak | Major leak or pipe failure | from 3,500 L/h for 30 s, or 10 s on a rapid rise |
 
-Every alarm ends only when its physical reset condition is met. An acknowledgement stops notifications but does not end the alarm. All thresholds can be changed in the expert settings.
+A water flow alarm ends once the flow has stayed low for long enough. Slow Leak, Low Flow and High Flow also end when you start the bypass, Slow Leak and Low Flow also when you switch their detection off. An acknowledgement stops notifications but does not end the alarm. All thresholds can be changed in the expert settings.
 
 ### Dashboard card
 
@@ -75,7 +77,7 @@ In English and German in the repository:
 - [Configuration reference](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CONFIGURATION.md)
 - [Dashboard card reference](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md)
 
-Independent community project with no affiliation to Home Assistant. Tested with automated tests against Home Assistant 2026.9.4 and 2026.11.0, and with a simulated Home Assistant for the card. Not tested on every real device or meter. License: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).
+Independent community project with no affiliation to Home Assistant. Tested with automated tests against Home Assistant 2026.9.4, 2026.11.0 and 2026.12.3, and with a simulated Home Assistant for the card. Not tested on every real device or meter. License: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).
 
 ## Deutsch
 
@@ -83,19 +85,21 @@ Independent community project with no affiliation to Home Assistant. Tested with
 
 Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks anhand des Durchflusssensors eines vorhandenen Wasserzählers erkennt. Eine passende Dashboard-Karte ist dabei.
 
-- **Aktueller Release:** 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Aktueller Release:** 3.2.0-beta.1, eine Testversion. Letzte stabile Version: 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Mindestversion von Home Assistant: 2026.9.0
 - Domain: `water_leak_detection`
+
+> MQTT-Durchflusssensoren brauchen die Messzeit mit Zeitzone im JSON-Feld `timestamp`. Bei wmbusmeters ist es vorhanden. Ohne dieses Feld bleibt die Leckerkennung gesperrt.
 
 > Wichtig: Die Integration erkennt auffälligen Wasserverbrauch und stellt eine Absperranforderung bereit. Dass kein Wasserschaden entsteht, kann sie nicht garantieren. Ein Ventil betätigt sie nie selbst. Das automatische Schließen eines Ventils ist eine Automation, die du selbst einrichtest, und du solltest sie sorgfältig testen.
 
 ### Funktionen
 
 - Vier getrennte Detektoren: Slow Leak, Low Flow, High Flow und Burst Leak.
-- Zeitlich begrenzter High-Flow-Bypass, etwa beim Befüllen eines Pools. Burst Leak bleibt aktiv.
+- Zeitlich begrenzter High-Flow-Bypass, etwa für Garten oder Pool. Er unterdrückt Slow Leak, Low Flow und High Flow. Burst Leak und externe Sensoren bleiben aktiv.
 - Benachrichtigungen an mehrere Geräte mit Companion App, mit Stummschalten pro Gerät und globaler Quittierung nur zuhause.
 - Eine eigene Entität für die Absperranforderung, für deine Ventil-Automation. Eine Quittierung löscht sie nie.
-- Kontinuierliches Lernen der normalen Spitzenverbräuche und eine hydraulische Plausibilitätsprüfung.
+- Lernt eure normalen Verbrauchsspitzen und schlägt eine engere Rohrbruch-Grenze vor. Sie läuft im Probebetrieb, bis du sie einschaltest.
 - Optionale externe Lecksensoren (`binary_sensor`).
 - Dashboard-Karte mit Alarmaktionen pro Gerät und Unterstützung für Wanddisplays.
 - Alarme, Quittierungen und Lerndaten überstehen Neustarts. Ein nicht verfügbarer Sensor gilt nie als null Durchfluss, und nur echte Durchflussmeldungen zählen als Evidenz (`last_reported` unterscheidet neue Meldungen von zwischengespeicherten Zuständen).
@@ -119,7 +123,7 @@ Manuelle Installation: `custom_components/water_leak_detection` nach `<config>/c
 | High Flow | Anhaltend ungewöhnlich hoher Verbrauch | ab 600 l/h, für 45 min oder 500 l |
 | Burst Leak | Großes Leck oder Rohrbruch | ab 3.500 l/h für 30 s, bei schnellem Anstieg 10 s |
 
-Jeder Alarm endet erst, wenn seine physische Resetbedingung erfüllt ist. Eine Quittierung stoppt die Benachrichtigungen, beendet den Alarm aber nicht. Alle Schwellen lassen sich in den Experteneinstellungen ändern.
+Ein Alarm zum Durchfluss endet, wenn der Durchfluss lange genug niedrig ist. Slow Leak, Low Flow und High Flow enden auch beim Start des Bypass, Slow Leak und Low Flow auch beim Ausschalten ihrer Erkennung. Eine Quittierung stoppt die Benachrichtigungen, beendet den Alarm aber nicht. Alle Schwellen lassen sich in den Experteneinstellungen ändern.
 
 ### Dashboard-Karte
 
@@ -146,4 +150,4 @@ Auf Englisch und Deutsch im Repository:
 - [Konfigurationsreferenz](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CONFIGURATION.md#deutsch)
 - [Referenz der Dashboard-Karte](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md#deutsch)
 
-Unabhängiges Community-Projekt ohne Verbindung zu Home Assistant. Getestet mit automatischen Tests gegen Home Assistant 2026.9.4 und 2026.11.0 und für die Karte mit simuliertem Home Assistant. Nicht auf jedem echten Gerät und Zähler getestet. Lizenz: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).
+Unabhängiges Community-Projekt ohne Verbindung zu Home Assistant. Getestet mit automatischen Tests gegen Home Assistant 2026.9.4, 2026.11.0 und 2026.12.3 und für die Karte mit simuliertem Home Assistant. Nicht auf jedem echten Gerät und Zähler getestet. Lizenz: [AGPL-3.0-only](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/LICENSE).

@@ -34,9 +34,12 @@ from .const import (
     EVENT_LEAK_ENDED,
     EVENT_LEAK_STARTED,
     MOBILE_ACTION_EVENT,
+    OUTAGE_COLLECT_SECONDS,
+    OUTAGE_RETRY_SECONDS,
     RECIPIENT_ALLOW_EXTERNAL_RESET,
     RECIPIENT_ALLOW_GLOBAL_ACK,
     RECIPIENT_CRITICAL_ENABLED,
+    RECIPIENT_CRITICAL_EXTERNAL,
     RECIPIENT_ID,
     RECIPIENT_KIND,
     RECIPIENT_KIND_DISPLAY,
@@ -49,6 +52,7 @@ from .const import (
     RECIPIENT_TOKEN,
     RECIPIENT_TRACKER_ENTITY,
     RECIPIENT_TRUSTED_STATIONARY,
+    REMINDER_SECONDS,
     DetectorKind,
 )
 from .validation import parse_datetime, string_set
@@ -187,6 +191,11 @@ def notification_writer(method):
     return guarded
 
 
+_NO_PRESENCE = {"unavailable", "unknown"}
+FLOW_OUTAGE = "flow"
+_REMINDER_TYPES = {DetectorKind.BURST_LEAK.value, "external_leak"}
+
+
 @dataclass(slots=True, frozen=True)
 class NotificationRecipient:
     """One configured Companion notification target."""
@@ -200,6 +209,7 @@ class NotificationRecipient:
     trusted_stationary: bool
     token: str
     allow_external_reset: bool = False
+    critical_external_enabled: bool = False
     session_token_id: str | None = None
     session_user_id: str | None = None
     kind: str = RECIPIENT_KIND_MOBILE
@@ -270,6 +280,11 @@ class NotificationRecipient:
             trusted_stationary=not display and bool(raw.get(RECIPIENT_TRUSTED_STATIONARY, False)),
             token=token,
             allow_external_reset=raw.get(RECIPIENT_ALLOW_EXTERNAL_RESET) is True,
+            # Recipients saved before this option follow their Burst setting.
+            critical_external_enabled=not display
+            and bool(
+                raw.get(RECIPIENT_CRITICAL_EXTERNAL, raw.get(RECIPIENT_CRITICAL_ENABLED, True))
+            ),
             session_token_id=session_token_id,
             session_user_id=session_user_id,
             kind=kind,
@@ -393,6 +408,12 @@ class NotificationController:
         self.recipients: dict[str, NotificationRecipient] = {}
         self.acknowledgements: dict[str, EventAcknowledgement] = {}
         self._unsubs: list[Callable[[], None]] = []
+        self._presence: dict[str, str] = {}
+        self._service_missing: set[tuple[str, str]] = set()
+        self._outages_sent: set[tuple[str, str]] = set()
+        self._last_sent: dict[tuple[str, str], datetime] = {}
+        self._outages_hold_until: float | None = None
+        self._outages_now = 0.0
         self._tracker_unsub: Callable[[], None] | None = None
         self._events: dict[str, dict[str, Any]] = {}
         self._dispatch_tasks: dict[tuple[str, str], asyncio.Task] = {}
@@ -451,6 +472,19 @@ class NotificationController:
             unsub()
         self._unsubs.clear()
 
+    def _service_available(self, recipient: NotificationRecipient) -> bool:
+        return self.hass.services.has_service(*recipient.notify_service.split(".", 1))
+
+    def missing_services(self) -> tuple[str, ...]:
+        """Names of recipients whose notify service does not exist."""
+        return tuple(
+            sorted(
+                r.name
+                for r in self.recipients.values()
+                if not r.is_display and not self._service_available(r)
+            )
+        )
+
     @callback
     def reload_recipients(self) -> None:
         """Reload recipient configuration after Options Flow changes."""
@@ -470,12 +504,30 @@ class NotificationController:
             self._tracker_unsub = None
 
         trackers = sorted({r.tracker_entity for r in recipients.values() if not r.is_display})
+        # Remember the last real presence: a tracker that was only unavailable for a
+        # moment did not leave home.
+        self._presence = {t: s for t, s in self._presence.items() if t in trackers} | {
+            tracker: state.state
+            for tracker in trackers
+            if (state := self.hass.states.get(tracker)) and state.state not in _NO_PRESENCE
+        }
         if trackers:
             self._tracker_unsub = async_track_state_change_event(
                 self.hass,
                 trackers,
                 self._async_tracker_changed,
             )
+
+    @property
+    def presence(self) -> dict[str, str]:
+        """Last real presence per tracker, saved so a restart is no return home."""
+        return dict(self._presence)
+
+    def restore_presence(self, raw: Any) -> None:
+        if isinstance(raw, dict):
+            self._presence = {
+                t: s for t, s in raw.items() if isinstance(t, str) and isinstance(s, str)
+            }
 
     def restore(self, raw: Any) -> None:
         """Restore acknowledgement state from persistent storage."""
@@ -698,6 +750,7 @@ class NotificationController:
         """Schedule isolated handoffs; never timeout/restart an ongoing service call."""
         if self._closed:
             return
+        now = self.manager.timer_now
         for event_id, payload in tuple(self._events.items()):
             for recipient in tuple(self.recipients.values()):
                 if recipient.is_display:
@@ -707,15 +760,29 @@ class NotificationController:
                 if identity in self._dispatch_tasks or not self._eligible(event_id, recipient):
                     continue
                 state = self.acknowledgements[event_id]
-                if state.route_states.get(route) == DispatchState.ACCEPTED or (
-                    state.accepted_recipients.get(recipient.id) == route
-                ):
-                    continue
-                if state.route_states.get(route) == DispatchState.INTERRUPTED:
-                    # A cancelled handoff may already have pushed. Do not blindly
-                    # resend after reload; retain its ambiguous status for diagnosis.
-                    continue
-                task = asyncio.create_task(self._dispatch(event_id, recipient, dict(payload)))
+                # A cancelled handoff may already have pushed. Do not blindly resend
+                # after reload; only a due reminder follows it.
+                handed_off = (
+                    state.route_states.get(route)
+                    in (DispatchState.ACCEPTED, DispatchState.INTERRUPTED)
+                    or state.accepted_recipients.get(recipient.id) == route
+                )
+                message = dict(payload)
+                if handed_off:
+                    if payload.get("type") not in _REMINDER_TYPES:
+                        continue
+                    last = self._last_sent.setdefault(identity, now)
+                    if (now - last).total_seconds() < REMINDER_SECONDS:
+                        continue
+                    message |= {"returning_home": False, "reminder": True}
+                    if payload.get("type") == DetectorKind.BURST_LEAK.value:
+                        runtime = self.manager.engine.runtimes[DetectorKind.BURST_LEAK]
+                        message["volume_l"] = runtime.plausible_volume_l
+                if identity in self._service_missing and not self._service_available(recipient):
+                    continue  # already logged; sent as soon as the service exists
+                self._service_missing.discard(identity)
+                self._last_sent[identity] = now
+                task = asyncio.create_task(self._dispatch(event_id, recipient, message))
                 self._dispatch_tasks[identity] = task
                 self._delivery_tasks.add(task)
         # Fast local services complete without making slower recipients a barrier.
@@ -768,6 +835,7 @@ class NotificationController:
                 str(payload.get("type", "unknown")),
                 {**payload, "flow_lph": self.manager.current_flow_lph},
                 returning_home=bool(payload.get("returning_home")),
+                reminder=bool(payload.get("reminder")),
                 authorize=lambda: self._eligible(event_id, recipient),
                 on_dispatch=handed_off,
             )
@@ -807,6 +875,8 @@ class NotificationController:
         if isinstance(event_id, str):
             self._events.pop(event_id, None)
             self.acknowledgements.pop(event_id, None)
+            self._service_missing = {i for i in self._service_missing if i[0] != event_id}
+            self._last_sent = {i: t for i, t in self._last_sent.items() if i[0] != event_id}
             tasks = [
                 task
                 for (pending_event, _route), task in self._dispatch_tasks.items()
@@ -962,13 +1032,18 @@ class NotificationController:
     async def _async_tracker_changed(self, event: Event) -> None:
         old_state = event.data.get("old_state")
         new_state = event.data.get("new_state")
-        if old_state is None or new_state is None:
-            return
-        if old_state.state == "home" or new_state.state != "home":
-            return
-
         tracker_entity = event.data.get("entity_id")
-        if not isinstance(tracker_entity, str):
+        if not isinstance(tracker_entity, str) or new_state is None:
+            return
+        if new_state.state in _NO_PRESENCE:
+            return
+        previous = self._presence.get(tracker_entity)
+        self._presence[tracker_entity] = new_state.state
+        if old_state is None:
+            return
+        if old_state.state not in _NO_PRESENCE:
+            previous = old_state.state
+        if previous == "home" or new_state.state != "home":
             return
 
         events = (
@@ -1013,13 +1088,15 @@ class NotificationController:
         payload: dict[str, Any],
         *,
         returning_home: bool,
+        reminder: bool = False,
         authorize: Callable[[], bool] | None = None,
         on_dispatch: Callable[[], None] | None = None,
     ) -> bool:
         if recipient.is_display:
             return False  # defense in depth: a display has no notify service
         domain, service = recipient.notify_service.split(".", 1)
-        if not self.hass.services.has_service(domain, service):
+        if not self._service_available(recipient):
+            self._service_missing.add((event_id, self._delivery_key(recipient)))
             _LOGGER.warning(
                 "Notification service %s for recipient %s is unavailable",
                 recipient.notify_service,
@@ -1045,8 +1122,8 @@ class NotificationController:
             if returning_home
             else self._translate(
                 strings,
-                "notification_title",
-                "Water Leak Guard: {detector}",
+                "notification_title_reminder" if reminder else "notification_title",
+                "Reminder: {detector}" if reminder else "Water Leak Guard: {detector}",
                 detector=detector,
             )
         )
@@ -1131,7 +1208,9 @@ class NotificationController:
                     }
                 )
 
-        if is_burst and recipient.critical_enabled:
+        if (is_burst and recipient.critical_enabled) or (
+            detector_type == "external_leak" and recipient.critical_external_enabled
+        ):
             notification_data.update(
                 {
                     "ttl": 0,
@@ -1160,6 +1239,102 @@ class NotificationController:
             blocking=True,
         )
         return True
+
+    @property
+    def outages_sent(self) -> list[list[str]]:
+        """Reported outages, saved so a restart does not repeat the message."""
+        return [list(item) for item in sorted(self._outages_sent)]
+
+    def restore_outages(self, raw: Any) -> None:
+        if isinstance(raw, list):
+            self._outages_sent = {
+                (item[0], item[1])
+                for item in raw
+                if isinstance(item, list)
+                and len(item) == 2
+                and all(isinstance(part, str) for part in item)
+            }
+
+    @callback
+    def report_outages(self, outages: dict[str, tuple[str | None, bool]], now: float) -> None:
+        """Send one message per outage and phone; a recovery allows the next one."""
+        self._outages_now = now
+        sent = {item for item in self._outages_sent if item[0] in outages}
+        due = {key: name for key, (name, is_due) in outages.items() if is_due}
+        waiting = [
+            (recipient, wanted)
+            for recipient in self.recipients.values()
+            if not recipient.is_display
+            and not (wanted := {(key, recipient.id) for key in due}) <= sent
+            and self._service_available(recipient)
+        ]
+        if not waiting:
+            self._outages_hold_until = None
+        elif self._outages_hold_until is None:
+            self._outages_hold_until = now + OUTAGE_COLLECT_SECONDS
+        if waiting and now < self._outages_hold_until:
+            waiting = []
+        for _recipient, wanted in waiting:
+            sent |= wanted
+        if sent != self._outages_sent:
+            self._outages_sent = sent
+            self._persist_callback()
+        # Start sending last: a failure takes its marks back, possibly at once.
+        for recipient, _wanted in waiting:
+            task = self.hass.async_create_task(self._async_send_outage(recipient, dict(due)))
+            self._delivery_tasks.add(task)
+            task.add_done_callback(self._delivery_tasks.discard)
+
+    async def _async_send_outage(
+        self, recipient: NotificationRecipient, due: dict[str, str | None]
+    ) -> None:
+        strings = await self._async_common_translations()
+        parts = []
+        title = ("outage_title_external", "Water Leak Guard: leak sensor unreachable")
+        if FLOW_OUTAGE in due:
+            title = ("outage_title_flow", "Water Leak Guard: no measurement from the water meter")
+            parts.append(
+                self._translate(
+                    strings,
+                    "outage_flow",
+                    "The water meter has not delivered a valid measurement for a long time. "
+                    "A leak may go undetected.",
+                )
+            )
+            if due[FLOW_OUTAGE]:
+                parts.append(
+                    self._translate(
+                        strings,
+                        "outage_flow_silent",
+                        "If your meter reports only on changes and no water was used, "
+                        "this is normal.",
+                    )
+                )
+        if names := sorted(name for key, name in due.items() if name and key != FLOW_OUTAGE):
+            parts.append(
+                self._translate(
+                    strings,
+                    "outage_external",
+                    "Unreachable leak sensors: {names}. A new leak there goes undetected, "
+                    "and a running alarm does not end by itself.",
+                    names=", ".join(names),
+                )
+            )
+        try:
+            await self.hass.services.async_call(
+                *recipient.notify_service.split(".", 1),
+                {
+                    "title": self._translate(strings, *title),
+                    "message": " ".join(parts),
+                    "data": {"tag": f"wld_{self.entry.entry_id}_outage"},
+                },
+                blocking=True,
+            )
+        except Exception:
+            _LOGGER.exception("Outage message to %s failed; will retry", recipient.name)
+            self._outages_sent -= {(key, recipient.id) for key in due}
+            self._outages_hold_until = self._outages_now + OUTAGE_RETRY_SECONDS
+            self._persist_callback()
 
     async def _async_send_feedback(
         self,

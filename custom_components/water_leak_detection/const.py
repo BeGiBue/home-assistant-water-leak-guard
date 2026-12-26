@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 
 DOMAIN = "water_leak_detection"
 NAME = "Water Leak Guard"
-VERSION = "3.1.4"
+VERSION = "3.2.0-beta.1"
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.SENSOR,
@@ -31,6 +31,7 @@ RECIPIENT_NAME = "name"
 RECIPIENT_NOTIFY_SERVICE = "notify_service"
 RECIPIENT_TRACKER_ENTITY = "tracker_entity"
 RECIPIENT_CRITICAL_ENABLED = "critical_enabled"
+RECIPIENT_CRITICAL_EXTERNAL = "critical_external_enabled"
 RECIPIENT_ALLOW_GLOBAL_ACK = "allow_global_ack"
 RECIPIENT_TRUSTED_STATIONARY = "trusted_stationary"
 RECIPIENT_TOKEN = "token"
@@ -127,6 +128,19 @@ DEFAULT_SHUTOFF_BURST = True
 STORAGE_VERSION = 2
 STORAGE_KEY_PREFIX = f"{DOMAIN}.runtime"
 TICK_SECONDS = 10
+SAVE_SECONDS = 10
+IDLE_SAVE_SECONDS = 900  # nothing in progress: only the last measurement time changes
+SAVE_RETRY_SECONDS = 60
+# Without a measurement for this long the user is told. Other platforms may report
+# only when the flow changes, so silence alone counts much later there.
+OVERDUE_SECONDS = 3600
+OVERDUE_SILENT_SECONDS = 86400
+MISSING_NOTIFY_SECONDS = 300
+# A failing radio hub loses its sensors one by one: collect them into one message.
+OUTAGE_COLLECT_SECONDS = 300
+OUTAGE_RETRY_SECONDS = 900
+# Burst Leak and external leaks are repeated until muted, acknowledged or ended.
+REMINDER_SECONDS = 900
 
 SERVICE_START_HIGH_FLOW_BYPASS = "start_high_flow_bypass"
 SERVICE_CANCEL_HIGH_FLOW_BYPASS = "cancel_high_flow_bypass"

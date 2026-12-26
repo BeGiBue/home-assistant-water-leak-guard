@@ -65,7 +65,7 @@ Quittierungen hängen immer an genau dieser Event-ID. Endet die physische Situat
 
 Der Kern arbeitet unabhängig von der Einheit des Quellsensors. Intern rechnet er den Durchfluss in l/h und das Volumen in Litern.
 
-Negative und nicht endliche Durchflusswerte sind ungültige Messungen. Sie zählen nie als Durchfluss 0 oder als Beleg für Ruhe. Bestätigte Leckagen bleiben erhalten.
+Leicht negativer Durchfluss bis -20 l/h ist Rauschen im Stillstand und zählt als 0. Kleinere und nicht endliche Durchflusswerte sind ungültige Messungen. Sie zählen nie als Durchfluss 0 oder als Beleg für Ruhe. Bestätigte Leckagen bleiben erhalten.
 
 ## 5. Verhalten bei Sensorausfall
 
@@ -100,7 +100,8 @@ Der Notification Controller ist von der Detection Engine getrennt. Er verwaltet:
 - die globale Quittierung
 - die Prüfung der Home-Zone
 - die erneute Benachrichtigung bei der Heimkehr
-- die Critical-Payload für Burst
+- die Erinnerungen bei Rohrbruch und externen Lecks
+- kritische Meldungen bei Rohrbruch und externen Lecks
 
 Einen Detektor zurücksetzen kann er nicht.
 

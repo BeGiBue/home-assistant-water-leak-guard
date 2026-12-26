@@ -8,6 +8,8 @@ permissions:
 
 jobs:
   validate-hacs:
+    # HACS only validates public repositories.
+    if: github.repository == 'BeGiBue/home-assistant-water-leak-guard'
     runs-on: ubuntu-latest
     steps:
       - name: HACS validation

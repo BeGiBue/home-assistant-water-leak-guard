@@ -52,7 +52,8 @@
           "name": "Anzeigename",
           "notify_service": "Companion-Benachrichtigungsdienst",
           "tracker_entity": "Device Tracker",
-          "critical_enabled": "Kritische Burst-Leak-Alarme erlauben",
+          "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
+          "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
           "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
@@ -94,7 +95,8 @@
       "recipient_name_required": "Bitte gib einen Namen für das Benachrichtigungsgerät ein.",
       "required_fields_missing": "Bitte fülle alle erforderlichen Felder aus.",
       "derived_source": "Abgeleitete Sensoren von Wasserwächter dürfen nicht als Messquelle verwendet werden.",
-      "duplicate_external_source": "Diese Quelle ist bereits konfiguriert."
+      "duplicate_external_source": "Diese Quelle ist bereits konfiguriert.",
+      "mqtt_timestamp_missing": "Die Telegramme dieses MQTT-Sensors enthalten keine Messzeit im Feld „timestamp“. Ohne sie bleibt die Leckerkennung gesperrt. Mit wmbusmeters ist das Feld vorhanden. Zum trotzdem Übernehmen noch einmal absenden."
     },
     "abort": {
       "already_configured": "Dieser Durchflusssensor ist bereits konfiguriert.",
@@ -165,7 +167,8 @@
           "name": "Anzeigename",
           "notify_service": "Companion-Benachrichtigungsdienst",
           "tracker_entity": "Device Tracker",
-          "critical_enabled": "Kritische Burst-Leak-Alarme erlauben",
+          "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
+          "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
           "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
@@ -202,7 +205,8 @@
           "name": "Anzeigename",
           "notify_service": "Companion-Benachrichtigungsdienst",
           "tracker_entity": "Device Tracker",
-          "critical_enabled": "Kritische Burst-Leak-Alarme erlauben",
+          "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
+          "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
           "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
@@ -277,7 +281,7 @@
           "id": "Quelle",
           "go_back": "Zurück"
         },
-        "description": "ACTIVE kann erst nach echtem OFF oder autorisiertem External Reset entfernt werden."
+        "description": "Ein Sensor mit laufendem Alarm lässt sich erst entfernen, wenn er wieder trocken meldet oder der Alarm zurückgesetzt wurde."
       },
       "acknowledgements": {
         "title": "Aktive Meldungen quittieren",
@@ -340,7 +344,7 @@
       "invalid_low_stability": "Bei aktivierter Stabilitätserkennung muss das Fenster positiv und höchstens so lang wie die Früherkennung sein. Früherkennung muss kürzer als die normale Low-Erkennung sein. Toleranzen müssen positiv sein, der stabile Anteil größer als 0 und höchstens 100 %.",
       "invalid_external_source": "Ungültige externe Leckquelle.",
       "duplicate_external_source": "Diese Quelle ist bereits konfiguriert.",
-      "external_source_active": "Aktive Quelle: zuerst echtes OFF oder autorisierter External Reset.",
+      "external_source_active": "Für diesen Sensor läuft noch ein Alarm. Warte, bis er wieder trocken meldet, oder setze den externen Alarm zuerst zurück.",
       "external_manager_unavailable": "Integration zuerst laden, damit der sichere Quellzustand geprüft werden kann.",
       "external_persistence_failed": "Speichern fehlgeschlagen. Der bisherige Alarmzustand bleibt erhalten.",
       "acknowledgement_rejected": "Quittierung abgelehnt: aktuelles Ereignis, berechtigter Empfänger und Home erforderlich.",
@@ -353,7 +357,8 @@
       "display_user_not_allowed": "Ein Wanddisplay gilt immer als zuhause und kann daher nicht mit dem Besitzer oder einem Administrator gekoppelt werden. Lege einen eigenen Kiosk-Benutzer ohne Adminrechte an oder wähle die einzelne Anmeldung des Kiosk-Geräts (🔑).",
       "display_user_in_use": "Dieser Benutzer oder eine seiner Anmeldungen ist bereits mit einem anderen Empfänger gekoppelt. Ein Wanddisplay braucht einen eigenen Kiosk-Benutzer, den sonst niemand nutzt – oder wähle die einzelne Anmeldung des Kiosk-Geräts (🔑).",
       "session_user_reserved_for_display": "Dieser Benutzer ist einem Wanddisplay zugeordnet (als Kiosk-Benutzer oder als Benutzer der Display-Anmeldung). Wähle einen anderen Benutzer oder eine Anmeldung eines anderen Benutzers.",
-      "display_login_not_allowed": "Diese Anmeldung kann kein Wanddisplay sein: Sie stammt aus der Companion-App (Handy/Tablet) oder gehört einem Benutzer, den schon ein Handy-Empfänger nutzt. Sonst wäre dieses Gerät überall „zuhause“. Wähle die Anmeldung des Kiosk-Browsers."
+      "display_login_not_allowed": "Diese Anmeldung kann kein Wanddisplay sein: Sie stammt aus der Companion-App (Handy/Tablet) oder gehört einem Benutzer, den schon ein Handy-Empfänger nutzt. Sonst wäre dieses Gerät überall „zuhause“. Wähle die Anmeldung des Kiosk-Browsers.",
+      "mqtt_timestamp_missing": "Die Telegramme dieses MQTT-Sensors enthalten keine Messzeit im Feld „timestamp“. Ohne sie bleibt die Leckerkennung gesperrt. Mit wmbusmeters ist das Feld vorhanden. Zum trotzdem Übernehmen noch einmal absenden."
     },
     "abort": {
       "no_mobile_app_notify_services": "Es wurden keine mobile_app-Benachrichtigungsdienste gefunden. Richte zuerst die Home Assistant Companion App ein.",
@@ -430,6 +435,9 @@
           },
           "detectors": {
             "name": "Detektorzustände"
+          },
+          "measurement_overdue": {
+            "name": "Messung überfällig"
           }
         }
       },
@@ -542,6 +550,32 @@
           "waiting_for_measurement": "Warte auf Messung",
           "blocked": "Gesperrt"
         }
+      },
+      "learned_burst_limit": {
+        "name": "Gelernte Rohrbruch-Grenze",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "learning": "Lernt noch",
+              "trial": "Probebetrieb",
+              "active": "Aktiv",
+              "not_needed": "Keine engere Grenze möglich"
+            }
+          },
+          "available_from": {
+            "name": "Frühestens verfügbar ab"
+          },
+          "trial_since": {
+            "name": "Probebetrieb seit"
+          },
+          "trial_alarms": {
+            "name": "Alarme im Probebetrieb"
+          },
+          "last_trial_alarm": {
+            "name": "Letzter Alarm im Probebetrieb"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -594,6 +628,9 @@
             "name": "Burst-Leak-Schutz aktiv"
           }
         }
+      },
+      "use_learned_burst_limit": {
+        "name": "Gelernte Rohrbruch-Grenze verwenden"
       }
     },
     "number": {
@@ -603,10 +640,10 @@
     }
   },
   "common": {
-    "detector_slow_leak": "Slow Leak",
-    "detector_low_flow": "Low Flow",
-    "detector_high_flow": "High Flow",
-    "detector_burst_leak": "Burst Leak",
+    "detector_slow_leak": "Kleines Dauerleck (Slow Leak)",
+    "detector_low_flow": "Wasser läuft zu lange (Low Flow)",
+    "detector_high_flow": "Anhaltend hoher Verbrauch (High Flow)",
+    "detector_burst_leak": "Rohrbruch (Burst Leak)",
     "notification_title": "Wasserwächter: {detector}",
     "notification_title_returning_home": "Wasserleck weiterhin aktiv",
     "notification_returned_home": "Du bist nach Hause zurückgekehrt, während dieses Ereignis noch aktiv ist.",
@@ -618,12 +655,18 @@
     "global_ack_rejected_title": "Globale Quittierung abgelehnt",
     "global_ack_rejected_message": "Dieses Gerät befindet sich aktuell nicht in der Home-Zone. Der Alarm kann nur für dieses Gerät stummgeschaltet werden.",
     "action_external_reset": "Externen Alarm zurücksetzen",
-    "detector_external_leak": "Externer Lecksensor"
+    "detector_external_leak": "Externer Lecksensor",
+    "outage_flow": "Vom Wasserzähler kommt seit längerer Zeit keine gültige Messung. Ein Leck wird möglicherweise nicht erkannt.",
+    "outage_external": "Nicht erreichbare Lecksensoren: {names}. Ein neues Leck dort wird nicht erkannt, und ein laufender Alarm endet nicht von selbst.",
+    "outage_title_flow": "Wasserwächter: Keine Messung vom Wasserzähler",
+    "outage_title_external": "Wasserwächter: Lecksensor nicht erreichbar",
+    "outage_flow_silent": "Meldet dein Zähler nur bei Änderungen und wurde kein Wasser verbraucht, ist das normal.",
+    "notification_title_reminder": "Erinnerung: {detector}"
   },
   "services": {
     "start_high_flow_bypass": {
       "name": "High-Flow-Bypass starten",
-      "description": "Unterdrückt High Flow vorübergehend. Burst Leak bleibt vollständig aktiv.",
+      "description": "Unterdrückt Slow Leak, Low Flow und High Flow für eine begrenzte Zeit. Burst Leak und externe Lecksensoren melden weiter.",
       "fields": {
         "config_entry_id": {
           "name": "Konfigurationseintrag-ID",
@@ -757,12 +800,28 @@
       "description": "Die Durchflussquelle {entity_id} verwendet kein force_update. Home Assistant kann identische gültige MQTT-Messungen unterdrücken. Ein einzelner Nullwert und interne Ticks reichen nicht für den sicheren Low-Reset. Setze force_update: true in der MQTT-Sensor-/Discovery-Konfiguration und prüfe expire_after sowie den expliziten Source-Timeout anhand der tatsächlichen Telegrammabstände. Fehlende Telegramme gelten niemals als Nullverbrauch."
     },
     "mqtt_measurement_provenance": {
-      "title": "MQTT-Messherkunft nicht bestätigt",
-      "description": "Für {entity_id} wurde keine neue originale Messung bestätigt. Die Durchflusserkennung ist für diese Nachricht gesperrt; bestehende Alarme bleiben erhalten. Übernimm die originale Radio-Messzeit als timezone-aware timestamp in den MQTT-JSON-Payload. force_update allein reicht nicht. Retained, wiederholte, verspätete oder zukünftige Pakete liefern keine Evidenz. Prüfe die Anleitung zur MQTT-Messherkunft und den Diagnosestatus."
+      "title": "Messungen des Zählers werden abgelehnt",
+      "description": "Die Telegramme von {entity_id} lassen sich nicht als neue Messung bestätigen. Solange wird kein Leck erkannt. Laufende Alarme bleiben bestehen. Häufige Ursachen: Im MQTT-Telegramm fehlt das Feld „timestamp“ mit Datum, Uhrzeit und Zeitzone, die Uhr des Senders geht falsch, oder es kommen nur alte, gespeicherte Nachrichten an. Den genauen Grund zeigt die Karte unter „Grund und Messherkunft“ und die Entität „Hydraulische Überwachung“."
     },
     "runtime_safety_recovery": {
       "title": "Sicherheitszustand muss wiederhergestellt werden",
       "description": "Für {name} ist der Laufzeitspeicher beschädigt oder enthält widersprüchliche Alarmidentitäten. Alarm- und Absperranforderungen bleiben konservativ erhalten; betroffene Quittierungen und Resets sind gesperrt. Sichern Sie die Originaldatei, stoppen Sie Home Assistant und stellen Sie ein geprüftes vollständiges Backup wieder her. Löschen Sie den Speicher nicht, um den Alarm zu beenden. Prüfen Sie anschließend Quellen und Diagnose. Die Integration betätigt kein Ventil. Fehlt die Datei .storage/water_leak_detection.runtime.EINTRAGS_ID und liegt daneben eine Kopie …corrupt.ZEIT (Home Assistant hat ungültiges JSON beiseitegelegt), dann bei gestopptem Home Assistant ein Backup zurückspielen. Ohne Backup: bei gestopptem Home Assistant die .corrupt-Kopie aus .storage verschieben; damit verzichten Sie bewusst auf den gespeicherten Zustand."
+    },
+    "runtime_storage_failed": {
+      "title": "Daten können nicht gespeichert werden",
+      "description": "{name} kann seinen Zustand nicht speichern. Lecks werden weiter erkannt. Bei MQTT-Zählern enden ein laufender Alarm und die Absperranforderung erst, wenn das Speichern wieder gelingt. Neue Alarme, Quittierungen und Lerndaten gehen bei einem Neuladen oder Neustart verloren. Prüfe, ob der Speicher von Home Assistant voll, schreibgeschützt oder defekt ist. Der Hinweis verschwindet, sobald das Speichern wieder gelingt."
+    },
+    "measurement_overdue": {
+      "title": "Seit längerer Zeit keine Messung",
+      "description": "Von {entity_id} kommt seit längerer Zeit keine gültige Messung. Ein Leck wird möglicherweise nicht erkannt. Laufende Alarme bleiben bestehen. Prüfe Batterie, Funkempfang und die Integration des Zählers. Meldet dein Sensor nur bei Änderungen und wurde länger kein Wasser verbraucht, ist das normal. Der Hinweis verschwindet mit der nächsten Messung."
+    },
+    "notify_service_missing": {
+      "title": "Benachrichtigung nicht möglich",
+      "description": "Bei einem Leck werden diese Geräte nicht benachrichtigt: {names}. Ihr Benachrichtigungsdienst fehlt in Home Assistant. Das passiert, wenn ein Handy umbenannt, ersetzt oder aus der Companion App entfernt wurde. Wähle unter „Konfigurieren → Benachrichtigungsempfänger“ den neuen Dienst und den Device Tracker des neuen Handys oder entferne den Empfänger."
+    },
+    "external_sensor_offline": {
+      "title": "Externer Lecksensor nicht erreichbar",
+      "description": "Diese Lecksensoren melden sich seit längerer Zeit nicht: {names}. Ein neues Leck dort wird nicht erkannt, und ein laufender Alarm endet nicht von selbst. Prüfe Batterie und Funkverbindung. Der Hinweis verschwindet, sobald der Sensor wieder erreichbar ist."
     }
   },
   "exceptions": {
@@ -783,6 +842,9 @@
     },
     "external_reset_action_unavailable": {
       "message": "Externe Reset-Aktion nicht verfügbar, oder der Empfänger ist nicht zu Hause berechtigt."
+    },
+    "learned_burst_not_ready": {
+      "message": "Die gelernte Rohrbruch-Grenze lässt sich noch nicht einschalten. Entweder sind die mindestens 14 Lerntage noch nicht vorbei, oder euer Verbrauch ist für eine engere Grenze zu hoch."
     }
   }
 }

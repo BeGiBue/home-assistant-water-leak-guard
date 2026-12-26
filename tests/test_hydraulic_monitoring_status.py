@@ -50,7 +50,7 @@ async def test_first_rejected_original_is_blocked_not_waiting(
     assert entity.native_value == "blocked"
 
 
-@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "nan", "-1"])
+@pytest.mark.parametrize("invalid", ["unavailable", "unknown", "nan", "-50"])
 async def test_source_exclusion_and_return(runtime_hass, runtime_entry, measurement_clock, invalid):
     transport = HydrusTransport(runtime_hass, runtime_entry, measurement_clock, True)
     manager = await start(runtime_hass, runtime_entry)

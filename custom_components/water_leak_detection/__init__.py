@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import translation
+from homeassistant.helpers.storage import Store
 
 from .card import async_register_card, async_remove_loader_resource
 from .const import (
@@ -22,8 +23,11 @@ from .const import (
     SERVICE_EXTERNAL_RESET,
     SERVICE_RESET_LEARNING,
     SERVICE_START_HIGH_FLOW_BYPASS,
+    STORAGE_KEY_PREFIX,
+    STORAGE_VERSION,
 )
 from .manager import WaterLeakManager
+from .repairs import delete_all_repairs
 from .websocket import async_register as async_register_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -254,7 +258,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove the dashboard card loader resource with the last entry."""
+    """Remove saved state and notices, and the card resource with the last entry."""
+    await Store(hass, STORAGE_VERSION, f"{STORAGE_KEY_PREFIX}.{entry.entry_id}").async_remove()
+    delete_all_repairs(hass, entry.entry_id)
     if not any(
         other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)
     ):

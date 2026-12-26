@@ -77,6 +77,13 @@ async def async_get_config_entry_diagnostics(
             "detector_settings": asdict(manager.engine.settings),
             "thresholds": asdict(thresholds),
             "learning": {**asdict(learning), "confidence": learning.confidence.value},
+            "learned_burst_limit": {
+                "status": manager.learned_burst_status,
+                "peaks_since": manager.learner.peaks_since,
+                "trial_since": manager.learner.trial_since,
+                "trial_alarms": manager.learner.trial_count,
+                "last_trial_alarm": manager.learner.trial_last,
+            },
             "long_term_learning": {
                 "confirmed_long_term_normal_max_lph": (
                     long_term.confirmed_long_term_normal_max_lph

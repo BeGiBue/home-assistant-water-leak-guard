@@ -8,8 +8,16 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from hashlib import sha256
-from math import isfinite
+from math import ceil, isfinite
 from typing import Any
+
+from .validation import nonnegative_float, parse_datetime
+
+# Learned Burst limit: above every normal peak, never above the configured limit.
+LEARNED_BURST_MIN_DAYS = 14
+LEARNED_BURST_FLOOR_LPH = 1500.0
+LEARNED_BURST_USUAL_FACTOR = 1.8
+LEARNED_BURST_PEAK_FACTOR = 1.3
 
 
 class LearningConfidence(StrEnum):
@@ -76,6 +84,64 @@ class AdaptiveFlowLearner:
         self._clock_utc: datetime | None = None
         self._clock_runtime: datetime | None = None
         self._rollback_samples: set[str] = set()
+        self._clear_burst_reference()
+
+    def _clear_burst_reference(self) -> None:
+        # Peaks above the High threshold are complete only since this moment.
+        self.peaks_since: datetime | None = None
+        # Kept while learning pauses (e.g. holidays), replaced by the next reliable one.
+        self.burst_reference_lph: float | None = None
+        # Part of the learned state: after a reset or a new meter it is on trial again.
+        self.burst_enabled = False
+        self.trial_since: datetime | None = None
+        self.trial_count = 0
+        self.trial_peak_lph = 0.0  # Highest flow during a trial alarm.
+        self.trial_last: datetime | None = None
+
+    @property
+    def burst_reference_from(self) -> datetime | None:
+        """Earliest moment a learned Burst limit may exist."""
+        if self.peaks_since is None:
+            return None
+        return self.peaks_since + timedelta(days=LEARNED_BURST_MIN_DAYS)
+
+    def update_burst_reference(self, now: datetime, confirmed_peak_lph: float | None) -> None:
+        """Derive the learned Burst limit from enough complete normal days."""
+        if self.burst_reference_from is None or now < self.burst_reference_from:
+            return
+        snapshot = self.snapshot(now)
+        if (
+            snapshot.confidence is not LearningConfidence.RELIABLE
+            or snapshot.learned_max_lph is None
+        ):
+            return
+        peak = max(*(sample.peak_lph for sample in self.samples), confirmed_peak_lph or 0.0)
+        reference = max(
+            snapshot.learned_max_lph * LEARNED_BURST_USUAL_FACTOR,
+            peak * LEARNED_BURST_PEAK_FACTOR,
+        )
+        if self.burst_enabled:
+            # A tighter limit would act without having been on trial.
+            reference = max(reference, self.burst_reference_lph or 0.0)
+        self.burst_reference_lph = reference
+        self.trial_since = self.trial_since or now
+
+    def restart_trial(self, now: datetime) -> None:
+        """Begin counting anew."""
+        self.trial_since = now
+        self.trial_count = 0
+        self.trial_peak_lph = 0.0
+
+    def set_burst_enabled(self, enabled: bool, now: datetime) -> None:
+        """Put the learned limit into effect or back on trial."""
+        if self.burst_enabled and not enabled:
+            self.restart_trial(now)
+        self.burst_enabled = enabled
+
+    def record_trial_alarm(self, now: datetime) -> None:
+        """Count an alarm the learned limit would have raised."""
+        self.trial_count += 1
+        self.trial_last = now
 
     def update_window(self, window_days: int, now: datetime) -> None:
         """Change the rolling window while retaining still-valid samples."""
@@ -98,6 +164,7 @@ class AdaptiveFlowLearner:
         timing = now if runtime_now is None else runtime_now
         if runtime_now is not None:
             self.observe_clock(now, runtime_now)
+        self.peaks_since = self.peaks_since or now
         flow = max(0.0, float(flow_lph))
         changed = self._prune(now)
 
@@ -137,16 +204,22 @@ class AdaptiveFlowLearner:
         self.samples.clear()
         self._episode = None
         self._rollback_samples.clear()
+        self._clear_burst_reference()
         self._clock_utc = None
         self._clock_runtime = None
 
-    def snapshot(self, now: datetime) -> LearningSnapshot:
-        """Return robust short/long references and confidence."""
+    def snapshot(self, now: datetime, below_lph: float | None = None) -> LearningSnapshot:
+        """Return robust references and confidence, optionally of lower peaks only."""
         self._prune(now)
-        peaks = [sample.peak_lph for sample in self.samples]
+        samples = [
+            sample
+            for sample in self.samples
+            if below_lph is None or sample.peak_lph < below_lph
+        ]
+        peaks = [sample.peak_lph for sample in samples]
         short_cutoff = now - timedelta(days=min(7, self.window_days))
         short_peaks = [
-            sample.peak_lph for sample in self.samples if sample.timestamp >= short_cutoff
+            sample.peak_lph for sample in samples if sample.timestamp >= short_cutoff
         ]
 
         long_ref = _percentile(peaks, 0.95)
@@ -163,20 +236,20 @@ class AdaptiveFlowLearner:
             weighted = (0.65 * short_ref) + (0.35 * long_ref)
             learned = max(weighted, long_ref * 0.85)
 
-        coverage_dates = {sample.timestamp.date() for sample in self.samples}
+        coverage_dates = {sample.timestamp.date() for sample in samples}
         coverage_days = len(coverage_dates)
         age_days = 0
-        if self.samples:
+        if samples:
             age_days = max(
                 1,
                 int(
-                    (now - min(sample.timestamp for sample in self.samples)).total_seconds()
+                    (now - min(sample.timestamp for sample in samples)).total_seconds()
                     // 86400
                 )
                 + 1,
             )
 
-        sample_count = len(self.samples)
+        sample_count = len(samples)
         reliable_days = min(14, max(7, self.window_days // 2))
         if sample_count < 5 or coverage_days < 3:
             confidence = LearningConfidence.INSUFFICIENT
@@ -222,7 +295,16 @@ class AdaptiveFlowLearner:
         """Serialize Rolling only; High provenance belongs exclusively to LT."""
         if now is not None and runtime_now is not None:
             self.observe_clock(now, runtime_now)
-        result = {"samples": [sample.to_dict() for sample in self.samples]}
+        result: dict[str, Any] = {
+            "samples": [sample.to_dict() for sample in self.samples],
+            "peaks_since": _iso(self.peaks_since),
+            "burst_reference_lph": self.burst_reference_lph,
+            "burst_enabled": self.burst_enabled,
+            "trial_since": _iso(self.trial_since),
+            "trial_count": self.trial_count,
+            "trial_peak_lph": self.trial_peak_lph,
+            "trial_last": _iso(self.trial_last),
+        }
         future = [
             sample
             for sample in self.samples
@@ -242,6 +324,16 @@ class AdaptiveFlowLearner:
         """Restore valid admitted samples."""
         if not isinstance(raw, dict):
             return
+        self.peaks_since = parse_datetime(raw.get("peaks_since"))
+        if self.peaks_since is not None:
+            reference = nonnegative_float(raw.get("burst_reference_lph"))
+            self.trial_since = parse_datetime(raw.get("trial_since"))
+            if reference and self.trial_since is not None:
+                self.burst_reference_lph = reference
+                self.burst_enabled = raw.get("burst_enabled") is True
+            self.trial_count = int(nonnegative_float(raw.get("trial_count")) or 0)
+            self.trial_peak_lph = nonnegative_float(raw.get("trial_peak_lph")) or 0.0
+            self.trial_last = parse_datetime(raw.get("trial_last"))
         samples = raw.get("samples", [])
         if not isinstance(samples, list):
             samples = []
@@ -308,6 +400,20 @@ class AdaptiveFlowLearner:
         self.samples = [sample for sample in self.samples if sample.timestamp >= cutoff]
         self._trim_clock_context(now)
         return len(self.samples) != before
+
+
+def learned_burst_limit(
+    reference_lph: float | None, *, configured_lph: float, high_lph: float
+) -> float | None:
+    """Return the learned Burst limit; it only ever tightens the configured one."""
+    if reference_lph is None:
+        return None
+    limit = max(LEARNED_BURST_FLOOR_LPH, high_lph * 1.10, reference_lph)
+    return min(configured_lph, ceil(limit / 10) * 10.0)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
 
 
 def _fingerprint(sample: LearningSample) -> str:

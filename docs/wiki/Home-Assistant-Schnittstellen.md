@@ -31,7 +31,7 @@ Gesamtstatus der Erkennung. Mögliche Zustände:
 
 Sind mehrere Detektoren gleichzeitig aktiv, zeigt der Status die höchste aktive Klasse.
 
-Die Zusatzattribute enthalten unter anderem die Durchfluss- und die Gesamtverbrauchsquelle, die Verfügbarkeit der Quellen, die aktive Event-ID, den aktiven Detektor, die globale Quittierung, die stummgeschalteten Empfänger, den High-Flow-Bypass, die Aktivierung von Slow und Low und die internen Zustände der Detektoren. Große Diagnoseattribute zeichnet der Recorder seit 3.1.0 nicht mehr auf.
+Die Zusatzattribute enthalten unter anderem die Durchfluss- und die Gesamtverbrauchsquelle, die Verfügbarkeit der Quellen, überfällige Messungen (`measurement_overdue`), die aktive Event-ID, den aktiven Detektor, die globale Quittierung, die stummgeschalteten Empfänger, den High-Flow-Bypass, die Aktivierung von Slow und Low und die internen Zustände der Detektoren. Große Diagnoseattribute zeichnet der Recorder seit 3.1.0 nicht mehr auf.
 
 ## Hydraulische Überwachung
 
@@ -94,7 +94,11 @@ Eingestellter statischer Grenzwert für High.
 
 ## Wirksame Burst-Leak-Grenze
 
-Die gerade verwendete absolute Burst-Grenze. Die Attribute zeigen zusätzlich die Normalreferenz, die hydraulische Referenz und den Hinweis, dass das Hydraulikmodell nur einen Rahmen zur Plausibilität liefert.
+Die gerade verwendete absolute Burst-Grenze. Ist die gelernte Rohrbruch-Grenze eingeschaltet, steht hier diese. Die Attribute zeigen zusätzlich die Normalreferenz, die hydraulische Referenz und den Hinweis, dass das Hydraulikmodell nur einen Rahmen zur Plausibilität liefert.
+
+## Gelernte Rohrbruch-Grenze
+
+Vorschlag aus eurem normalen Verbrauch, `unknown` bis genug gelernt ist. Attribute: `status` (`learning`, `trial`, `active`, `not_needed`), frühester Zeitpunkt, Beginn des Probebetriebs sowie Anzahl und Zeitpunkt der Alarme, die sie im Probebetrieb ausgelöst hätte.
 
 ---
 
@@ -114,7 +118,8 @@ Die gerade verwendete absolute Burst-Grenze. Die Attribute zeigen zusätzlich di
 
 - Slow-Leak-Erkennung: schaltet nur den Slow-Leak-Detektor ein oder aus.
 - Low-Flow-Erkennung: schaltet nur den Low-Flow-Detektor ein oder aus.
-- High-Flow-Bypass: startet oder beendet den zeitlich begrenzten Bypass. Burst bleibt immer aktiv.
+- High-Flow-Bypass: startet oder beendet den zeitlich begrenzten Bypass für Slow Leak, Low Flow und High Flow. Burst bleibt immer aktiv.
+- Gelernte Rohrbruch-Grenze verwenden: wechselt vom Probebetrieb zur gelernten Grenze und zurück. Einschalten geht nur im Probebetrieb.
 
 ---
 
@@ -132,7 +137,7 @@ Standarddauer für einen Bypass, der über den Schalter gestartet wird. Bereich:
 |---|---|
 | `water_leak_detection.start_high_flow_bypass` | Bypass starten. Optional `config_entry_id` und `duration_minutes`. Mit nur einer geladenen Instanz kann `config_entry_id` entfallen |
 | `water_leak_detection.cancel_high_flow_bypass` | Bypass beenden |
-| `water_leak_detection.reset_learning` | Nur die zugelassenen Lernwerte löschen |
+| `water_leak_detection.reset_learning` | Die Lernwerte und die gelernte Rohrbruch-Grenze löschen |
 | `water_leak_detection.acknowledge_event` | Ein Ereignis für einen berechtigten Empfänger zuhause quittieren (siehe [F04 V3](F04-V3)) |
 | `water_leak_detection.external_reset` | Einen externen Melder berechtigt zurücksetzen (siehe [F04 V3](F04-V3)) |
 | `water_leak_detection.request_external_reset_action` | Eine frische Aktion zum Zurücksetzen anfordern, ohne eine Quittierung aufzuheben |
@@ -199,6 +204,6 @@ Für die Karte registriert die Integration WebSocket-Befehle. Alle nehmen option
 
 Fehlercodes: `not_paired`, `not_home`, `not_allowed`, `event_not_active`, `not_committed`, `rejected`, `instance_not_found`. Die Kopplung prüft der Manager innerhalb seiner Schreibsperre erneut.
 
-Für hydraulische Alarme gibt es keinen Befehl. Sie enden, wenn der Durchfluss die Ruhebedingung erfüllt. Slow und Low enden außerdem beim Ausschalten des Detektors und High Flow beim Start des Bypass (die Karte fragt dann nach). Burst endet nur physisch.
+Für hydraulische Alarme gibt es keinen Befehl. Sie enden, wenn der Durchfluss die Ruhebedingung erfüllt. Slow und Low enden außerdem beim Ausschalten des Detektors, Slow, Low und High beim Start des Bypass (die Karte fragt dann nach). Burst endet nur physisch.
 
 Die Dienste `water_leak_detection.acknowledge_event` und `water_leak_detection.external_reset` bleiben unverändert. Sie verlangen ihre Bindungen an Token oder Nonce, und die Karte ruft sie nicht auf.

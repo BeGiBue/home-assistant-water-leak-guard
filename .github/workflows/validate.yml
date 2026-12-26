@@ -16,7 +16,7 @@ jobs:
       matrix:
         # Oldest supported release and the newest one known to change private
         # Store and registry internals that this integration depends on.
-        home-assistant: ["2026.9.4", "2026.11.0"]
+        home-assistant: ["2026.9.4", "2026.11.0", "2026.12.3"]
     steps:
       - uses: actions/checkout@v7
         with:

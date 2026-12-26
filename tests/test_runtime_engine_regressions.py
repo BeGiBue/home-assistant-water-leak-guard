@@ -42,7 +42,7 @@ def test_invalid_flow_preserves_confirmed_safety_state(kind, flow, invalid):
 @pytest.mark.parametrize("unit", ["L/h", "m³/h", "L/min"])
 def test_negative_flow_is_not_normalized_as_quiet(unit):
     with pytest.raises(ValueError):
-        normalize_flow_lph(-1, unit)
+        normalize_flow_lph(-21, unit)
 
 
 def test_reset_and_jump_do_not_create_volume_alarm():

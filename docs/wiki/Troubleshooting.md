@@ -65,7 +65,7 @@ Das ist so gewollt. Eine Quittierung beendet nur weitere Benachrichtigungen im j
 
 # 7. Der High-Flow-Bypass unterdrückt einen Alarm nicht
 
-Der Bypass unterdrückt nur High Flow. Slow Leak, Low Flow und Burst Leak bleiben aktiv. Das ist eine Sicherheitsentscheidung und kein Fehler.
+Der Bypass unterdrückt Slow Leak, Low Flow und High Flow. Burst Leak und externe Lecksensoren bleiben immer aktiv. Prüfe sonst, ob der Bypass schon abgelaufen ist.
 
 ---
 
@@ -79,6 +79,8 @@ Das ist ausdrücklich gewollt. Ein geplatzter Schlauch beim Befüllen eines Pool
 
 Prüfe den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, die High-Flow-Schwelle, die wirksame Burst-Grenze, das manuell bekannte Maximum sowie Rohrdurchmesser und Druck.
 
+Löst die eingeschaltete gelernte Rohrbruch-Grenze bei normalem Verbrauch aus, schalte „Gelernte Rohrbruch-Grenze verwenden“ wieder aus.
+
 Bei Bedarf setzt `water_leak_detection.reset_learning` das Lernmodell zurück.
 
 ---
@@ -91,6 +93,20 @@ Unavailable gilt nicht als 0. Die Folgen:
 - Aktive Lecks bleiben bestehen.
 - Die Resetzeit läuft nicht auf unbekannter Evidenz weiter.
 - Die laufende Lern-Episode wird verworfen.
+
+Dauert der Ausfall länger als 1 Stunde, erscheint unter *Reparaturen* der Hinweis „Seit längerer Zeit keine Messung“, und die Karte wird gelb. Dasselbe gilt, wenn ein MQTT-Zähler mit `force_update: true` 1 Stunde lang nichts sendet. Andere Sensoren dürfen 24 Stunden schweigen, weil manche nur bei Änderungen melden.
+
+Alle eingerichteten Handys bekommen dazu einmal je Ausfall eine Nachricht. Mehrere Ausfälle innerhalb von 5 Minuten kommen zusammen in einer Nachricht. Bei einem nicht verfügbaren Sensor wird sie nach einem Neustart nicht wiederholt. Erst wenn der Sensor wieder da war und erneut ausfällt, kommt die nächste. Meldet dein Zähler nur bei Änderungen, kann sie auch nach einem Tag ohne Wasserverbrauch kommen. Das ist dann normal.
+
+Für externe Lecksensoren gilt dasselbe: Ist einer 1 Stunde lang nicht erreichbar, erscheint „Externer Lecksensor nicht erreichbar“, und die Handys bekommen eine Nachricht. Steht der Sensor auf „unbekannt“, etwa weil er nach einem Neustart noch nichts gemeldet hat, dauert es 24 Stunden.
+
+> Achtung: Manche Batteriesensoren zeigen auch mit leerer Batterie weiter „trocken“ an. Das kann der Wasserwächter nicht erkennen. Überwache bei solchen Sensoren zusätzlich den Batteriestand.
+
+---
+
+## Hinweis „Benachrichtigung nicht möglich“
+
+Der Benachrichtigungsdienst eines Empfängers fehlt in Home Assistant, meist nach einem Handywechsel. Bei einem Leck bekäme dieses Gerät keine Nachricht. Öffne *Konfigurieren → Benachrichtigungsempfänger*, bearbeite den Empfänger und wähle den Dienst und den Device Tracker des neuen Handys.
 
 ---
 
@@ -150,7 +166,7 @@ Bei ausgeschalteter Discovery legt das Add-on neue oder geänderte Sensoren nich
 4. Im Gesamtstatus `measurement_diagnostics` lesen: tatsächlicher Timeout, `mqtt_measurement_provenance.admission_since`, `force_update` und `expire_after` von MQTT und der Fortschritt beim Low-Reset. Fehlende Telegramme bedeuten nie Nullverbrauch.
 5. Die MQTT-Payload des Durchflusses und den originalen `timestamp` mit Zeitzone prüfen. `force_update: true` erlaubt neue gleichbleibende Meldungen, macht alte Wiederholungen aber nicht neu. Attribute des Gesamtverbrauchs ersetzen die Herkunft des Durchflusses nicht. Seit 3.0.5 gilt ein Telegramm ohne das Feld, das das `value_template` liest, nicht als Messung (`measurement_field_missing`).
 
-`original_measurement_missing` kann auch auf Probleme bei der Auflösung von Entität, Topic oder Adapter oder auf ungültiges JSON hinweisen. Die allgemeine Reparaturmeldung beweist keine einzelne Ursache. Bei `pre_startup_measurement` vergleichst du mit der Grenze aus Start oder Ausfall. Bei Gründen zu Wiederholung oder retained Nachrichten prüfst du die originalen Nachrichten. Bei Zeitstempeln aus der Zukunft oder zu alten Messungen prüfst du die Zeitbasis. `provenance_persistence_failed` verlangt einen Blick in die Logs und eine sichere Wiederherstellung des Speichers, keinen Bypass. Unter Home Assistant 2026.11 trat dieser Grund vor 3.0.5 bei jedem Speichern auf (siehe [Persistenz](Persistenz-und-Betrieb)). Auch bei `verified_original_measurement` lohnt der Blick auf die aktuelle Anzeige und `reason`, denn ein späterer Ausfall kann die Quelle sperren.
+`original_measurement_missing` kann auch auf Probleme bei der Auflösung von Entität, Topic oder Adapter oder auf ungültiges JSON hinweisen. Die allgemeine Reparaturmeldung beweist keine einzelne Ursache. Bei `pre_startup_measurement` vergleichst du mit der Grenze aus Start oder Ausfall. Bei Gründen zu Wiederholung oder retained Nachrichten prüfst du die originalen Nachrichten. Bei Zeitstempeln aus der Zukunft oder zu alten Messungen prüfst du die Uhr des Senders und die von Home Assistant. Die Uhr des Senders darf höchstens 5 Minuten nachgehen und 2 Sekunden vorgehen. `clock_changed` erscheint kurz, nachdem die Systemuhr korrigiert wurde. Die nächste gültige Messung setzt die Überwachung fort. Meldet Home Assistant „Daten können nicht gespeichert werden“, prüfst du, ob der Speicher voll, schreibgeschützt oder defekt ist. Lecks werden in dieser Zeit weiter erkannt. Auch bei `verified_original_measurement` lohnt der Blick auf die aktuelle Anzeige und `reason`, denn ein späterer Ausfall kann die Quelle sperren.
 
 Ein gesperrter oder quittierter Alarm ist keine physische Entwarnung. Aktiver Alarm und Absperranforderung bleiben nach ihren eigenen Regeln bestehen. Die Event-IDs für Dauer und Benachrichtigungen getrennt prüfen. Bei einer Reparatur wegen beschädigter Daten die Datei aufbewahren und eine geprüfte Sicherung nutzen. Nicht löschen.
 

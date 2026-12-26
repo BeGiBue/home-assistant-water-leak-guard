@@ -118,6 +118,7 @@ from .const import (
     RECIPIENT_ALLOW_EXTERNAL_RESET,
     RECIPIENT_ALLOW_GLOBAL_ACK,
     RECIPIENT_CRITICAL_ENABLED,
+    RECIPIENT_CRITICAL_EXTERNAL,
     RECIPIENT_ID,
     RECIPIENT_KIND,
     RECIPIENT_KIND_DISPLAY,
@@ -131,6 +132,7 @@ from .const import (
     DetectorKind,
 )
 from .low_flow_options import low_stability_minutes
+from .mqtt_provenance import original_time_missing
 from .notifications import (
     display_login_problem,
     kiosk_user_problem,
@@ -210,6 +212,11 @@ def _recipient_description_placeholders(
     }
 
 
+def _critical_external(raw: dict[str, Any]) -> bool:
+    """Critical external alerts; follow the Burst setting until chosen separately."""
+    return bool(raw.get(RECIPIENT_CRITICAL_EXTERNAL, raw[RECIPIENT_CRITICAL_ENABLED]))
+
+
 def _validate_source_entities(hass, flow_entity, total_entity):
     """Reject own outputs, including outputs of another instance."""
     errors = {}
@@ -250,6 +257,23 @@ class _NavigationForms:
     def async_show_form(self, *, step_id, data_schema=None, **kwargs):
         if not hasattr(self, "_navigation_forms"):
             self._navigation_forms = {}
+        submitted = getattr(self, "_submitted_sources", None)
+        if kwargs.get("errors") and submitted and data_schema is not None:
+            # The frontend rebuilds the form after an error: keep the selection,
+            # otherwise submitting again would silently use the old sensor.
+            data_schema = probatio.Schema(
+                {
+                    type(marker)(
+                        marker.schema,
+                        description={"suggested_value": submitted[marker.schema]}
+                        if submitted[marker.schema]
+                        else None,
+                    )
+                    if marker.schema in submitted
+                    else marker: validator
+                    for marker, validator in data_schema.schema.items()
+                }
+            )
         required = set()
         if step_id in self._form_parents and data_schema is not None:
             fields = {}
@@ -272,6 +296,19 @@ class _NavigationForms:
         result = super().async_show_form(step_id=step_id, data_schema=data_schema, **kwargs)
         self._navigation_forms[step_id] = (required, result)
         return result
+
+    def _validate_sources(self, flow_entity: str, total_entity: str | None) -> dict[str, str]:
+        """Validate both sources; warn once about MQTT data that cannot be evaluated."""
+        self._submitted_sources = {CONF_FLOW_ENTITY: flow_entity, CONF_TOTAL_ENTITY: total_entity}
+        errors = _validate_source_entities(self.hass, flow_entity, total_entity)
+        if (
+            not errors
+            and getattr(self, "_time_warning", None) != flow_entity
+            and original_time_missing(self.hass, flow_entity)
+        ):
+            self._time_warning = flow_entity
+            errors[CONF_FLOW_ENTITY] = "mqtt_timestamp_missing"
+        return errors
 
     def _navigation_error(self, step_id, user_input):
         if user_input is None or user_input.get("go_back"):
@@ -454,9 +491,6 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
         return f"{state.name} ({unit})" if unit else state.name
 
-    def _validate_sources(self, flow_entity: str, total_entity: str | None) -> dict[str, str]:
-        return _validate_source_entities(self.hass, flow_entity, total_entity)
-
     async def _prepare_source_entry(
         self,
         flow_entity: str,
@@ -527,6 +561,7 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
                         RECIPIENT_NOTIFY_SERVICE: notify_service,
                         RECIPIENT_TRACKER_ENTITY: str(user_input[RECIPIENT_TRACKER_ENTITY]),
                         RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
+                        RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
                         RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
                             RECIPIENT_ALLOW_EXTERNAL_RESET, False
                         )
@@ -696,6 +731,10 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
             probatio.Required(
                 RECIPIENT_CRITICAL_ENABLED,
                 default=bool(current.get(RECIPIENT_CRITICAL_ENABLED, True)),
+            ): BooleanSelector(),
+            probatio.Optional(
+                RECIPIENT_CRITICAL_EXTERNAL,
+                default=_critical_external({RECIPIENT_CRITICAL_ENABLED: True, **current}),
             ): BooleanSelector(),
             probatio.Required(
                 RECIPIENT_ALLOW_GLOBAL_ACK,
@@ -913,14 +952,6 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             ),
             errors=errors,
         )
-
-    def _validate_sources(
-        self,
-        flow_entity: str,
-        total_entity: str | None,
-    ) -> dict[str, str]:
-        """Validate measurement sources in the options flow."""
-        return _validate_source_entities(self.hass, flow_entity, total_entity)
 
     async def async_step_notifications(
         self, user_input: dict[str, Any] | None = None
@@ -1443,6 +1474,7 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
                     RECIPIENT_NOTIFY_SERVICE: notify_service,
                     RECIPIENT_TRACKER_ENTITY: tracker_entity,
                     RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
+                    RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
                     RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
                         RECIPIENT_ALLOW_EXTERNAL_RESET, False
                     )
@@ -1569,6 +1601,7 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
                     RECIPIENT_NOTIFY_SERVICE: notify_service,
                     RECIPIENT_TRACKER_ENTITY: str(user_input[RECIPIENT_TRACKER_ENTITY]),
                     RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
+                    RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
                     RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
                         RECIPIENT_ALLOW_EXTERNAL_RESET,
                         current.get(RECIPIENT_ALLOW_EXTERNAL_RESET, False),

@@ -7,7 +7,7 @@ import glob
 import logging
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import wraps
 from pathlib import Path
@@ -23,6 +23,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
@@ -117,6 +118,10 @@ from .const import (
     EVENT_LEAK_STARTED,
     EVENT_SHUTOFF_CLEARED,
     EVENT_SHUTOFF_REQUESTED,
+    IDLE_SAVE_SECONDS,
+    MISSING_NOTIFY_SECONDS,
+    OVERDUE_SECONDS,
+    OVERDUE_SILENT_SECONDS,
     RECIPIENT_ALLOW_EXTERNAL_RESET,
     RECIPIENT_ID,
     RECIPIENT_KIND,
@@ -125,6 +130,8 @@ from .const import (
     RECIPIENT_KINDS,
     RECIPIENT_TOKEN,
     RECIPIENT_TRACKER_ENTITY,
+    SAVE_RETRY_SECONDS,
+    SAVE_SECONDS,
     STORAGE_KEY_PREFIX,
     STORAGE_VERSION,
     TICK_SECONDS,
@@ -135,16 +142,36 @@ from .engine import DetectionEngine, DetectorSettings, DetectorTransition
 from .evidence import SourceEvidence
 from .external_leaks import ExternalLeakController, ExternalPhase
 from .hydraulic import hydraulic_reference_flow_lph
-from .learning import AdaptiveFlowLearner, LearningConfidence, LearningSnapshot
+from .learning import (
+    LEARNED_BURST_PEAK_FACTOR,
+    AdaptiveFlowLearner,
+    LearningConfidence,
+    LearningSnapshot,
+    learned_burst_limit,
+)
 from .long_term_learning import LONG_TERM_MULTIPLIER, LongTermHighLearner
 from .low_flow_options import low_stability_minutes
-from .mqtt_provenance import MqttProvenance
-from .notifications import EventAcknowledgement, NotificationController, recipient_is_home
+from .mqtt_provenance import (
+    DUPLICATE,
+    MAX_MEASUREMENT_FUTURE_SKEW_SECONDS,
+    REPLAYED,
+    MqttProvenance,
+)
+from .notifications import (
+    FLOW_OUTAGE,
+    EventAcknowledgement,
+    NotificationController,
+    recipient_is_home,
+)
 from .repairs import (
+    reconcile_external_offline_repair,
     reconcile_legacy_repair,
+    reconcile_missing_notify_repair,
     reconcile_mqtt_provenance_repair,
     reconcile_mqtt_reports_repair,
+    reconcile_overdue_repair,
     reconcile_runtime_recovery,
+    reconcile_storage_repair,
 )
 from .source_identity import SourceIdentity, new_id, resolve_source, valid_id
 from .storage import (
@@ -191,6 +218,7 @@ class AdaptiveThresholds:
     hydraulic_reference_lph: float
     effective_high_lph: float
     effective_burst_lph: float
+    learned_burst_lph: float | None = None
 
 
 class WaterLeakManager:
@@ -202,6 +230,7 @@ class WaterLeakManager:
         self.flow_entity_id: str = entry.data[CONF_FLOW_ENTITY]
         self.total_entity_id: str | None = entry.data.get(CONF_TOTAL_ENTITY) or None
         self.engine = DetectionEngine(self._settings_from_options())
+        self._trial_engine = DetectionEngine(self._trial_settings())
         self._state_lock = asyncio.Lock()
         self._writer_task: asyncio.Task | None = None
         self.measurement_source = resolve_source(hass, self.flow_entity_id)
@@ -260,6 +289,18 @@ class WaterLeakManager:
         self._restored_elapsed: dict[str, tuple[float, float]] = {}
         self._clock_origin = dt_util.utcnow()
         self._monotonic_origin = monotonic()
+        self._measurement_clock_offset = timedelta(0)
+        self._source_bound_at = monotonic()
+        self._source_lost_at: float | None = monotonic()
+        self._mqtt_rejected = False
+        self._overdue_shown = False
+        self._external_lost_at: dict[str, float] = {}
+        self._external_due: set[str] = set()
+        self._external_offline_reported: tuple[str, ...] | None = None
+        self._overdue_reported: bool | None = None
+        self._notify_missing_since: float | None = None
+        self._notify_missing_reported: tuple[str, ...] | None = None
+        self._storage_write_failed: bool | None = None  # None: not written yet
         self.notifications = NotificationController(
             hass,
             entry,
@@ -276,7 +317,7 @@ class WaterLeakManager:
     @serialized
     async def _async_setup_locked(self) -> None:
         """Restore persisted state and start tracking source entities."""
-        setup_started_at = self.timer_now
+        setup_started_at = self._measurement_clock_now
         existed = await self.hass.async_add_executor_job(Path(self._store.path).is_file)
         self._store.recovered_data = None  # Recovery may only use this load attempt's valid body.
         try:
@@ -335,6 +376,8 @@ class WaterLeakManager:
                 self.engine.rebind_sources()
                 self.learner.reset()
             self.notifications.restore(stored.get("acknowledgements"))
+            self.notifications.restore_presence(stored.get("recipient_presence"))
+            self.notifications.restore_outages(stored.get("outages_sent"))
             rolling = stored.get("rolling_learning")
             if isinstance(rolling, dict) and (
                 rolling.get("source_generation") == self.measurement_source.generation
@@ -440,13 +483,20 @@ class WaterLeakManager:
             self._save_handle.cancel()
             self._save_handle = None
         await self.notifications.async_unload()
+        reconcile_overdue_repair(self.hass, self.entry, False)
+        reconcile_missing_notify_repair(self.hass, self.entry, ())
+        reconcile_external_offline_repair(self.hass, self.entry, ())
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
         if self._save_task is not None:
             await self._save_task
         if save and not self._storage_load_failed:
-            await self._async_save()
+            try:
+                await self._async_save()
+            except Exception:
+                # Failing here would leave the entry stopped until HA restarts.
+                _LOGGER.exception("Runtime state could not be saved while unloading")
 
     @serialized
     async def _async_final_write(self, _event: Event) -> None:
@@ -542,7 +592,87 @@ class WaterLeakManager:
         if not self._closed:
             self._flow_evidence.credited_seconds = 0.0
             await self.async_refresh(allow_measurement=False)
+            self._reconcile_overdue()
+            self._reconcile_missing_notify()
+            self._reconcile_external_offline()
+            self.notifications.report_outages(self._outages(), monotonic())
             await self.notifications.async_retry_pending()
+
+    @property
+    def measurement_overdue(self) -> bool:
+        """Whether leaks currently go unnoticed because measurements stay away."""
+        now = monotonic()
+        if self._source_lost_at is not None:
+            return now - self._source_lost_at >= OVERDUE_SECONDS
+        last = self._last_valid_received_at
+        silent = now - (last if last is not None else self._source_bound_at)
+        # MQTT without force_update hides repeated zeros: silence proves nothing yet.
+        every_telegram = self.source_diagnostics()["mqtt_force_update"]
+        return silent >= (OVERDUE_SECONDS if every_telegram else OVERDUE_SILENT_SECONDS)
+
+    @callback
+    def _reconcile_overdue(self) -> None:
+        overdue = self.measurement_overdue
+        if overdue != self._overdue_shown:
+            self._overdue_shown = overdue
+            self._notify_listeners()
+        # Rejected MQTT telegrams have their own, more precise notice.
+        report = overdue and not self._mqtt_rejected
+        if report != self._overdue_reported:
+            self._overdue_reported = report
+            reconcile_overdue_repair(self.hass, self.entry, report)
+
+    def _external_offline(self) -> dict[str, tuple[str, bool]]:
+        """Name of each unreachable external sensor and whether to tell the user."""
+        now = monotonic()
+        offline = {}
+        for source_id, source in self.external.sources.items():
+            state = self.hass.states.get(source.identity.entity_id)
+            if state is not None and state.state not in ("unavailable", "unknown"):
+                continue
+            since = self._external_lost_at.setdefault(source_id, now)
+            # Battery sensors may stay unknown after a restart until they next report.
+            unknown = state is not None and state.state == "unknown"
+            limit = OVERDUE_SILENT_SECONDS if unknown else OVERDUE_SECONDS
+            # Once due, only a real report ends the outage, not a change to unknown.
+            if now - since >= limit:
+                self._external_due.add(source_id)
+            due = source_id in self._external_due
+            offline[source_id] = (source.name or source.identity.entity_id, due)
+        self._external_due &= offline.keys()
+        self._external_lost_at = {k: v for k, v in self._external_lost_at.items() if k in offline}
+        return offline
+
+    @callback
+    def _reconcile_external_offline(self) -> None:
+        names = tuple(sorted(name for name, due in self._external_offline().values() if due))
+        if names != self._external_offline_reported:
+            self._external_offline_reported = names
+            reconcile_external_offline_repair(self.hass, self.entry, names)
+
+    def _outages(self) -> dict[str, tuple[str | None, bool]]:
+        """Current outages by key; the water meter tells whether it was only silent."""
+        overdue = self.measurement_overdue
+        # With force_update every telegram counts, so silence is a real outage.
+        every_telegram = self.source_diagnostics()["mqtt_force_update"]
+        only_silent = "silent" if self.source_available and not every_telegram else None
+        lost = overdue or not self.source_available
+        flow = {FLOW_OUTAGE: (only_silent, overdue)} if lost else {}
+        return {**flow, **self._external_offline()}
+
+    @callback
+    def _reconcile_missing_notify(self) -> None:
+        """Tell the user before an alarm that a phone cannot be reached any more."""
+        missing = self.notifications.missing_services() if self.hass.is_running else ()
+        if not missing:
+            self._notify_missing_since = None
+        elif self._notify_missing_since is None:
+            self._notify_missing_since = monotonic()
+        if missing and monotonic() - self._notify_missing_since < MISSING_NOTIFY_SECONDS:
+            return  # The Companion App registers its services after a restart.
+        if missing != self._notify_missing_reported:
+            self._notify_missing_reported = missing
+            reconcile_missing_notify_repair(self.hass, self.entry, missing)
 
     @serialized
     async def async_refresh(self, *, allow_measurement: bool = True) -> None:
@@ -564,6 +694,7 @@ class WaterLeakManager:
         fresh = False
         observed_at = monotonic()
         observed_utc = dt_util.utcnow()
+        previous_received_at = self._flow_evidence.received_at
         if allow_measurement:
             # A direct report can reveal the same excluded gap as a tick. Close
             # and persist the old chain before observing that return report.
@@ -599,11 +730,18 @@ class WaterLeakManager:
         registry = er.async_get(self.hass).async_get(self.flow_entity_id)
         if registry is not None and registry.platform == "mqtt":
             stamp = self._mqtt_provenance.validate(
-                self.hass, self.flow_entity_id, flow_state, self.timer_now
+                self.hass, self.flow_entity_id, flow_state, self._measurement_clock_now
             )
             if stamp is None:
+                if self._ignore_duplicate(flow_state, previous_received_at):
+                    return
+                if self._adopt_corrected_clock():
+                    await self._suspend_source("clock_changed", rejected=True)
+                    self._schedule_save(urgent=True)
+                    return
+                self._mqtt_rejected = True
                 reconcile_mqtt_provenance_repair(self.hass, self.entry, True)
-                await self._suspend_source(self._mqtt_provenance.reason)
+                await self._suspend_source(self._mqtt_provenance.reason, rejected=True)
                 return
             previous_stamp = self._mqtt_provenance.timestamp
             if previous_stamp is not None and evidence_seconds > 0:
@@ -614,22 +752,27 @@ class WaterLeakManager:
                 ):
                     await self._suspend_source("source_timeout")
                     return
+                # A corrected sender clock is no elapsed time: allow transport
+                # jitter, never more than the interval between both receptions.
+                physical_seconds = min(
+                    physical_seconds, evidence_seconds + MAX_MEASUREMENT_FUTURE_SKEW_SECONDS
+                )
                 # Only a continuous, admitted pair supplies physical evidence.
                 # Reception intervals remain authoritative for timeout/outage;
                 # their transport jitter must not become an Engine evidence gap.
                 measurement_interval_seconds = physical_seconds
                 evidence_seconds = physical_seconds
                 self._flow_evidence.credited_seconds = physical_seconds
+            # After a restart the setup boundary rejects consumed telegrams, so
+            # the marker follows the regular save.
             self._mqtt_provenance.commit(stamp)
-            # Persist deduplication before allowing physical evidence to act.
-            # A restart cannot turn a consumed telegram into a fresh measurement.
-            try:
-                await self._save_current_locked()
-            except Exception:
-                await self._suspend_source("provenance_persistence_failed")
-                self._mqtt_provenance.reason = "provenance_persistence_failed"
-                _LOGGER.exception("MQTT provenance not committed; measurement rejected")
-                return
+            if self._storage_write_failed:
+                # A failing disk must not stop detection, but no alarm ends
+                # until its end can be saved.
+                try:
+                    await self._save_current_locked()
+                except Exception:  # noqa: BLE001 - already logged and shown as a repair
+                    self.engine.hold_active_alarms()
         try:
             flow = normalize_flow_lph(
                 float(flow_state.state),
@@ -662,8 +805,10 @@ class WaterLeakManager:
                         err,
                     )
 
+        self._mqtt_rejected = False
         reconcile_mqtt_provenance_repair(self.hass, self.entry, False)
         self.source_available = True
+        self._source_lost_at = None
         self._hydraulic_monitoring_reason = "verified_measurement"
         self.current_flow_lph = flow
         self.current_total_l = total
@@ -691,14 +836,20 @@ class WaterLeakManager:
         )
         self._handle_transitions(transitions)
         self._handle_shutoff_transition()
+        self._sample_trial(
+            now,
+            flow,
+            thresholds,
+            evidence_seconds=evidence_seconds,
+            measurement_interval_seconds=measurement_interval_seconds,
+        )
 
         snapshot = self.engine.snapshot(total)
         suspicious = (
             snapshot.alarm_active
             or self.external.has_active_sources
             or not self._migration_ready
-            or self.engine.runtimes[DetectorKind.HIGH_FLOW].phase is not DetectorPhase.IDLE
-            or self.engine.runtimes[DetectorKind.BURST_LEAK].phase is not DetectorPhase.IDLE
+            or flow >= self.engine.settings.burst_threshold_lph
         )
         if self.engine.last_evidence_gap:
             self.learner.suspend_current_episode()
@@ -709,6 +860,12 @@ class WaterLeakManager:
             suspicious=suspicious,
             high_flow_bypassed=bypass_active,
         )
+        burst_idle = self.engine.runtimes[DetectorKind.BURST_LEAK].phase is DetectorPhase.IDLE
+        if learning_changed and burst_idle:
+            # Never move the limit while a possible burst is being measured.
+            self.learner.update_burst_reference(
+                measurement_utc, self.long_term_learner.confirmed_long_term_normal_max_lph
+            )
         high_started = any(
             transition.kind is DetectorKind.HIGH_FLOW
             and transition.old_phase is DetectorPhase.IDLE
@@ -757,7 +914,14 @@ class WaterLeakManager:
             self.long_term_learner.maintain(
                 dt_util.utcnow(), self.engine.settings.burst_threshold_lph, promote=True
             )
-        self._schedule_save()
+        idle = not (
+            transitions
+            or learning_changed
+            or high_changed
+            or self.active_events()
+            or any(r.phase is not DetectorPhase.IDLE for r in self.engine.runtimes.values())
+        )
+        self._schedule_save(IDLE_SAVE_SECONDS if idle else SAVE_SECONDS)
         if learning_changed or high_changed:
             _LOGGER.debug(
                 "Adaptive learning updated: %s",
@@ -827,6 +991,49 @@ class WaterLeakManager:
         """Engine's process-local time axis; never follows wall clock corrections."""
         return self._clock_origin + timedelta(seconds=monotonic() - self._monotonic_origin)
 
+    @property
+    def _measurement_clock_now(self):
+        """Clock the original measurement times are compared with."""
+        return self.timer_now + self._measurement_clock_offset
+
+    def _adopt_corrected_clock(self) -> bool:
+        """Follow a system clock correction once the original times prove it."""
+        wall = dt_util.utcnow()
+        if not self._mqtt_provenance.follows_corrected_clock(self._measurement_clock_now, wall):
+            return False
+        _LOGGER.warning(
+            "System clock was corrected by %.0f s; monitoring restarts with the next telegram",
+            (wall - self._measurement_clock_now).total_seconds(),
+        )
+        self._measurement_clock_offset = wall - self.timer_now
+        self._mqtt_provenance.rebind_clock(wall)
+        return True
+
+    def _ignore_duplicate(self, state: State, previous_received_at: float | None) -> bool:
+        """Drop an exact repeat of the last measurement without breaking the chain."""
+        provenance = self._mqtt_provenance
+        if provenance.reason != DUPLICATE:
+            return False
+        try:
+            flow = normalize_flow_lph(
+                float(state.state), state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            )
+        except TypeError, ValueError, UnsupportedUnitError:
+            flow = None
+        if (
+            not self.source_available
+            or previous_received_at is None
+            or flow is None
+            or flow != self._last_valid_flow_lph
+        ):
+            provenance.reason = REPLAYED
+            return False
+        provenance.reason = "verified_original_measurement"
+        # A repeat is no sign of life: silence keeps counting from the original.
+        self._flow_evidence.received_at = previous_received_at
+        self._flow_evidence.credited_seconds = 0.0
+        return True
+
     def event_elapsed_seconds(self, event_id: str | None) -> float:
         if event_id in self._restored_elapsed:
             duration, received = self._restored_elapsed[event_id]
@@ -836,18 +1043,31 @@ class WaterLeakManager:
                 return max(0, (self.timer_now - runtime.started_at).total_seconds())
         return 0.0
 
-    async def _suspend_source(self, reason: str = "source_unavailable") -> bool:
-        """One exclusion boundary for outage, timeout, invalid and direct gaps."""
+    async def _suspend_source(
+        self, reason: str = "source_unavailable", *, rejected: bool = False
+    ) -> bool:
+        """One exclusion boundary for outage, timeout, invalid and direct gaps.
+
+        Further rejected telegrams of an already excluded source keep the boundary:
+        moving it each time would shut out a sender whose clock runs late.
+        """
         # Diagnostic mirror of this existing exclusion decision; never drives evidence.
         self._hydraulic_monitoring_reason = reason
-        interrupted = self.source_available or self._flow_evidence.received_at is not None
+        interrupted = self.source_available or (
+            not rejected and self._flow_evidence.received_at is not None
+        )
         if interrupted:
-            self._mqtt_provenance.interrupt(self.timer_now)
+            self._mqtt_provenance.interrupt(self._measurement_clock_now)
         self._flow_evidence.interrupt()
         self.source_available = False
+        if self._source_lost_at is None:
+            # A silent meter that then becomes unavailable stays overdue.
+            already = OVERDUE_SECONDS if self.measurement_overdue else 0
+            self._source_lost_at = monotonic() - already
         self.current_flow_lph = None
         self.current_total_l = None
         self.engine.pause_source_evidence()
+        self._trial_engine.pause_source_evidence()
         self.learner.suspend_current_episode()
         self.long_term_learner.suspend_current_episode()
         self._notify_listeners()
@@ -856,7 +1076,6 @@ class WaterLeakManager:
                 await self._save_current_locked()
             except Exception:
                 # No return report is admitted on this failed transaction.
-                # MQTT admission also commits the retained boundary before credit.
                 _LOGGER.exception("Source exclusion boundary not committed; source remains blocked")
                 return False
         return True
@@ -975,6 +1194,7 @@ class WaterLeakManager:
 
     def _apply_options_now(self) -> None:
         self.engine.update_settings(self._settings_from_options())
+        self._trial_engine = DetectionEngine(self._trial_settings())
         self.learner.update_window(
             int(
                 self.entry.options.get(
@@ -1073,8 +1293,10 @@ class WaterLeakManager:
     def adaptive_thresholds(self, now=None) -> AdaptiveThresholds:
         """Return static High and adaptive Burst thresholds from safe context."""
         now = now or dt_util.utcnow()
-        learning = self.learner.snapshot(now)
         opt = self.entry.options
+        base_high = float(opt.get(CONF_HIGH_THRESHOLD_LPH, DEFAULT_HIGH_THRESHOLD_LPH))
+        # Higher peaks must not raise the limit here; that takes the long-term channel.
+        learning = self.learner.snapshot(now, base_high)
 
         pipe_mm = float(opt.get(CONF_PIPE_DIAMETER_MM, DEFAULT_PIPE_DIAMETER_MM))
         pressure_bar = float(opt.get(CONF_STATIC_PRESSURE_BAR, DEFAULT_STATIC_PRESSURE_BAR))
@@ -1109,7 +1331,6 @@ class WaterLeakManager:
 
         normal_reference = max(references) if references else None
 
-        base_high = float(opt.get(CONF_HIGH_THRESHOLD_LPH, DEFAULT_HIGH_THRESHOLD_LPH))
         effective_high = base_high
 
         burst_multiplier = float(
@@ -1138,12 +1359,92 @@ class WaterLeakManager:
             effective_burst = max(
                 effective_burst, long_term.confirmed_long_term_normal_max_lph * LONG_TERM_MULTIPLIER
             )
+        learned_burst = learned_burst_limit(
+            max(reference, manual_reference * LEARNED_BURST_PEAK_FACTOR)
+            if (reference := getattr(self.learner, "burst_reference_lph", None)) is not None
+            else None,
+            configured_lph=base_burst,
+            high_lph=base_high,
+        )
+        if (
+            learned_burst is not None
+            and learned_burst < base_burst
+            and self.learner.burst_enabled
+        ):
+            effective_burst = learned_burst
         return AdaptiveThresholds(
             normal_reference_lph=normal_reference,
             hydraulic_reference_lph=hydraulic_reference,
             effective_high_lph=effective_high,
             effective_burst_lph=effective_burst,
+            learned_burst_lph=learned_burst,
         )
+
+    def _trial_settings(self) -> DetectorSettings:
+        """Burst settings only: the trial never evaluates another detector."""
+        return replace(self._settings_from_options(), slow_enabled=False, low_enabled=False)
+
+    @property
+    def learned_burst_enabled(self) -> bool:
+        return self.learner.burst_enabled
+
+    @property
+    def learned_burst_status(self) -> str:
+        """Return learning, trial, active or not_needed."""
+        thresholds = self.adaptive_thresholds()
+        if thresholds.learned_burst_lph is None:
+            return "learning"
+        if thresholds.learned_burst_lph >= self.engine.settings.burst_threshold_lph:
+            return "not_needed"
+        return "active" if self.learned_burst_enabled else "trial"
+
+    def _sample_trial(
+        self, now, flow: float, thresholds: AdaptiveThresholds, **evidence: Any
+    ) -> None:
+        """Count alarms of the learned limit without raising or persisting any."""
+        limit = thresholds.learned_burst_lph
+        if (
+            limit is None
+            or self.learned_burst_enabled
+            or limit >= self.engine.settings.burst_threshold_lph
+        ):
+            return
+        learner = self.learner
+        trial = self._trial_engine.runtimes[DetectorKind.BURST_LEAK]
+        if (
+            learner.trial_count
+            and trial.phase is DetectorPhase.IDLE
+            and limit > learner.trial_peak_lph
+        ):
+            # The limit has moved above every counted flow: those alarms cannot recur.
+            learner.restart_trial(dt_util.utcnow())
+        transitions = self._trial_engine.sample(
+            now,
+            flow,
+            None,
+            high_flow_bypassed=True,
+            effective_burst_threshold_lph=limit,
+            **evidence,
+        )
+        if any(t.new_phase is DetectorPhase.ACTIVE for t in transitions):
+            learner.record_trial_alarm(dt_util.utcnow())
+            self._schedule_save(urgent=True)
+        if trial.phase is DetectorPhase.ACTIVE:
+            learner.trial_peak_lph = max(learner.trial_peak_lph, flow)
+
+    @serialized
+    async def async_set_learned_burst_enabled(self, enabled: bool) -> None:
+        """Use the learned Burst limit, or return to the trial."""
+        if enabled and self.learned_burst_status in ("learning", "not_needed"):
+            raise HomeAssistantError(
+                "The learned Burst limit is not available yet",
+                translation_domain=DOMAIN,
+                translation_key="learned_burst_not_ready",
+            )
+        self.learner.set_burst_enabled(enabled, dt_util.utcnow())
+        self._schedule_save(urgent=True)
+        await self.async_refresh()
+        self._notify_listeners()
 
     @serialized
     async def async_clear_legacy_learning_quarantine(self) -> None:
@@ -1528,7 +1829,16 @@ class WaterLeakManager:
 
     async def _save_current_locked(self) -> None:
         self._ensure_storage_writable()
-        await self._store.async_save(self._serialize())
+        try:
+            await self._store.async_save(self._serialize())
+        except Exception:
+            self._storage_write_failed = True
+            reconcile_storage_repair(self.hass, self.entry, True)
+            raise
+        if self._storage_write_failed is not False:
+            # The first write also clears a notice left by a previous instance.
+            self._storage_write_failed = False
+            reconcile_storage_repair(self.hass, self.entry, False)
         self._migration_ready = True
         try:
             reconcile_legacy_repair(self.hass, self.entry, self.legacy_learning_migration)
@@ -1844,8 +2154,9 @@ class WaterLeakManager:
             return
         self.measurement_source = identity
         self._mqtt_provenance = MqttProvenance(identity.generation)
-        self._mqtt_provenance.bind_startup(self.timer_now)
+        self._mqtt_provenance.bind_startup(self._measurement_clock_now)
         self._last_valid_received_at = None
+        self._source_bound_at = self._source_lost_at = monotonic()
         self._last_valid_reported_at = None
         self._last_valid_flow_lph = None
         self.engine.rebind_sources()
@@ -1863,6 +2174,7 @@ class WaterLeakManager:
             return False
         old_flow = self.flow_entity_id
         self._last_valid_received_at = None
+        self._source_bound_at = self._source_lost_at = monotonic()
         self._last_valid_reported_at = None
         self._last_valid_flow_lph = None
         self.hass.config_entries.async_update_entry(self.entry, data=data)
@@ -1874,7 +2186,7 @@ class WaterLeakManager:
         if old_flow != self.flow_entity_id:
             self.measurement_source = resolve_source(self.hass, self.flow_entity_id)
             self._mqtt_provenance = MqttProvenance(self.measurement_source.generation)
-            self._mqtt_provenance.bind_startup(self.timer_now)
+            self._mqtt_provenance.bind_startup(self._measurement_clock_now)
             self.learner.reset()
             self.long_term_learner = LongTermHighLearner(
                 self.measurement_source.generation, self.measurement_source.learning_epoch
@@ -1993,6 +2305,8 @@ class WaterLeakManager:
                 if acknowledgements is not None
                 else self.notifications.to_dict()
             ),
+            "recipient_presence": self.notifications.presence,
+            "outages_sent": self.notifications.outages_sent,
             "learning_schema_version": LEARNING_SCHEMA_VERSION,
             "measurement_source": self.measurement_source.to_dict(),
             "mqtt_measurement_provenance": self._mqtt_provenance.to_dict(),
@@ -2015,11 +2329,11 @@ class WaterLeakManager:
         self._notify_listeners()
 
     @callback
-    def _schedule_save(self, *, urgent: bool = False) -> None:
+    def _schedule_save(self, delay: float = SAVE_SECONDS, *, urgent: bool = False) -> None:
         """Coalesce writes with a fixed deadline, never a sliding debounce."""
         if self._closed:
             return
-        deadline = self.hass.loop.time() + (1 if urgent else 10)
+        deadline = self.hass.loop.time() + (1 if urgent else delay)
         if self._save_handle is not None:
             if self._save_handle.when() <= deadline:
                 return
@@ -2029,7 +2343,17 @@ class WaterLeakManager:
     @callback
     def _start_save(self) -> None:
         self._save_handle = None
-        self._save_task = self.hass.async_create_task(self._async_save())
+        self._save_task = self.hass.async_create_task(self._background_save())
+
+    async def _background_save(self) -> None:
+        """Save without a caller: report a failure once and keep retrying."""
+        known = self._storage_write_failed
+        try:
+            await self._async_save()
+        except Exception:
+            if not known:
+                _LOGGER.exception("Runtime state could not be saved; detection continues")
+            self._schedule_save(SAVE_RETRY_SECONDS)
 
     @serialized
     async def _async_save(self) -> None:

@@ -12,7 +12,6 @@
 - [Alarmstufen & Quittierung](Alarmstufen-und-Quittierung)
 - [Water Shut Off](Water-Shut-Off)
 - [Adaptives Lernen & Hydraulik](Adaptives-Lernen-und-Hydraulik)
-- [Designentscheidungen](Designentscheidungen)
 
 ### Home Assistant
 - [Entitäten, Aktionen & Events](Home-Assistant-Schnittstellen)
@@ -21,8 +20,5 @@
 - [Troubleshooting](Troubleshooting)
 - [Dashboard-Karte](Dashboard-Karte)
 - [Wanddisplay mit TouchKio](Wanddisplay-TouchKio)
-
-### Entwicklung
-- [Entwicklung & Release](Entwicklung-und-Release)
 
 - [F04 V3](F04-V3)

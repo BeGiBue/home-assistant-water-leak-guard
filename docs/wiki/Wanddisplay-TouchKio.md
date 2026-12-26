@@ -133,7 +133,7 @@ Optional, nur wenn der Kiosk sonst eine andere Seite zeigt, setzt du zusätzlich
 | Stummschalten | nie (der Knopf fehlt, es gibt keine Benachrichtigung) |
 | Global quittieren | wenn „Globales Quittieren erlauben“ gesetzt ist. Nie „Nur zuhause möglich“ |
 | Externes Leck zurücksetzen | wenn „Externen Reset erlauben“ gesetzt ist. Nur über die Karte, nicht über eine Aktion in einer Benachrichtigung oder einen Dienst |
-| Erkennung abschalten (Slow Leak, Low Flow) und Bypass starten (High Flow) im Alarm | immer angeboten, weil das Display als gekoppelt und zuhause gilt. Mit Rückfrage in der Karte. Beendet den laufenden Alarm samt Absperranforderung |
+| Erkennung abschalten (Slow Leak, Low Flow) und Bypass starten im Alarm | immer angeboten, weil das Display als gekoppelt und zuhause gilt. Mit Rückfrage in der Karte. Beendet den laufenden Alarm samt Absperranforderung |
 | Burst Leak | weder abschaltbar noch per Bypass zu unterdrücken |
 
 Quittieren stoppt nur Benachrichtigungen. Es beendet weder Erkennung noch Alarm noch Absperranforderung (siehe [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung)).
