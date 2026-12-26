@@ -163,7 +163,7 @@ async def test_same_user_ipad_home_has_more_rights_than_phone_away(
     runtime_hass, runtime_entry, measurement_clock
 ):
     _, manager, event_id, _ = await ack_manager(runtime_hass, runtime_entry, measurement_clock)
-    ipad = {**recipient("ipad"), "trusted_stationary": True}
+    ipad = recipient("ipad")
     runtime_hass.config_entries.async_update_entry(
         runtime_entry,
         options={
@@ -335,7 +335,7 @@ async def test_hydraulic_alarm_cannot_be_cleared_through_external_reset(
 
 
 ALARM_FIELDS = ("name", "notify_service", "tracker_entity", "critical_enabled",
-                "allow_global_ack", "trusted_stationary")
+                "allow_global_ack")
 
 
 def recipients_by_id(entry):
@@ -359,7 +359,7 @@ async def test_pairing_is_part_of_the_recipient_entry_and_keeps_alarm_settings(
     runtime_hass, runtime_entry, measurement_clock
 ):
     await ack_manager(runtime_hass, runtime_entry, measurement_clock)
-    ipad = {**recipient("ipad"), "critical_enabled": False, "trusted_stationary": True}
+    ipad = {**recipient("ipad"), "critical_enabled": False}
     runtime_hass.config_entries.async_update_entry(
         runtime_entry,
         options={
@@ -430,7 +430,6 @@ async def test_new_recipient_can_be_paired_while_adding(
             "tracker_entity": "device_tracker.tablet",
             "critical_enabled": False,
             "allow_global_ack": False,
-            "trusted_stationary": False,
             "session_pairing": f"token:{tokens['tablet'].id}",
         }
     )
@@ -646,7 +645,7 @@ async def test_user_pairing_in_the_recipient_form(runtime_hass, runtime_entry, m
         runtime_hass,
         runtime_entry,
         "ipad",
-        ipad={"critical_enabled": False, "trusted_stationary": True, "allow_external_reset": True},
+        ipad={"critical_enabled": False, "allow_external_reset": True},
     )
     bea, tokens = await logins(runtime_hass, "phone", "ipad")
     max_user = await runtime_hass.auth.async_create_user("Max")
@@ -753,7 +752,6 @@ async def test_new_recipient_can_be_paired_with_a_user(
         "tracker_entity": "device_tracker.tablet",
         "critical_enabled": True,
         "allow_global_ack": True,
-        "trusted_stationary": False,
     }
     duplicate = await flow.async_step_add_recipient(
         form["data_schema"]({**base, "session_pairing": f"user:{user.id}"})

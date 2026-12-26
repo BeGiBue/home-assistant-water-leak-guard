@@ -12,6 +12,7 @@ class SourceEvidence:
 
     def __init__(self) -> None:
         self.signature = None
+        # Not read, but required: keeps the object alive so that its id stays unique.
         self.last_state: State | None = None
         self.received_at: float | None = None
         self.pending_at: float | None = None

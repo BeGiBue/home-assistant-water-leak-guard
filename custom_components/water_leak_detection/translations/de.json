@@ -55,7 +55,6 @@
           "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
           "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
-          "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
           "allow_external_reset": "Externen Reset erlauben (nur aktuell zuhause)"
         }
@@ -112,53 +111,145 @@
           "notifications": "Benachrichtigungsempfänger",
           "expert": "Experteneinstellungen",
           "sources": "Messquellen",
-          "external_sensors": "Externe Lecksensoren",
-          "acknowledgements": "Aktive Meldungen quittieren"
+          "external_sensors": "Externe Lecksensoren"
         }
       },
       "expert": {
         "title": "Experteneinstellungen",
-        "description": "Grenzwerte, Zeiten, High-Flow-Bypass und die Zuordnung zur Absperranforderung konfigurieren.",
+        "description": "Die Standardwerte passen für die meisten Häuser. Höhere Startgrenzen übersehen kleinere Lecks, längere Erkennungszeiten warnen später. Ändere deshalb nur, was zu eurem Verbrauch passt. Seltene Feineinstellungen erscheinen nur, wenn du sie geändert hast.",
         "data": {
-          "slow_threshold_lph": "Slow-Leak-Grenze",
-          "slow_detection_minutes": "Slow-Leak-Erkennungszeit",
-          "slow_reset_minutes": "Slow-Leak-Resetzeit",
-          "low_threshold_lph": "Low-Flow-Startgrenze",
-          "low_detection_minutes": "Low-Flow-Erkennungszeit",
-          "low_quiet_lph": "Low-Flow-Ruhegrenze",
-          "low_reset_minutes": "Low-Flow-Ruhe-/Resetzeit",
-          "high_threshold_lph": "High-Flow-Grenze",
-          "high_detection_minutes": "High-Flow-Erkennungszeit",
-          "high_volume_l": "High-Flow-Mengengrenze",
-          "high_quiet_lph": "High-Flow-Ruhegrenze",
-          "high_reset_minutes": "High-Flow-Resetzeit",
-          "burst_threshold_lph": "Burst-Leak-Absolutgrenze",
-          "burst_detection_seconds": "Burst-Leak-Bestätigungszeit",
-          "burst_reset_lph": "Burst-Leak-Resetgrenze",
-          "burst_reset_seconds": "Burst-Leak-Resetzeit",
-          "bypass_default_minutes": "Standarddauer High-Flow-Bypass",
-          "shutoff_slow": "Slow Leak fordert Absperrung an",
-          "shutoff_low": "Low Flow fordert Absperrung an",
-          "shutoff_high": "High Flow fordert Absperrung an",
-          "shutoff_burst": "Burst Leak fordert Absperrung an",
-          "learning_window_days": "Lernfenster",
-          "manual_max_flow_lph": "Manuell bekannter maximaler Normaldurchfluss (0 = aus)",
-          "pipe_diameter_mm": "Nennweite / Rohrdurchmesser",
-          "static_pressure_bar": "Statischer Hausanschlussdruck",
-          "burst_learned_multiplier": "Burst-Leak-Faktor auf gelerntes Maximum",
-          "hydraulic_burst_fraction": "Hydraulischer Burst-Plausibilitätsfaktor",
-          "burst_rate_rise_lph_10s": "Burst-Anstiegsgrenze pro 10 Sekunden",
-          "burst_rate_confirm_seconds": "Bestätigungszeit für schnellen Burst-Anstieg",
-          "go_back": "Zurück ohne Speichern",
-          "source_max_age_seconds": "Maximal anrechenbarer Abstand zwischen zwei Messwertmeldungen (0 = ohne Grenze)",
-          "low_stability_enabled": "Low-Flow-Stabilitätserkennung aktiviert",
-          "low_stability_early_minutes": "Low-Flow-Stabilitäts-Früherkennung",
-          "low_stability_window_minutes": "Low-Flow-Stabilitätsfenster",
-          "low_stability_relative_percent": "Relative Stabilitätstoleranz",
-          "low_stability_absolute_lph": "Absolute Mindesttoleranz",
-          "low_stability_required_percent": "Erforderlicher stabiler Anteil"
+          "go_back": "Zurück ohne Speichern"
         },
-        "submit": "Speichern und zurück"
+        "submit": "Speichern und zurück",
+        "sections": {
+          "slow_leak": {
+            "name": "Slow Leak",
+            "description": "Kleiner, dauerhafter Verlust",
+            "data": {
+              "slow_threshold_lph": "Slow-Leak-Grenze",
+              "slow_detection_minutes": "Slow-Leak-Erkennungszeit",
+              "slow_reset_minutes": "Slow-Leak-Resetzeit"
+            },
+            "data_description": {
+              "slow_threshold_lph": "Ab diesem Durchfluss zählt Wasser als dauernder kleiner Verlust. Kleinere Lecks werden nicht erkannt. Standard: 3 l/h.",
+              "slow_detection_minutes": "So lange muss es laufen, bis Alarm kommt. Eine Pause oder ein größerer Verbrauch, etwa Duschen, startet die Zeit neu. Standard: 60 min.",
+              "slow_reset_minutes": "So lange muss der Durchfluss wieder darunter liegen, bis der Alarm endet. Standard: 10 min."
+            }
+          },
+          "low_flow": {
+            "name": "Low Flow",
+            "description": "Mäßiger Verbrauch, der zu lange dauert",
+            "data": {
+              "low_threshold_lph": "Low-Flow-Startgrenze",
+              "low_detection_minutes": "Low-Flow-Erkennungszeit",
+              "low_quiet_lph": "Low-Flow-Ruhegrenze",
+              "low_reset_minutes": "Low-Flow-Ruhe-/Resetzeit",
+              "low_stability_enabled": "Low-Flow-Stabilitätserkennung aktiviert",
+              "low_stability_early_minutes": "Low-Flow-Stabilitäts-Früherkennung",
+              "low_stability_window_minutes": "Low-Flow-Stabilitätsfenster",
+              "low_stability_relative_percent": "Relative Stabilitätstoleranz",
+              "low_stability_absolute_lph": "Absolute Mindesttoleranz",
+              "low_stability_required_percent": "Erforderlicher stabiler Anteil"
+            },
+            "data_description": {
+              "low_threshold_lph": "Ab diesem Durchfluss beginnt Low Flow. Er reicht bis zur High-Flow-Grenze. Standard: 150 l/h.",
+              "low_detection_minutes": "So lange nach dem Start kommt Alarm, wenn es zwischendurch nicht ruhig wurde. Standard: 60 min.",
+              "low_quiet_lph": "Bleibt der Durchfluss lange genug darunter, enden Messung und Alarm, auch wenn noch etwas Wasser läuft. Lass den Wert deshalb niedrig. Standard: 20 l/h.",
+              "low_reset_minutes": "So lange muss der Durchfluss unter der Ruhegrenze liegen, bis Messung oder Alarm enden. Standard: 3 min.",
+              "low_stability_enabled": "Warnt früher, wenn das Wasser auffällig gleichmäßig läuft, etwa aus einem vergessenen Hahn. Standard: ein.",
+              "low_stability_early_minutes": "Nach dieser Zeit warnt die Früherkennung. Standard: 30 min, bei kürzerer Low-Flow-Erkennungszeit deren Hälfte.",
+              "low_stability_window_minutes": "Über diesen letzten Zeitraum muss der Durchfluss gleichmäßig sein. Standard: 15 min, höchstens die halbe Früherkennung.",
+              "low_stability_relative_percent": "So stark darf der Durchfluss schwanken. Standard: 10 %.",
+              "low_stability_absolute_lph": "Mindestens diese Schwankung ist immer erlaubt. Standard: 20 l/h.",
+              "low_stability_required_percent": "So viel der Zeit muss der Durchfluss gleichmäßig sein. Standard: 90 %."
+            }
+          },
+          "high_flow": {
+            "name": "High Flow",
+            "description": "Hoher Verbrauch über längere Zeit",
+            "data": {
+              "high_threshold_lph": "High-Flow-Grenze",
+              "high_detection_minutes": "High-Flow-Erkennungszeit",
+              "high_volume_l": "High-Flow-Mengengrenze",
+              "high_quiet_lph": "High-Flow-Ruhegrenze",
+              "high_reset_minutes": "High-Flow-Resetzeit"
+            },
+            "data_description": {
+              "high_threshold_lph": "Ab diesem Durchfluss beginnt High Flow. Standard: 600 l/h.",
+              "high_detection_minutes": "Nach dieser Zeit kommt Alarm, auch wenn die Menge noch nicht erreicht ist. Standard: 45 min.",
+              "high_volume_l": "Nach dieser Wassermenge kommt Alarm, auch wenn die Zeit noch nicht um ist. Standard: 500 l.",
+              "high_quiet_lph": "Bleibt der Durchfluss lange genug darunter, enden Messung und Alarm, auch wenn noch etwas Wasser läuft. Lass den Wert deshalb niedrig. Standard: 100 l/h.",
+              "high_reset_minutes": "So lange muss der Durchfluss unter der Ruhegrenze liegen, bis Messung oder Alarm enden. Standard: 5 min."
+            }
+          },
+          "burst_leak": {
+            "name": "Rohrbruch (Burst Leak)",
+            "description": "Sehr hoher Durchfluss",
+            "data": {
+              "burst_threshold_lph": "Burst-Leak-Absolutgrenze",
+              "burst_detection_seconds": "Burst-Leak-Bestätigungszeit",
+              "burst_reset_lph": "Burst-Leak-Resetgrenze",
+              "burst_reset_seconds": "Burst-Leak-Resetzeit",
+              "burst_rate_rise_lph_10s": "Burst-Anstiegsgrenze pro 10 Sekunden",
+              "burst_rate_confirm_seconds": "Bestätigungszeit für schnellen Burst-Anstieg"
+            },
+            "data_description": {
+              "burst_threshold_lph": "Ab diesem Durchfluss gilt es als Rohrbruch. Stelle sie über euren höchsten normalen Verbrauch. Durch das Lernmodell kann die wirksame Grenze niedriger oder höher sein, der Sensor „Effektive Burst-Leak-Grenze“ zeigt sie. Standard: 3.500 l/h.",
+              "burst_detection_seconds": "So lange muss der Durchfluss darüber liegen, bis Alarm kommt. Standard: 30 s.",
+              "burst_reset_lph": "Erst unter diesem Durchfluss gilt der Rohrbruch als beendet. Standard: 500 l/h.",
+              "burst_reset_seconds": "So lange muss der Durchfluss darunter liegen, bis der Alarm endet. Standard: 60 s.",
+              "burst_rate_rise_lph_10s": "Steigt der Durchfluss so schnell, kommt der Alarm früher. Standard: 1.000 l/h in 10 s.",
+              "burst_rate_confirm_seconds": "Wartezeit bis zum Alarm nach einem schnellen Anstieg. Standard: 10 s."
+            }
+          },
+          "shutoff": {
+            "name": "Absperrung",
+            "description": "Welche Alarme die Absperranforderung einschalten. Das Ventil schließt nur, wenn du eine Automation dafür hast.",
+            "data": {
+              "shutoff_slow": "Slow Leak fordert Absperrung an",
+              "shutoff_low": "Low Flow fordert Absperrung an",
+              "shutoff_high": "High Flow fordert Absperrung an",
+              "shutoff_burst": "Burst Leak fordert Absperrung an"
+            },
+            "data_description": {
+              "shutoff_slow": "Standard: aus.",
+              "shutoff_low": "Standard: aus.",
+              "shutoff_high": "Schließt auch bei gewolltem hohem Verbrauch, zum Beispiel beim Befüllen eines Pools ohne Bypass. Standard: aus.",
+              "shutoff_burst": "Standard: ein."
+            }
+          },
+          "learning": {
+            "name": "Lernmodell",
+            "description": "Wie die Integration euren normalen Verbrauch lernt",
+            "data": {
+              "learning_window_days": "Lernfenster",
+              "manual_max_flow_lph": "Manuell bekannter maximaler Normaldurchfluss (0 = aus)",
+              "burst_learned_multiplier": "Burst-Leak-Faktor auf gelerntes Maximum",
+              "hydraulic_burst_fraction": "Hydraulischer Burst-Plausibilitätsfaktor",
+              "pipe_diameter_mm": "Nennweite / Rohrdurchmesser",
+              "static_pressure_bar": "Statischer Hausanschlussdruck"
+            },
+            "data_description": {
+              "learning_window_days": "So viele Tage zurück wird gelernt. Standard: 30 Tage.",
+              "manual_max_flow_lph": "Höchster normaler Durchfluss, den das Modell nicht selbst lernt, etwa beim Befüllen eines Pools. Die gelernte Rohrbruch-Grenze bleibt mindestens 30 % darüber. Mehr als gut die Hälfte der eingestellten Rohrbruch-Grenze (bei 3.500 l/h ab etwa 1.950 l/h) hebt auch diese an. Trage nur ein, was wirklich vorkommt. Standard: 0 l/h, also aus.",
+              "burst_learned_multiplier": "Kann die eingestellte Rohrbruch-Grenze bei hohem gelerntem Verbrauch anheben. Standard: 1,8.",
+              "hydraulic_burst_fraction": "Begrenzt dieses Anheben auf einen Teil des Durchflusses, den euer Rohr hergibt. Standard: 0,75.",
+              "pipe_diameter_mm": "Für diese Begrenzung und die Anzeige des hydraulischen Referenzdurchflusses. Standard: 25 mm.",
+              "static_pressure_bar": "Für diese Begrenzung und die Anzeige des hydraulischen Referenzdurchflusses. Standard: 3,5 bar."
+            }
+          },
+          "other": {
+            "name": "Bypass und Messung",
+            "data": {
+              "bypass_default_minutes": "Standarddauer High-Flow-Bypass",
+              "source_max_age_seconds": "Maximal anrechenbarer Abstand zwischen zwei Messwertmeldungen (0 = ohne Grenze)"
+            },
+            "data_description": {
+              "bypass_default_minutes": "So lange läuft der High-Flow-Bypass, wenn du keine andere Dauer wählst. In dieser Zeit sind Slow Leak, Low Flow und High Flow aus. Rohrbruch bleibt überwacht. Standard: 240 min.",
+              "source_max_age_seconds": "Kommt länger kein Messwert, zählt die Zeit dazwischen nicht. Der Wert muss deutlich größer sein als der Sendeabstand deines Zählers, sonst wird kein Leck erkannt. Im Zweifel 0 lassen, das heißt ohne Grenze. Standard: 0 s."
+            }
+          }
+        }
       },
       "add_recipient": {
         "title": "Benachrichtigungsgerät hinzufügen",
@@ -170,7 +261,6 @@
           "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
           "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
-          "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
           "allow_external_reset": "Externen Reset erlauben (nur aktuell zuhause)",
           "session_pairing": "Kopplung für die Dashboard-Karte (optional)"
@@ -208,7 +298,6 @@
           "critical_enabled": "Kritische Meldung bei Rohrbruch (Burst Leak)",
           "critical_external_enabled": "Kritische Meldung bei externem Leck",
           "allow_global_ack": "Globales Quittieren erlauben, wenn Gerät zuhause",
-          "trusted_stationary": "Stationäres vertrauenswürdiges Home-Gerät",
           "go_back": "Zurück ohne Speichern",
           "allow_external_reset": "Externen Reset erlauben (nur aktuell zuhause)",
           "session_pairing": "Kopplung für die Dashboard-Karte (optional)"
@@ -283,15 +372,6 @@
         },
         "description": "Ein Sensor mit laufendem Alarm lässt sich erst entfernen, wenn er wieder trocken meldet oder der Alarm zurückgesetzt wurde."
       },
-      "acknowledgements": {
-        "title": "Aktive Meldungen quittieren",
-        "description": "Quittiert nur Benachrichtigungen für das gewählte Ereignis. Der gewählte Empfänger muss zur globalen Quittierung berechtigt und aktuell zuhause sein. Alarm und Absperranforderung bleiben erhalten. ✓ bedeutet bereits quittiert.",
-        "data": {
-          "event_id": "Aktives Ereignis",
-          "recipient_id": "Berechtigter Empfänger",
-          "go_back": "Zurück"
-        }
-      },
       "add_display": {
         "title": "Wanddisplay hinzufügen",
         "description": "**Bereits eingerichtet: {recipient_count}**\n\n{configured_recipients}\n\nEin fest montiertes Display (z. B. TouchKio auf einem Raspberry Pi) bekommt keine Benachrichtigungen, braucht keinen Device Tracker und gilt immer als zuhause. Die Dashboard-Karte darf dort, was du unten erlaubst. Diese Rechte hat jede Sitzung, die als das Display erkannt wird – nicht nur, wer davor steht. Empfohlen: ein eigener HA-Kiosk-Benutzer ohne Adminrechte mit eigenem, starkem Passwort, das nirgends sonst verwendet wird.\n\nDamit das Display bei Alarm aufwacht und die Karte zeigt, braucht es eine Automation: [Beispiel im Wiki]({automation_url}).",
@@ -347,8 +427,6 @@
       "external_source_active": "Für diesen Sensor läuft noch ein Alarm. Warte, bis er wieder trocken meldet, oder setze den externen Alarm zuerst zurück.",
       "external_manager_unavailable": "Integration zuerst laden, damit der sichere Quellzustand geprüft werden kann.",
       "external_persistence_failed": "Speichern fehlgeschlagen. Der bisherige Alarmzustand bleibt erhalten.",
-      "acknowledgement_rejected": "Quittierung abgelehnt: aktuelles Ereignis, berechtigter Empfänger und Home erforderlich.",
-      "acknowledgement_persistence_failed": "Quittierung konnte nicht gespeichert werden.",
       "session_not_found": "Diese Anmeldung existiert nicht mehr. Bitte die Liste neu laden.",
       "session_already_paired": "Diese Anmeldung ist bereits mit einem anderen Empfänger gekoppelt. Dort zuerst die Kopplung aufheben.",
       "session_user_not_found": "Dieser Benutzer existiert nicht mehr oder ist deaktiviert. Bitte die Liste neu laden.",
@@ -574,6 +652,9 @@
           },
           "last_trial_alarm": {
             "name": "Letzter Alarm im Probebetrieb"
+          },
+          "switches_on_from": {
+            "name": "Schaltet sich frühestens ein am"
           }
         }
       }
@@ -661,7 +742,9 @@
     "outage_title_flow": "Wasserwächter: Keine Messung vom Wasserzähler",
     "outage_title_external": "Wasserwächter: Lecksensor nicht erreichbar",
     "outage_flow_silent": "Meldet dein Zähler nur bei Änderungen und wurde kein Wasser verbraucht, ist das normal.",
-    "notification_title_reminder": "Erinnerung: {detector}"
+    "notification_title_reminder": "Erinnerung: {detector}",
+    "learned_limit_title": "Wasserwächter: Gelernte Rohrbruch-Grenze aktiv",
+    "learned_limit_message": "Der Probebetrieb war erfolgreich. Ab jetzt meldet der Wasserwächter einen Rohrbruch schon ab {limit} l/h. Das gilt auch für die Absperranforderung, außer du hast sie für Rohrbruch ausgeschaltet. Löst normaler Verbrauch Alarm aus, schalte auf der Geräteseite „Gelernte Rohrbruch-Grenze verwenden“ aus."
   },
   "services": {
     "start_high_flow_bypass": {
@@ -690,7 +773,7 @@
     },
     "reset_learning": {
       "name": "Lernmodell zurücksetzen",
-      "description": "Löscht alle zugelassenen Lernwerte. Aktive Leckereignisse und Einstellungen bleiben erhalten.",
+      "description": "Löscht alle zugelassenen Lernwerte. Aktive Leckereignisse und Einstellungen bleiben erhalten. Die gelernte Rohrbruch-Grenze wird gelöscht und ausgeschaltet. Nach neuem Lernen und Probebetrieb schaltet sie sich selbst wieder ein.",
       "fields": {
         "config_entry_id": {
           "name": "Konfigurationseintrag-ID",

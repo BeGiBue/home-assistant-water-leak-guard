@@ -31,6 +31,13 @@ Erforderlich ist der Durchflusssensor. Der Sensor für den Gesamtverbrauch ist o
 
 Kommt der Durchfluss über MQTT, muss jedes Telegramm die Messzeit mit Zeitzone im Feld `timestamp` enthalten. Bei wmbusmeters ist das so. Fehlt das Feld, bleibt die Leckerkennung gesperrt. Die Einrichtung warnt dann einmal. Mit erneutem Absenden lässt sich der Sensor trotzdem übernehmen.
 
+Außerdem bei MQTT-Zählern:
+
+- Setze beim Durchflusssensor `force_update: true`. Sonst kommen gleiche Werte nacheinander nicht an, und ein Alarm endet womöglich nicht.
+- Vermeide ein kurzes `expire_after`. Jede Unterbrechung lässt die Ruhezeit bis zum Ende eines Alarms neu beginnen.
+
+Die Integration ändert deine MQTT-Einstellungen nicht selbst.
+
 ### 2. Benachrichtigungsempfänger
 
 Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufügen. Pro Gerät legst du fest:
@@ -41,11 +48,13 @@ Schon bei der Einrichtung kannst du ein oder mehrere Companion-Geräte hinzufüg
 - kritische Meldung bei Rohrbruch (ja oder nein)
 - kritische Meldung bei externem Leck (ja oder nein)
 - globale Quittierung zuhause erlaubt (ja oder nein)
-- stationäres, vertrauenswürdiges Gerät zuhause (ja oder nein)
+- externen Reset zuhause erlaubt (ja oder nein, standardmäßig nein)
 
 Die Einrichtung lässt sich auch ohne Empfänger abschließen.
 
 Ein fest montiertes Wanddisplay ohne Companion App (zum Beispiel TouchKio) legst du unter *Konfigurieren → Benachrichtigungsempfänger → Wanddisplay hinzufügen* an. Dazu gehören ein Name, die Kopplung und die Häkchen „Globales Quittieren“ und „Externer Reset“. Die Kopplung ist Pflicht: entweder ein eigener Kiosk-Benutzer ohne Adminrechte, den sonst kein Empfänger nutzt, oder die einzelne Anmeldung des Kiosk-Geräts. Ein Wanddisplay bekommt keine Benachrichtigungen und gilt immer als zuhause. Die Anleitung steht unter [Wanddisplay mit TouchKio](Wanddisplay-TouchKio).
+
+Ein fest montiertes iPad oder Tablet mit Companion App legst du als normalen Empfänger an. Es bekommt dann Benachrichtigungen. Für „Global quittieren“ muss sein Device Tracker `home` melden. Nutzt du es nur im Browser und ohne Benachrichtigungen, passt der Empfänger „Wanddisplay“.
 
 ## Konfiguration später öffnen
 
@@ -69,16 +78,14 @@ Die Empfängerübersicht zeigt bewusst nur die Anzeigenamen. Die technischen IDs
 
 ### Experteneinstellungen
 
-Hier liegen unter anderem:
+Die Einstellungen stehen in Abschnitten zum Aufklappen, jede mit einer Erklärung und ihrem Standardwert:
 
-- Grenzen der Detektoren
-- Erkennungs- und Resetzeiten
-- High-Flow-Bypass
-- Lernfenster
-- manuell bekanntes Normalmaximum
-- Rohrdurchmesser und statischer Druck
-- adaptive Multiplikatoren
-- Zuordnung der Detektoren zur Absperranforderung
+- Slow Leak, Low Flow, High Flow und Rohrbruch: Grenzen, Erkennungs- und Resetzeiten
+- Absperrung: welche Alarme die Absperranforderung einschalten
+- Lernmodell: Lernfenster und bekanntes Normalmaximum
+- Bypass und Messung
+
+Seltene Feineinstellungen sind ausgeblendet, zum Beispiel Rohrdurchmesser, statischer Druck und die Feinwerte der Low-Flow-Stabilität. Sie wirken weiter. Hast du eine davon geändert, siehst du sie und kannst sie zurückstellen. Danach verschwindet sie wieder.
 
 Die Funktion „Neu konfigurieren“ von Home Assistant für die Messquellen wird ebenfalls unterstützt.
 
@@ -100,7 +107,7 @@ Die Konfigurationsbereiche nutzen die vorhandenen Wege für Update und Neuladen.
 
 Nach einem Update startest du Home Assistant vollständig neu. Der Marketplace meldet das unter *Reparaturen* und kann den Neustart dort selbst auslösen.
 
-## Low-Flow-Stabilität in den Experteneinstellungen (F08)
+## Low-Flow-Stabilität in den Experteneinstellungen
 
 Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < statische High-Schwelle (Standard 600 l/h):
 
@@ -109,11 +116,13 @@ Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < s
 
 Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
 
-Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zur aktuellen gültigen Meldung. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
+Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
 
 Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei kurzen Pausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben also keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen eigenen Regeln. Vollständig zurückgesetzt wird Low erst nach 3 Minuten bestätigter Ruhe unter 20 l/h: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben erhalten.
 
-High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Seit Round7 bleibt der normale bestätigte Low-Fortschritt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
+High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Der normale bestätigte Low-Fortschritt bleibt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
+
+Sichtbar ist nur der Schalter. Die übrigen Werte erscheinen nur, wenn sie vom Standard abweichen.
 
 | Option | Standard |
 |---|---|
@@ -126,7 +135,7 @@ High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High ble
 
 Bei eingeschalteter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein. Die Früherkennung muss kürzer sein als die normale Low-Erkennungszeit. Bei ausgeschalteter Stabilität blockiert diese Zeitregel das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten erneut geprüft. Toleranzen müssen positiv sein. Der Anteil muss größer als 0 und höchstens 100 % sein. Zusätzliche Entitäten entstehen nicht.
 
-Nur fehlende Stabilitätszeiten werden abgeleitet, und zwar für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Low-Zeit / 2)` Minuten und `Fenster = min(15, resultierende Früherkennung / 2)` Minuten. Abgerundet wird auf die Auflösung der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, berücksichtigt die Ableitung eine ausdrücklich gesetzte Früherkennungszeit. Ausdrücklich gespeicherte Zeiten werden nie überschrieben. Ab der kleinsten zulässigen normalen Low-Zeit von 1 Minute bleiben die abgeleiteten Zeiten gültig.
+Nur fehlende Stabilitätszeiten werden abgeleitet, und zwar für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Low-Zeit / 2)` Minuten und `Fenster = min(15, resultierende Früherkennung / 2)` Minuten. Abgerundet wird auf die Auflösung der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, berücksichtigt die Ableitung eine ausdrücklich gesetzte Früherkennungszeit. Ausdrücklich gespeicherte Zeiten, die davon abweichen, werden nie überschrieben. Ab der kleinsten zulässigen normalen Low-Zeit von 1 Minute bleiben die abgeleiteten Zeiten gültig.
 
 | Normale Low-Zeit | Abgeleitete Früherkennung | Abgeleitetes Fenster |
 |---|---:|---:|
@@ -139,4 +148,4 @@ Nur fehlende Stabilitätszeiten werden abgeleitet, und zwar für Oberfläche und
 
 Standard für die Burst-Basis sind 3.500 l/h. Ein gespeicherter Wert bleibt erhalten. Prüfe den Wert und den Sicherheitsabstand zum normalen Maximalverbrauch.
 
-Unter Konfigurieren kannst du mehrere externe `binary_sensor` hinzufügen und verwalten. Jede Quelle trägt standardmäßig zur Absperranforderung bei. Das Recht, externe Melder zurückzusetzen, ist je Empfänger standardmäßig aus. Einzelheiten zu Home-Zone und defekten Sensoren stehen unter [F04 V3](F04-V3).
+Unter Konfigurieren kannst du mehrere externe `binary_sensor` hinzufügen und verwalten. Jede Quelle trägt standardmäßig zur Absperranforderung bei. Das Recht, externe Melder zurückzusetzen, ist je Empfänger standardmäßig aus. Einzelheiten zu Home-Zone und defekten Sensoren stehen unter [Externe Lecksensoren](Externe-Lecksensoren).

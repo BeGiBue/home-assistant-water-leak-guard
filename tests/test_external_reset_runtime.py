@@ -96,7 +96,7 @@ async def test_each_wrong_binding_rejects_without_physical_release(
 
 
 @pytest.mark.parametrize("tracker", ["away", "unknown", "unavailable", "not_home"])
-async def test_trusted_stationary_does_not_replace_actual_home(
+async def test_stored_stationary_option_does_not_replace_actual_home(
     runtime_hass, runtime_entry, measurement_clock, tracker
 ):
     manager = await configured(runtime_hass, runtime_entry, measurement_clock)

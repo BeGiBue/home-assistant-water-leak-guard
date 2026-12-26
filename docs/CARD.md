@@ -4,7 +4,7 @@
 
 ## English
 
-The dashboard card ships with Water Leak Guard and has the same version number as the integration (currently 3.2.0-beta.1). It is a view of the existing entities, services and card commands, not a trust boundary. The card holds no recipient token or reset nonce. Only the backend checks permissions, presence and allowed alarm actions. The integration works fully without the card.
+The dashboard card ships with Water Leak Guard and has the same version number as the integration (currently 3.2.0-beta.2). It is a view of the existing entities, services and card commands, not a trust boundary. The card holds no recipient token or reset nonce. Only the backend checks permissions, presence and allowed alarm actions. The integration works fully without the card.
 
 The card has been tested with a simulated Home Assistant in the browser and in CI, but not yet in a real installation.
 
@@ -101,7 +101,7 @@ More details are in the Wiki (German): [Dashboard-Karte](https://github.com/BeGi
 
 [English](#english) | **Deutsch**
 
-Die Dashboard-Karte wird mit Water Leak Guard ausgeliefert und trägt dieselbe Versionsnummer wie die Integration (derzeit 3.2.0-beta.1). Sie ist eine Ansicht auf die vorhandenen Entitäten, Dienste und Kartenbefehle und keine Vertrauensgrenze. Die Karte enthält weder Empfänger-Token noch Reset-Nonce. Berechtigungen, Anwesenheit und erlaubte Alarmaktionen prüft nur das Backend. Die Integration funktioniert auch ohne Karte vollständig.
+Die Dashboard-Karte wird mit Water Leak Guard ausgeliefert und trägt dieselbe Versionsnummer wie die Integration (derzeit 3.2.0-beta.2). Sie ist eine Ansicht auf die vorhandenen Entitäten, Dienste und Kartenbefehle und keine Vertrauensgrenze. Die Karte enthält weder Empfänger-Token noch Reset-Nonce. Berechtigungen, Anwesenheit und erlaubte Alarmaktionen prüft nur das Backend. Die Integration funktioniert auch ohne Karte vollständig.
 
 Getestet ist die Karte mit simuliertem Home Assistant im Browser und in der CI, aber noch nicht in einer echten Installation.
 

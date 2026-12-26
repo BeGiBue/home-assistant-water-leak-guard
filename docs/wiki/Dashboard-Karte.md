@@ -1,6 +1,6 @@
 # Dashboard-Karte
 
-Die Dashboard-Karte „Water Leak Guard“ gehört seit 2.0.0-beta.1 zur Integration. Seit 3.0.0 trägt sie dieselbe Versionsnummer wie die Integration, aktuell 3.1.4.
+Die Dashboard-Karte „Water Leak Guard“ gehört seit 2.0.0 zur Integration. Seit 3.0.0 trägt sie dieselbe Versionsnummer wie die Integration, aktuell 3.1.4.
 
 Die Karte ist eine Ansicht und Bedienoberfläche, aber keine Vertrauensgrenze. Ob eine Aktion erlaubt ist, entscheidet ausschließlich das Backend. Die Integration funktioniert auch ohne die Karte unverändert.
 
@@ -17,8 +17,6 @@ Du musst nichts kopieren und keine Ressource eintragen.
 Die Integration stellt die Datei beim Start unter `/water_leak_detection/water-leak-guard-card.js` bereit und lädt sie in jedes Dashboard, im UI- und im YAML-Modus. Die Adresse enthält einen Prüfwert aus dem Dateiinhalt. So bleibt nach Updates keine alte Version im Browser-Cache. `frontend` und `http` bestimmen nur die Reihenfolge beim Laden. Scheitert die Registrierung, startet die Leckerkennung trotzdem. Dann fehlt nur die Karte, und im Log steht eine Warnung.
 
 Im UI-Modus für Ressourcen legt die Integration zusätzlich genau einen Eintrag unter *Ressourcen* an: „water-leak-guard-card loader“ (`data:text/javascript…`). Er lädt die Karte auch auf einer Seite, die während des Starts von Home Assistant geöffnet wurde, und verhindert so den „Konfigurationsfehler“ bis zum Neuladen. Lösche ihn nicht. Er verschwindet mit dem letzten Eintrag der Integration. Beim Deinstallieren entfernst du deshalb zuerst die Einträge der Integration und dann die Integration im Marketplace.
-
-Seit 3.0.3 bleibt die Karte auffindbar, wenn eine andere Karte oder ein Add-on den Polyfill `@webcomponents/scoped-custom-element-registry` lädt. Dieser ersetzt `window.customElements` durch eine neue, leere Registry, und Home Assistant meldet dann „Custom element doesn't exist“. Die Karte meldet sich und ihren Editor jetzt in der jeweils aktuellen Registry an.
 
 ```yaml
 type: custom:water-leak-guard-card
@@ -39,14 +37,14 @@ bypass_presets: [60, 120, 240]        # Minuten, 1–1440
 - Hydraulische Überwachung: eine eigene Zeile mit Aktiv, Warte auf Messung oder Gesperrt, bei Gesperrt mit Grund und Messherkunft. Grün und „Alles ruhig“ erscheinen nur bei bestätigt aktiver Überwachung, aktueller Messung und ohne ausgefallenen externen Sensor. Während eines Bypass steht oben „Bypass aktiv“. Sind Slow Leak oder Low Flow ausgeschaltet, ist die Karte gelb, und oben steht „Erkennung teilweise aus“.
 - Bei einem Alarm steht der Alarmkasten direkt unter dem Kopf.
 - Der Durchfluss mit High- und Burst-Grenze und ein kompaktes 2×2-Raster der Detektoren Slow, Low, High und Burst. Das Raster ist reine Anzeige ohne Schalter.
-- High-Flow-Bypass und Lernmodell sind einklappbar. Die Zusammenfassung zeigt zum Beispiel „Aus – nichts wird unterdrückt“ oder „Aktiv – noch 1 h 30 min (bis 21:00)“ mit „Beenden“ und „Zuverlässig · 30/30 Tage“. Grün ist nur ein zuverlässiges Lernmodell. Darunter steht die gelernte Rohrbruch-Grenze: ab wann sie verfügbar ist, wie oft sie im Probebetrieb ausgelöst hätte oder dass sie aktiv ist. Einschalten kannst du sie auf der Geräteseite.
+- High-Flow-Bypass und Lernmodell sind einklappbar. Die Zusammenfassung zeigt zum Beispiel „Aus – nichts wird unterdrückt“ oder „Aktiv – noch 1 h 30 min (bis 21:00)“ mit „Beenden“ und „Zuverlässig · 30/30 Tage“. Grün ist nur ein zuverlässiges Lernmodell. Darunter steht die gelernte Rohrbruch-Grenze: ab wann sie verfügbar ist, wie oft sie im Probebetrieb ausgelöst hätte, wann sie sich selbst einschaltet oder dass sie aktiv ist. Den Schalter dafür findest du auf der Geräteseite.
 - Externe Lecksensoren, wenn eingerichtet.
 
-Seit 3.1.2 ändert die Karte bei einem neuen Messwert nur, was sich wirklich geändert hat, also die Zahl und den Balken. Ihren Inhalt baut sie dafür nicht neu auf. Das Dashboard springt deshalb nicht mehr nach oben, wenn ein neuer Wert kommt oder ein Abschnitt auf- oder zugeklappt wird, auch nicht in Safari und der App für iOS und macOS. Ein aufgeklappter Abschnitt „Grund und Messherkunft“ bleibt bei Aktualisierungen offen, und der Durchflussbalken gleitet zum neuen Wert. Der Tastaturfokus bleibt nach dem Neuzeichnen auf dem Bedienelement.
+Bei einem neuen Messwert ändert die Karte nur die betroffene Anzeige. Das Dashboard bleibt dabei an seiner Stelle, und aufgeklappte Abschnitte bleiben offen.
 
 ## Layout
 
-Seit Karte 0.5.0 ist die ruhige Karte einspaltig nur etwa 335 px hoch (gemessen, je nach Schrift etwa ±15 px). Spalten im Masonry-Layout und Abschnitte sind in Home Assistant höchstens etwa 500 px breit. Dort ist die Karte einspaltig, auch auf dem iPad und dem alten 7″-Display des Raspberry Pi.
+Mit eingeklappten Abschnitten ist die ruhige Karte einspaltig etwa 335 px hoch. Spalten im Masonry-Layout und Abschnitte sind in Home Assistant höchstens etwa 500 px breit. Dort ist die Karte einspaltig, auch auf dem iPad und dem alten 7″-Display des Raspberry Pi.
 
 Zwei Spalten zeigt sie nur, wenn sie selbst mindestens etwa 600 px breit ist. Links stehen dann Kopf, Alarm, Überwachung und Durchfluss, rechts Erkennung, Bypass, externe Sensoren und Lernmodell. Das gilt in der Panel-Ansicht oder in einem Abschnitt über mehrere Spalten (`column_span` ≥ 2) mit `grid_options: columns: full`. Ein Beispiel für ein Wanddisplay:
 
@@ -62,7 +60,7 @@ Ist die hydraulische Überwachung bestätigt aktiv und nichts gestört, auch kei
 
 ## Abschnitte auf- oder zugeklappt
 
-Seit Karte 0.6.0 starten „High-Flow-Bypass“ und „Lernmodell“ aufgeklappt. Die ruhige Karte ist dann einspaltig etwa 550 px hoch, bei 320 px Breite etwa 615 px. Mit `collapsed: true` (im Editor „Abschnitte eingeklappt starten“) starten sie zugeklappt. Dann ist die ruhige Karte einspaltig etwa 335 px hoch. Alle Werte sind gemessen, ±15 px.
+„High-Flow-Bypass“ und „Lernmodell“ starten aufgeklappt. Die ruhige Karte ist dann einspaltig etwa 550 px hoch, bei 320 px Breite etwa 615 px. Mit `collapsed: true` (im Editor „Abschnitte eingeklappt starten“) starten sie zugeklappt. Dann ist die ruhige Karte einspaltig etwa 335 px hoch. Je nach Schrift ist es etwas mehr oder weniger.
 
 Altes 7″-Display des Raspberry Pi:
 
@@ -143,6 +141,6 @@ Abgelehnte Aktionen erscheinen als verständliche Meldung, zum Beispiel „Diese
 
 ## Stand und Grenzen
 
-Die Karte ist mit der vollständigen Testsuite in der CI und mit einem simulierten Home Assistant im Browser getestet. Jede Etappe wurde unabhängig anhand des Codes geprüft. Ein Test in einer echten Installation steht aus. Bewusst offene Punkte mit geringer Auswirkung und alle Einzelheiten stehen in der [Kartendokumentation](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md).
+Alle Einzelheiten und bekannten Grenzen stehen in der [Kartendokumentation](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md).
 
 Nach einem Update ist ein Neustart von Home Assistant nötig. Browser oder App laden die Karte danach neu.

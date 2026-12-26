@@ -119,6 +119,7 @@ from .const import (
     EVENT_SHUTOFF_CLEARED,
     EVENT_SHUTOFF_REQUESTED,
     IDLE_SAVE_SECONDS,
+    LIMIT_NOTICE_DAYS,
     MISSING_NOTIFY_SECONDS,
     OVERDUE_SECONDS,
     OVERDUE_SILENT_SECONDS,
@@ -159,6 +160,7 @@ from .mqtt_provenance import (
 )
 from .notifications import (
     FLOW_OUTAGE,
+    LIMIT_NOTICE,
     EventAcknowledgement,
     NotificationController,
     recipient_is_home,
@@ -283,6 +285,7 @@ class WaterLeakManager:
         self._flow_evidence = SourceEvidence()
         self._reported_wall_time = None
         self._total_signature = None
+        # Not read, but required: keeps the object alive so that its id stays unique.
         self._total_state: State | None = None
         self._total_report_pending = False
         self._bypass_deadline: float | None = None
@@ -595,7 +598,7 @@ class WaterLeakManager:
             self._reconcile_overdue()
             self._reconcile_missing_notify()
             self._reconcile_external_offline()
-            self.notifications.report_outages(self._outages(), monotonic())
+            self.notifications.report_outages(self._notices(), monotonic())
             await self.notifications.async_retry_pending()
 
     @property
@@ -659,6 +662,15 @@ class WaterLeakManager:
         lost = overdue or not self.source_available
         flow = {FLOW_OUTAGE: (only_silent, overdue)} if lost else {}
         return {**flow, **self._external_offline()}
+
+    def _notices(self) -> dict[str, tuple[str | None, bool]]:
+        """Outages, plus the learned limit for a few days after it switched itself on."""
+        notices = self._outages()
+        enabled_at = self.learner.burst_auto_enabled_at
+        if enabled_at and dt_util.utcnow() - enabled_at < timedelta(days=LIMIT_NOTICE_DAYS):
+            limit = self.adaptive_thresholds().effective_burst_lph
+            notices[LIMIT_NOTICE] = (f"{limit:.0f}", True)
+        return notices
 
     @callback
     def _reconcile_missing_notify(self) -> None:
@@ -831,7 +843,6 @@ class WaterLeakManager:
             evidence_seconds=evidence_seconds,
             measurement_interval_seconds=measurement_interval_seconds,
             total_fresh=total_fresh,
-            effective_high_threshold_lph=thresholds.effective_high_lph,
             effective_burst_threshold_lph=thresholds.effective_burst_lph,
         )
         self._handle_transitions(transitions)
@@ -1402,22 +1413,23 @@ class WaterLeakManager:
         self, now, flow: float, thresholds: AdaptiveThresholds, **evidence: Any
     ) -> None:
         """Count alarms of the learned limit without raising or persisting any."""
-        limit = thresholds.learned_burst_lph
-        if (
-            limit is None
-            or self.learned_burst_enabled
-            or limit >= self.engine.settings.burst_threshold_lph
-        ):
-            return
         learner = self.learner
+        limit = thresholds.learned_burst_lph
+        if limit is None or learner.burst_enabled:
+            return
+        if limit >= self.engine.settings.burst_threshold_lph:
+            learner.restart_trial(None)
+            return
         trial = self._trial_engine.runtimes[DetectorKind.BURST_LEAK]
-        if (
+        if learner.trial_since is None or (
             learner.trial_count
             and trial.phase is DetectorPhase.IDLE
             and limit > learner.trial_peak_lph
         ):
-            # The limit has moved above every counted flow: those alarms cannot recur.
+            # A trial begins, or the limit has moved above every counted flow:
+            # those alarms cannot recur.
             learner.restart_trial(dt_util.utcnow())
+        learner.trial_limit_lph = max(learner.trial_limit_lph, limit)
         transitions = self._trial_engine.sample(
             now,
             flow,
@@ -1431,6 +1443,13 @@ class WaterLeakManager:
             self._schedule_save(urgent=True)
         if trial.phase is DetectorPhase.ACTIVE:
             learner.trial_peak_lph = max(learner.trial_peak_lph, flow)
+        elif (
+            trial.phase is DetectorPhase.IDLE
+            and not self.alarm_active
+            and learner.enable_burst_after_trial(dt_util.utcnow())
+        ):
+            _LOGGER.info("Learned Burst limit of %.0f L/h switched on after its trial", limit)
+            self._schedule_save(urgent=True)
 
     @serialized
     async def async_set_learned_burst_enabled(self, enabled: bool) -> None:
@@ -1707,7 +1726,7 @@ class WaterLeakManager:
 
     @serialized
     async def async_acknowledge_event(self, event_id: str, recipient_id: str, token: str) -> bool:
-        """Native service/admin Options form uses the same mobile validator."""
+        """The native service uses the same mobile validator."""
         self.notifications.reload_recipients()
         recipient = self.notifications.recipients.get(recipient_id)
         if (
@@ -1745,7 +1764,6 @@ class WaterLeakManager:
                 "event_id": event_id,
                 "recipient_id": recipient_id,
                 "scope": "global",
-                "trusted_stationary": recipient.trusted_stationary,
                 "kind": recipient.kind,
             },
         )
@@ -1941,13 +1959,6 @@ class WaterLeakManager:
             _LOGGER.exception("Runtime safety recovery repair could not be reconciled")
 
     @serialized
-    async def async_configure_external(self, options: dict) -> None:
-        """Options flow must validate/commit before changing ConfigEntry options."""
-        staged = self.external.copy()
-        self._configure_external_sources(staged, options)
-        await self._commit_external(staged)
-
-    @serialized
     async def async_update_options(self, options: dict) -> None:
         staged = self.external.copy()
         self._configure_external_sources(staged, options)
@@ -1983,24 +1994,7 @@ class WaterLeakManager:
         try:
             await self._commit_external(staged)
         except Exception:
-            # A newly observed ON is already physical evidence. On disk failure
-            # expose it conservatively; an OFF/reset never publishes a release.
-            for event_id, source in staged.active_events().items():
-                if event_id not in self.external.active_events():
-                    self._restored_elapsed[event_id] = (0.0, monotonic())
-                    current = self.external.sources.get(source.source_id)
-                    if current and current.identity.generation == source.identity.generation:
-                        self.external.sources[source.source_id] = source
-                    else:
-                        self.external.retain_tombstone(source)
-                    self.hass.bus.async_fire(
-                        EVENT_LEAK_STARTED,
-                        {"config_entry_id": self.entry.entry_id, **source.public_payload()},
-                    )
-            self.learner.suspend_current_episode()
-            self.long_term_learner.suspend_current_episode()
-            self._handle_shutoff_transition()
-            self._notify_listeners()
+            # The failed commit already published every new ON, never a release.
             self._schedule_save(urgent=True)
             _LOGGER.exception("External transition write failed; retaining physical alarm evidence")
 

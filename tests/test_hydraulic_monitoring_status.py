@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from test_f04_mqtt_latency import deliver
 from test_hydrus_mqtt_diagnostics import HydrusTransport, running
 from test_hydrus_mqtt_startup import start
+from test_manager_runtime import report, start_manager
 
 from custom_components.water_leak_detection.const import DOMAIN, DetectorKind
 from custom_components.water_leak_detection.manager import WaterLeakManager
@@ -216,3 +217,21 @@ async def test_mqtt_rejections_publish_precise_block_reason(
     runtime_hass.states.async_remove("sensor.flow")
     await runtime_hass.async_block_till_done()
     assert entity.native_value == "blocked"
+
+
+async def test_measurements_do_not_change_what_the_recorder_stores(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    manager = await start_manager(runtime_hass, runtime_entry, measurement_clock, 0)
+    entity = HydraulicMonitoringStatusSensor(manager)
+
+    def recorded():
+        hidden = entity._unrecorded_attributes
+        return {k: v for k, v in entity.extra_state_attributes.items() if k not in hidden}
+
+    before, shown = recorded(), entity.extra_state_attributes["last_valid_measurement"]
+    measurement_clock.advance(15)
+    report(runtime_hass, measurement_clock, 0)
+    await manager.async_refresh()
+    assert entity.extra_state_attributes["last_valid_measurement"] > shown  # still live
+    assert recorded() == before

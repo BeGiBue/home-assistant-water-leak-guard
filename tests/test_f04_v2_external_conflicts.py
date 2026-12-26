@@ -18,7 +18,7 @@ async def test_active_source_contribution_survives_event_identity_conflict(
         for s in runtime_entry.options["external_sensors"]
     ]
     options = {**runtime_entry.options, "external_sensors": sources}
-    await m.async_configure_external(options)
+    await m.async_update_options(options)
     runtime_hass.config_entries.async_update_entry(runtime_entry, options=options)
     runtime_hass.states.async_set("binary_sensor.b", "on")
     await runtime_hass.async_block_till_done()

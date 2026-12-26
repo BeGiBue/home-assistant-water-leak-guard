@@ -7,11 +7,14 @@ from unittest.mock import patch
 
 import probatio
 import pytest
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from test_notification_runtime import recipient
 
 from custom_components.water_leak_detection import const as c
 from custom_components.water_leak_detection.config_flow import (
+    EXPERT_FINE_TUNING,
+    EXPERT_SECTIONS,
     WaterLeakConfigFlow,
     WaterLeakOptionsFlow,
 )
@@ -34,6 +37,22 @@ def config_flow(hass):
     return flow
 
 
+def expert_input(form, **changes):
+    """What the frontend submits: every shown field, grouped by section."""
+    sections = {str(m): v for m, v in form["data_schema"].schema.items() if isinstance(v, section)}
+    fields = {name: {str(m) for m in part.schema.schema} for name, part in sections.items()}
+    assert set(changes) <= set().union(*fields.values()), "changed field is not shown"
+    return form["data_schema"](
+        {name: {k: v for k, v in changes.items() if k in keys} for name, keys in fields.items()}
+    )
+
+
+def expert_values(form):
+    """Shown expert settings without their sections."""
+    nested = expert_input(form)
+    return {k: v for part in nested.values() if isinstance(part, dict) for k, v in part.items()}
+
+
 @pytest.mark.parametrize("field", [c.CONF_LOW_QUIET_LPH, c.CONF_HIGH_QUIET_LPH,
                                     c.CONF_BURST_RESET_LPH])
 async def test_f09_zero_reset_limit_rejected_and_legacy_load_repaired(
@@ -41,10 +60,9 @@ async def test_f09_zero_reset_limit_rejected_and_legacy_load_repaired(
 ):
     flow = options_flow(runtime_hass, runtime_entry)
     form = await flow.async_step_expert()
-    values = form["data_schema"]({})
-    values[field] = 0
     with pytest.raises(probatio.Invalid):
-        form["data_schema"](values)
+        expert_input(form, **{field: 0})
+    values = {**expert_values(form), field: 0}
     assert flow._validate_expert_options(values)
     runtime_hass.config_entries.async_update_entry(runtime_entry, options={field: 0})
     manager = WaterLeakManager(runtime_hass, runtime_entry)
@@ -169,17 +187,17 @@ def test_f21_versions_and_current_operational_documentation_agree():
     readme = Path("README.md").read_text()
     assert f"**Current release:** {c.VERSION}" in readme
     assert "last_reported" in readme
-    assert "F04 V3" in readme
+    assert "External leak sensors" in readme
     assert "3,500 L/h" in readme
     assert "F04 and F08 remain" not in readme
     for language in ("de", "en"):
         translated = json.loads(Path(
             "custom_components/water_leak_detection/translations/" + language + ".json"
         ).read_text())
-        for section, flow_type in (("config", WaterLeakConfigFlow),
+        for part, flow_type in (("config", WaterLeakConfigFlow),
                                    ("options", WaterLeakOptionsFlow)):
             for step in flow_type._form_parents:
-                assert translated[section]["step"][step]["data"]["go_back"]
+                assert translated[part]["step"][step]["data"]["go_back"]
 
 
 async def test_f18_reconfigure_back_keeps_entry_sources(runtime_hass, runtime_entry):
@@ -198,3 +216,70 @@ async def test_source_form_accepts_omitted_optional_total(runtime_hass, runtime_
     form = await flow.async_step_sources()
     values = form["data_schema"]({c.CONF_FLOW_ENTITY: "sensor.flow"})
     assert values[c.CONF_FLOW_ENTITY] == "sensor.flow"
+
+
+async def test_expert_form_hides_only_unchanged_fine_tuning(runtime_hass, runtime_entry):
+    flow = options_flow(runtime_hass, runtime_entry)
+    form = await flow.async_step_expert()
+    assert len(expert_values(form)) == 25
+    assert not expert_values(form).keys() & EXPERT_FINE_TUNING
+    # Saving the untouched form keeps everything as it was.
+    before = WaterLeakManager(runtime_hass, runtime_entry).engine.settings
+    await flow.async_step_expert(expert_input(form))
+    assert WaterLeakManager(runtime_hass, runtime_entry).engine.settings == before
+
+    # Old versions stored every value, also unchanged ones. Those stay hidden.
+    defaults = {k: d for part in EXPERT_SECTIONS.values() for k, d, _ in part}
+    changed = {"pipe_diameter_mm": 32, "burst_rate_confirm_seconds": 20}
+    runtime_hass.config_entries.async_update_entry(runtime_entry, options={**defaults, **changed})
+    form = await flow.async_step_expert()
+    assert expert_values(form).keys() & EXPERT_FINE_TUNING == changed.keys()
+    await flow.async_step_expert(expert_input(form, pipe_diameter_mm=25))
+    assert runtime_entry.options["burst_rate_confirm_seconds"] == 20
+    form = await flow.async_step_expert()
+    assert expert_values(form).keys() & EXPERT_FINE_TUNING == {"burst_rate_confirm_seconds"}
+
+
+async def test_hidden_stability_times_never_block_saving(runtime_hass, runtime_entry):
+    defaults = {k: d for part in EXPERT_SECTIONS.values() for k, d, _ in part}
+    runtime_hass.config_entries.async_update_entry(runtime_entry, options=defaults)
+    flow = options_flow(runtime_hass, runtime_entry)
+    form = await flow.async_step_expert()
+    result = await flow.async_step_expert(expert_input(form, low_detection_minutes=20))
+    assert result["type"] == "menu"
+    settings = WaterLeakManager(runtime_hass, runtime_entry).engine.settings
+    assert settings.low_stability_early_seconds == 600
+    assert settings.low_stability_window_seconds == 300
+
+
+async def test_expert_error_opens_all_sections_and_keeps_the_input(runtime_hass, runtime_entry):
+    flow = options_flow(runtime_hass, runtime_entry)
+    form = await flow.async_step_expert()
+    parts = [v for v in form["data_schema"].schema.values() if isinstance(v, section)]
+    assert len(parts) == len(EXPERT_SECTIONS)
+    assert all(part.options["collapsed"] for part in parts)
+    form = await flow.async_step_expert(expert_input(form, slow_threshold_lph=200))
+    assert form["errors"] == {"base": "invalid_threshold_order"}
+    parts = [v for v in form["data_schema"].schema.values() if isinstance(v, section)]
+    assert not any(part.options["collapsed"] for part in parts)
+    assert expert_values(form)["slow_threshold_lph"] == 200
+    assert "slow_threshold_lph" not in runtime_entry.options
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_every_expert_setting_is_explained_with_its_default(language):
+    expert = json.loads(Path(
+        f"custom_components/water_leak_detection/translations/{language}.json"
+    ).read_text())["options"]["step"]["expert"]
+    assert expert["sections"].keys() == EXPERT_SECTIONS.keys()
+    words = {"de": ("aus", "ein"), "en": ("off", "on")}[language]
+    for name, fields in EXPERT_SECTIONS.items():
+        texts = expert["sections"][name]
+        assert texts["name"]
+        assert texts["data"].keys() == texts["data_description"].keys() == {f[0] for f in fields}
+        for key, default, _ in fields:
+            shown = words[default] if isinstance(default, bool) else f"{default:,.10g}"
+            if language == "de" and not isinstance(default, bool):
+                shown = shown.translate(str.maketrans(",.", ".,"))
+            marker = {"de": "Standard: ", "en": "Default: "}[language]
+            assert marker + shown in texts["data_description"][key], key

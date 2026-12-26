@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0-beta.2 — 2026-12-26
+
+Testversion. Lege vor dem Update ein Backup an. Die letzte stabile Version ist 3.1.4. Das veröffentlichte Wiki beschreibt noch 3.1.4, die neuen Funktionen stehen in `docs/CONFIGURATION.md`.
+
+- **Geändert: Die gelernte Rohrbruch-Grenze schaltet sich nach 14 Tagen Probebetrieb ohne Probealarm selbst ein** und meldet das auf alle eingerichteten Handys. Sie gilt dann auch für die Absperranforderung. Schaltest du sie aus, bleibt sie aus.
+- **Experteneinstellungen übersichtlicher:** Sie stehen in Abschnitten zum Aufklappen, jede mit einer Erklärung und ihrem Standardwert. Elf seltene Feineinstellungen sind ausgeblendet und wirken unverändert weiter. Hast du eine davon geändert, bleibt sie sichtbar.
+- Entfernt: Das Häkchen „Stationäres vertrauenswürdiges Home-Gerät“ hatte keine Wirkung. Vorhandene Empfänger funktionieren unverändert weiter, du musst nichts ändern. Das Feld `trusted_stationary` in den Events zur Quittierung und in der Sitzungsauskunft der Karte entfällt.
+- Kleinere Datenbank: Der Sensor „Hydraulische Überwachung“ zeigt den Zeitpunkt der letzten Messung weiter live an, speichert ihn aber nicht mehr im Verlauf. Vorher legte jede Meldung des Zählers alle Angaben des Sensors neu ab. Ausfallerkennung und Karte bleiben unverändert.
+- Entfernt: Der Menüpunkt „Aktive Meldungen quittieren“ unter Konfigurieren. Quittieren geht weiter über die Benachrichtigung und die Karte. Die Aktion `acknowledge_event` bleibt unverändert.
+- Karte: Der Knopf „Zur Integration“ im Alarmbereich entfällt. Der Hinweis zum Koppeln nennt dafür den ganzen Weg durch die Einstellungen.
+- Dokumentation: Externe Lecksensoren haben eine eigene Seite. Mehrere Seiten sind kürzer und verständlicher.
+
 ## 3.2.0-beta.1 — 2026-12-26
 
 Testversion. Lege vor dem Update ein Backup an. Die letzte stabile Version ist 3.1.4. Das Wiki beschreibt noch 3.1.4, die neuen Funktionen stehen in `docs/CONFIGURATION.md`.

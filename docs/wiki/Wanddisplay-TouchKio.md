@@ -4,7 +4,7 @@ Diese Anleitung führt Schritt für Schritt zu einem fest montierten Display, et
 
 ![Karte auf dem Raspberry Pi 7″: hochkant ruhig und bei Burst-Alarm, quer mit eingeklappten Abschnitten](https://raw.githubusercontent.com/BeGiBue/home-assistant-water-leak-guard/main/docs/assets/card-wall-display.png)
 
-*Die Bilder zeigen die Karte 0.6.2 aus Version 2.0.0 in Chromium mit simuliertem Home Assistant (Pi 7″ hochkant 480×800 und quer 800×480, 56 px hohe Leiste, Sitzung als Wanddisplay). Auf echter Hardware wurde nicht getestet.*
+*Beispiel auf einem 7-Zoll-Display: oben hochkant, unten quer.*
 
 ## Was ist ein Wanddisplay, und warum ein eigener Empfängertyp?
 
@@ -88,7 +88,7 @@ views:
       - type: custom:water-leak-guard-card
 ```
 
-Höhen der ruhigen Karte (je nach Schrift ±15 px, gemessen mit simuliertem Home Assistant): eingeklappt (`collapsed: true`) etwa 335 px, offen etwa 500 bis 550 px. Hochkant (etwa 744 px unter der 56 px hohen Leiste) passt die offene Karte, quer (etwa 420 px) nur die eingeklappte. Ein Alarm braucht mehr Platz (etwa 750 bis 900 px). Der Alarmkasten steht oben, der Rest wird gescrollt.
+Höhen der ruhigen Karte (je nach Schrift etwas mehr oder weniger): eingeklappt (`collapsed: true`) etwa 335 px, offen etwa 500 bis 550 px. Hochkant (etwa 744 px unter der 56 px hohen Leiste) passt die offene Karte, quer (etwa 420 px) nur die eingeklappte. Ein Alarm braucht mehr Platz (etwa 750 bis 900 px). Der Alarmkasten steht oben, der Rest wird gescrollt.
 
 Zum Layout: Spalten im Masonry-Layout und Abschnitte sind in Home Assistant höchstens etwa 500 px breit. Die Karte ist dort einspaltig. Mehr dazu unter [Dashboard-Karte](Dashboard-Karte#layout).
 
@@ -151,6 +151,6 @@ Quittieren stoppt nur Benachrichtigungen. Es beendet weder Erkennung noch Alarm 
 - Bei einer Kopplung an den Benutzer zählt jede Anmeldung dieses Benutzers als das Display, auch aus der Ferne mit dem Passwort. Deshalb ein starkes, einmaliges Passwort, kein Admin und nicht der Besitzer.
 - Physischer Zugriff: Wer am Display steht, hat dessen Rechte. Das sind Quittieren, je nach Häkchen der Reset und im Alarm Erkennung abschalten oder Bypass starten. Gib nur frei, was für alle im Haus in Ordnung ist.
 - Das Backend begrenzt die Karte, nicht Home Assistant. Entitäten und Dienste bleiben dort uneingeschränkt nutzbar. Der Kiosk-Benutzer kann in Home Assistant tun, was seine Benutzerrechte erlauben. Ohne Adminrechte ist das eingeschränkt, ersetzt aber keine Absicherung des Dashboards.
-- Nicht getestet: echte Hardware mit Raspberry Pi und TouchKio, Browser Mod, Töne auf dem Display.
+- Probiere Aufwecken, Anzeige und Töne vor dem Einsatz an deinem eigenen Display aus.
 
 Weiter: [Dashboard-Karte](Dashboard-Karte) · [Installation und Konfiguration](Installation-und-Konfiguration) · [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung)

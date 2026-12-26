@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from test_manager_runtime import report, start_manager
+from test_notification_runtime import configure
+from test_user_notices import phone_calls, tick
 
 from custom_components.water_leak_detection.const import DOMAIN, DetectorKind, DetectorPhase
 from custom_components.water_leak_detection.diagnostics import async_get_config_entry_diagnostics
@@ -265,6 +267,16 @@ def test_standstill_noise_is_measured_in_litres_per_hour(value, unit):
     assert normalize_flow_lph(value, unit) == 0
 
 
+def test_switched_off_while_learning_survives_a_restart(measurement_clock):
+    now = measurement_clock.utcnow()
+    learner = AdaptiveFlowLearner()
+    learner.observe(now, 0, suspicious=False, high_flow_bypassed=False)
+    learner.set_burst_enabled(False, now)
+    restored = AdaptiveFlowLearner()
+    restored.restore(learner.to_dict(), now)
+    assert restored.burst_switched_off
+
+
 def test_damaged_learned_limit_is_dropped(measurement_clock):
     now = measurement_clock.utcnow()
     for damage in ("nan", -5, None, True, "x"):
@@ -281,3 +293,175 @@ def test_damaged_learned_limit_is_dropped(measurement_clock):
         )
         assert learner.burst_reference_lph is None
         assert learner.trial_count == 0
+
+
+async def use_daily(hass, m, clock, days, value=500):
+    """Daily normal draws; only the last measurement of each day is really processed."""
+    for _ in range(days):
+        clock.advance(86400)
+        now = clock.utcnow()
+        if value:
+            m.learner.samples += [LearningSample(now - timedelta(hours=h), value) for h in (1, 2)]
+        m.learner._prune(now)
+        await flow(hass, m, clock, 0, 10)
+
+
+async def test_switches_itself_on_after_the_trial_and_tells_every_phone(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    calls = phone_calls(runtime_hass)
+    configure(runtime_hass, runtime_entry, measurement_clock, "phone")
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock)
+    await use_daily(runtime_hass, m, measurement_clock, 13)
+    assert not m.learned_burst_enabled
+    assert m.learner.burst_enables_from > measurement_clock.utcnow()
+    await use_daily(runtime_hass, m, measurement_clock, 2)
+    assert m.learned_burst_enabled
+    await flow(runtime_hass, m, measurement_clock, 0, 10)
+    assert m.adaptive_thresholds().effective_burst_lph == 1500
+    await tick(runtime_hass, m, measurement_clock)
+    await tick(runtime_hass, m, measurement_clock, 301)
+    notices = [c for c in calls if c["data"]["tag"].endswith("_limit")]
+    assert len(notices) == 1
+    assert "1500 L/h" in notices[0]["message"]
+    # Once per phone, also across a restart and with a later outage.
+    await m.async_unload()
+    report(runtime_hass, measurement_clock, 0)
+    again = WaterLeakManager(runtime_hass, runtime_entry)
+    again.notifications._async_common_translations = AsyncMock(return_value={})
+    runtime_hass.data[DOMAIN][runtime_entry.entry_id] = again
+    await again.async_setup()
+    assert again.learned_burst_enabled
+    runtime_hass.states.async_set("sensor.flow", "unavailable")
+    for _ in range(3):
+        await tick(runtime_hass, again, measurement_clock, 3700)
+    assert len(calls) == 2
+    assert "1500" not in calls[1]["message"]
+
+
+async def test_failed_message_about_the_limit_is_repeated(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    attempts = []
+
+    async def notify(call):
+        attempts.append(call.data)
+        if len(attempts) == 1:
+            raise OSError("no internet")
+
+    runtime_hass.services.async_register("notify", "mobile_app_phone", notify)
+    configure(runtime_hass, runtime_entry, measurement_clock, "phone")
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock)
+    await use_daily(runtime_hass, m, measurement_clock, 16)
+    for _ in range(5):
+        await flow(runtime_hass, m, measurement_clock, 0, 10)
+        await tick(runtime_hass, m, measurement_clock, 600)
+    assert len(attempts) == 2
+    assert "1500 L/h" in attempts[1]["message"]
+
+
+async def test_trial_alarm_restarts_the_fourteen_days(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock)
+    await use_daily(runtime_hass, m, measurement_clock, 10)
+    m.learner.record_trial_alarm(measurement_clock.utcnow())
+    await use_daily(runtime_hass, m, measurement_clock, 13)
+    assert not m.learned_burst_enabled
+    await use_daily(runtime_hass, m, measurement_clock, 2)
+    assert m.learned_burst_enabled
+
+
+async def test_an_empty_house_does_not_pass_the_trial(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock)
+    await use_daily(runtime_hass, m, measurement_clock, 40, value=None)
+    assert not m.learned_burst_enabled
+    assert m.adaptive_thresholds().effective_burst_lph == 3500
+
+
+async def test_switched_off_by_the_user_it_stays_off(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock)
+    await use_daily(runtime_hass, m, measurement_clock, 16)
+    assert m.learned_burst_enabled
+    await m.async_set_learned_burst_enabled(False)
+    assert m.learner.burst_enables_from is None
+    restored = AdaptiveFlowLearner()
+    restored.restore(m.learner.to_dict(), measurement_clock.utcnow())
+    assert restored.burst_switched_off
+    await use_daily(runtime_hass, m, measurement_clock, 30)
+    assert not m.learned_burst_enabled
+    # Switching it on by hand works at any time and sends no message.
+    await m.async_set_learned_burst_enabled(True)
+    assert m.learner.burst_auto_enabled_at is None
+
+
+async def test_days_without_a_real_trial_do_not_count(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock, peak=2900)
+    await use_daily(runtime_hass, m, measurement_clock, 25)
+    assert m.learned_burst_status == "not_needed"
+    assert m.learner.burst_enables_from is None
+    # The garden season ends: the old peak leaves the learning window.
+    m.learner.samples = [s for s in m.learner.samples if s.peak_lph < 2900]
+    m.learner.update_burst_reference(measurement_clock.utcnow(), None)
+    await use_daily(runtime_hass, m, measurement_clock, 13)
+    assert m.learned_burst_status == "trial"
+    await use_daily(runtime_hass, m, measurement_clock, 2)
+    assert m.learned_burst_status == "active"
+
+
+async def test_only_the_loosest_limit_of_the_trial_is_switched_on(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    m = await started(
+        runtime_hass, runtime_entry, measurement_clock, source_max_age_seconds=0
+    )
+    teach(m, measurement_clock, peak=1800)
+    await use_daily(runtime_hass, m, measurement_clock, 12)
+    m.learner.samples = [s for s in m.learner.samples if s.peak_lph < 1800]
+    m.learner.update_burst_reference(measurement_clock.utcnow(), None)
+    await use_daily(runtime_hass, m, measurement_clock, 1)
+    assert m.adaptive_thresholds().learned_burst_lph == 1500
+    await use_daily(runtime_hass, m, measurement_clock, 3)
+    assert m.learned_burst_status == "active"
+    assert m.adaptive_thresholds().effective_burst_lph == 2340
+
+
+async def test_limit_message_is_separate_and_does_not_repeat_an_outage(
+    runtime_hass, runtime_entry, measurement_clock
+):
+    calls = phone_calls(runtime_hass)
+    configure(runtime_hass, runtime_entry, measurement_clock, "phone")
+    m = await started(runtime_hass, runtime_entry, measurement_clock)
+    outage = {"cellar": ("Cellar", True)}
+    limit = {"learned_burst_limit": ("1500", True)}
+    for now, notices in ((0, outage), (301, outage), (400, outage | limit), (800, outage | limit),
+                         (1200, outage | limit)):
+        m.notifications.report_outages(notices, now)
+        await runtime_hass.async_block_till_done()
+    assert [c["data"]["tag"].rsplit("_", 1)[1] for c in calls] == ["outage", "limit"]
+    assert "Cellar" in calls[0]["message"] and "Cellar" not in calls[1]["message"]
+    assert "learned limit" in calls[1]["title"]

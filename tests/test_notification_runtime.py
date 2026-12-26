@@ -21,7 +21,7 @@ def recipient(name):
     return {
         "id": name, "name": name, "notify_service": f"notify.mobile_app_{name}",
         "tracker_entity": f"device_tracker.{name}", "token": f"token_{name}",
-        "critical_enabled": True, "allow_global_ack": True, "trusted_stationary": False,
+        "critical_enabled": True, "allow_global_ack": True,
     }
 
 
@@ -51,7 +51,7 @@ async def test_f06_unavailable_service_retries_and_restores_pending_delivery(
     configure(runtime_hass, runtime_entry, measurement_clock, "phone")
     manager = await start_manager(runtime_hass, runtime_entry, measurement_clock, 0)
     event_id = await activate(manager, runtime_hass, measurement_clock)
-    assert not manager.notifications.acknowledgements[event_id].delivered_recipients
+    assert not manager.notifications.acknowledgements[event_id].accepted_recipients
     await manager.async_unload()
     calls = []
     async def notify(call):

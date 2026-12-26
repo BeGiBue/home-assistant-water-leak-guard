@@ -287,7 +287,6 @@ class DetectionEngine:
         evidence_seconds: float | None = None,
         measurement_interval_seconds: float | None = None,
         total_fresh: bool = False,
-        effective_high_threshold_lph: float | None = None,
         effective_burst_threshold_lph: float | None = None,
     ) -> list[DetectorTransition]:
         """Evaluate flow evidence; identical totals require explicit new-report proof."""
@@ -390,8 +389,7 @@ class DetectionEngine:
                     if runtime.phase is not DetectorPhase.IDLE and runtime.start_total_l is None:
                         runtime.start_total_l = raw_total - runtime.estimated_volume_l
 
-        # Keep the legacy context argument for caller compatibility. High starts
-        # exactly at the configured static threshold, including the Burst floor.
+        # High starts exactly at the configured static threshold, including the Burst floor.
         effective_high = self.settings.high_threshold_lph
         effective_burst = (
             self.settings.burst_threshold_lph

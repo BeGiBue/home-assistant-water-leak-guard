@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from test_config_runtime import expert_input, expert_values, options_flow
 from test_manager_runtime import start_manager
 from test_round2_measurements import fresh
 
@@ -16,6 +17,7 @@ from custom_components.water_leak_detection.const import (
     DetectorPhase,
 )
 from custom_components.water_leak_detection.engine import DetectionEngine, DetectorSettings
+from custom_components.water_leak_detection.low_flow_options import low_stability_minutes
 
 START = datetime(2026, 10, 10, tzinfo=UTC)
 LOW = DetectorKind.LOW_FLOW
@@ -228,7 +230,7 @@ def test_translations_cover_expert_fields_and_validation(lang):
         "absolute_lph",
         "required_percent",
     ]:
-        assert data["step"]["expert"]["data"][f"low_stability_{suffix}"]
+        assert data["step"]["expert"]["sections"]["low_flow"]["data"][f"low_stability_{suffix}"]
     assert data["error"]["invalid_low_stability"]
 
 
@@ -279,25 +281,23 @@ def test_custom_early_time_window_and_absolute_tolerance():
 
 
 async def test_expert_schema_defaults_save_and_runtime_wiring(runtime_hass, runtime_entry):
-    from test_config_runtime import options_flow
-
-    flow = options_flow(runtime_hass, runtime_entry)
-    form = await flow.async_step_expert()
-    values = form["data_schema"]({})
-    assert values["low_stability_enabled"] is True
-    assert values["low_stability_early_minutes"] == 30
-    assert values["low_stability_window_minutes"] == 15
-    assert values["low_stability_relative_percent"] == 10
-    assert values["low_stability_absolute_lph"] == 20
-    assert values["low_stability_required_percent"] == 90
-    values.update(
+    changed = dict(
         low_stability_early_minutes=20,
         low_stability_window_minutes=10,
         low_stability_relative_percent=8,
         low_stability_absolute_lph=15,
         low_stability_required_percent=95,
     )
-    result = await flow.async_step_expert(values)
+    flow = options_flow(runtime_hass, runtime_entry)
+    form = await flow.async_step_expert()
+    values = expert_values(form)
+    assert values["low_stability_enabled"] is True
+    assert not values.keys() & changed.keys()  # fine-tuning, hidden while unchanged
+    runtime_hass.config_entries.async_update_entry(
+        runtime_entry, options={**changed, "low_stability_relative_percent": 7}
+    )
+    form = await flow.async_step_expert()
+    result = await flow.async_step_expert(expert_input(form, **changed))
     assert result["type"] == "menu"
     from custom_components.water_leak_detection.manager import WaterLeakManager
 
@@ -445,8 +445,6 @@ def test_zero_credit_is_not_promoted_even_inside_rounding_tolerance():
 
 @pytest.mark.parametrize("normal", [10, 20, 30, 60])
 async def test_legacy_short_normal_defaults_are_valid(runtime_hass, runtime_entry, normal):
-    from test_config_runtime import options_flow
-
     from custom_components.water_leak_detection.manager import WaterLeakManager
 
     expected = {10: (5, 2.5), 20: (10, 5), 30: (15, 7.5), 60: (30, 15)}[normal]
@@ -455,8 +453,9 @@ async def test_legacy_short_normal_defaults_are_valid(runtime_hass, runtime_entr
     )
     settings = WaterLeakManager(runtime_hass, runtime_entry).engine.settings
     form = await options_flow(runtime_hass, runtime_entry).async_step_expert()
-    values = form["data_schema"]({})
-    actual = values["low_stability_early_minutes"], values["low_stability_window_minutes"]
+    values = expert_values(form)
+    assert "low_stability_early_minutes" not in values  # follows the detection time unseen
+    actual = low_stability_minutes(values)
     assert actual == expected
     assert actual == (
         settings.low_stability_early_seconds / 60,
@@ -468,8 +467,6 @@ async def test_legacy_short_normal_defaults_are_valid(runtime_hass, runtime_entr
 
 
 async def test_disabled_stability_can_save_short_normal(runtime_hass, runtime_entry):
-    from test_config_runtime import options_flow
-
     from custom_components.water_leak_detection.manager import WaterLeakManager
 
     options = dict(
@@ -481,9 +478,8 @@ async def test_disabled_stability_can_save_short_normal(runtime_hass, runtime_en
     runtime_hass.config_entries.async_update_entry(runtime_entry, options=options)
     flow = options_flow(runtime_hass, runtime_entry)
     form = await flow.async_step_expert()
-    values = form["data_schema"]({})
-    assert WaterLeakOptionsFlow._validate_expert_options(values) == {}
-    result = await flow.async_step_expert(values)
+    assert WaterLeakOptionsFlow._validate_expert_options(expert_values(form)) == {}
+    result = await flow.async_step_expert(expert_input(form))
     assert result["type"] == "menu"
     settings = WaterLeakManager(runtime_hass, runtime_entry).engine.settings
     assert settings.low_stability_enabled is False
@@ -494,8 +490,8 @@ async def test_disabled_stability_can_save_short_normal(runtime_hass, runtime_en
     assert engine.runtimes[LOW].phase is DetectorPhase.MONITORING
     assert not engine.low_stability_history
     assert report(engine, 600, 250, 30) is DetectorPhase.ACTIVE  # normal path only
-    values["low_stability_enabled"] = True
-    result = await flow.async_step_expert(values)
+    form = await flow.async_step_expert()
+    result = await flow.async_step_expert(expert_input(form, low_stability_enabled=True))
     assert result["type"] == "form"
     assert result["errors"] == {"base": "invalid_low_stability"}
     assert runtime_entry.options["low_stability_enabled"] is False
@@ -514,15 +510,15 @@ async def test_disabled_stability_can_save_short_normal(runtime_hass, runtime_en
 async def test_explicit_stability_times_are_preserved_in_ui_and_runtime(
     runtime_hass, runtime_entry, explicit, expected
 ):
-    from test_config_runtime import options_flow
-
     from custom_components.water_leak_detection.manager import WaterLeakManager
 
+    times = ("low_stability_early_minutes", "low_stability_window_minutes")
     saved = {"low_detection_minutes": 10, **explicit}
     runtime_hass.config_entries.async_update_entry(runtime_entry, options=saved)
     settings = WaterLeakManager(runtime_hass, runtime_entry).engine.settings
     form = await options_flow(runtime_hass, runtime_entry).async_step_expert()
-    values = form["data_schema"]({})
+    values = {**saved, **expert_values(form)}
+    values = dict(zip(times, low_stability_minutes(values), strict=True))
     assert (
         values["low_stability_early_minutes"],
         values["low_stability_window_minutes"],
@@ -538,16 +534,15 @@ async def test_explicit_stability_times_are_preserved_in_ui_and_runtime(
 async def test_missing_defaults_use_valid_ui_resolution(
     runtime_hass, runtime_entry, normal, expected
 ):
-    from test_config_runtime import options_flow
-
     from custom_components.water_leak_detection.manager import WaterLeakManager
 
     runtime_hass.config_entries.async_update_entry(
         runtime_entry, options={"low_detection_minutes": normal}
     )
     form = await options_flow(runtime_hass, runtime_entry).async_step_expert()
-    values = form["data_schema"]({})
-    actual = values["low_stability_early_minutes"], values["low_stability_window_minutes"]
+    values = expert_values(form)
+    assert "low_stability_early_minutes" not in values  # follows the detection time unseen
+    actual = low_stability_minutes(values)
     assert actual == expected
     assert WaterLeakOptionsFlow._validate_expert_options(values) == {}
     settings = WaterLeakManager(runtime_hass, runtime_entry).engine.settings

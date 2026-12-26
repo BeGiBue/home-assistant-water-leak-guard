@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from homeassistant.core import Event
 from homeassistant.exceptions import HomeAssistantError
-from test_config_runtime import options_flow
 from test_hydrus_mqtt_diagnostics import running
 from test_notification_runtime import configure
 
@@ -115,22 +114,6 @@ async def test_options_and_mobile_validate_current_recipient_configuration(
     assert manager.alarm_active and manager.shutoff_request
 
 
-async def test_admin_options_ack_is_usable_and_does_not_change_configuration(
-    runtime_hass, runtime_entry, measurement_clock
-):
-    _, manager, event_id, _ = await ack_manager(runtime_hass, runtime_entry, measurement_clock)
-    flow = options_flow(runtime_hass, runtime_entry)
-    form = await flow.async_step_acknowledgements()
-    before = dict(runtime_entry.options)
-    values = form["data_schema"]({"event_id": event_id, "recipient_id": "phone"})
-    result = await flow.async_step_acknowledgements(values)
-    assert result["step_id"] == "init"
-    assert manager.notifications.state_for(event_id).globally_acknowledged
-    assert dict(runtime_entry.options) == before
-    assert manager.alarm_active and manager.shutoff_request
-    assert "recipient_token" not in form["data_schema"].schema
-
-
 async def test_ticks_reports_duplicate_start_and_restart_do_not_repeat_accepted_route(
     runtime_hass, runtime_entry, measurement_clock
 ):
@@ -209,17 +192,13 @@ async def test_malformed_global_permission_cannot_authorize_native_ack(
     assert manager.alarm_active and manager.shutoff_request
 
 
-async def test_options_ack_rejects_event_ended_after_form_was_opened(
+async def test_ack_rejects_event_that_already_ended(
     runtime_hass, runtime_entry, measurement_clock
 ):
     transport, manager, event_id, _ = await ack_manager(
         runtime_hass, runtime_entry, measurement_clock
     )
-    flow = options_flow(runtime_hass, runtime_entry)
-    await flow.async_step_acknowledgements()
-    await transport.telegram(0)
-    for _ in range(3):
+    for _ in range(4):
         await transport.telegram(0)
-    result = await flow.async_step_acknowledgements({"event_id": event_id, "recipient_id": "phone"})
-    assert result["errors"]["base"] == "acknowledgement_rejected"
+    assert not await manager.async_acknowledge_event(event_id, "phone", "token_phone")
     assert event_id not in manager.notifications.acknowledgements

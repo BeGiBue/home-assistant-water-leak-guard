@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 
 DOMAIN = "water_leak_detection"
 NAME = "Water Leak Guard"
-VERSION = "3.2.0-beta.1"
+VERSION = "3.2.0-beta.2"
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.SENSOR,
@@ -33,7 +33,6 @@ RECIPIENT_TRACKER_ENTITY = "tracker_entity"
 RECIPIENT_CRITICAL_ENABLED = "critical_enabled"
 RECIPIENT_CRITICAL_EXTERNAL = "critical_external_enabled"
 RECIPIENT_ALLOW_GLOBAL_ACK = "allow_global_ack"
-RECIPIENT_TRUSTED_STATIONARY = "trusted_stationary"
 RECIPIENT_TOKEN = "token"
 RECIPIENT_SESSION_TOKEN_ID = "session_token_id"  # paired HA login (refresh token id), not a secret
 RECIPIENT_SESSION_USER_ID = "session_user_id"  # paired HA user (every normal login), not a secret
@@ -138,6 +137,8 @@ OVERDUE_SILENT_SECONDS = 86400
 MISSING_NOTIFY_SECONDS = 300
 # A failing radio hub loses its sensors one by one: collect them into one message.
 OUTAGE_COLLECT_SECONDS = 300
+# Phones unreachable for longer no longer get the message about the learned limit.
+LIMIT_NOTICE_DAYS = 7
 OUTAGE_RETRY_SECONDS = 900
 # Burst Leak and external leaks are repeated until muted, acknowledged or ended.
 REMINDER_SECONDS = 900

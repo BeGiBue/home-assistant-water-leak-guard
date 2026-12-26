@@ -1,6 +1,6 @@
 # Projektüberblick
 
-> Stand: Version 3.1.4 vom 28. November 2026. F02, F08 und F04 V3 sind umgesetzt. Externe Lecksensoren werden unterstützt (F04-FSR-H01 ist seit 2.0.0 behoben, siehe [F04 V3](F04-V3)). Ältere Versions- und Korrekturrunden sind als historisch gekennzeichnet.
+> Stand: Version 3.1.4 vom 28. November 2026.
 
 ## Identität
 
@@ -46,7 +46,7 @@ Ausgelegt wurde die Integration unter anderem für ein typisches Haus mit diesen
 - statischer Druck etwa 3,5 bar
 - Durchflusssensor mit einer effektiven Auflösung von etwa 1 l/h
 
-Diese Werte sind keine Voraussetzung. Rohrdurchmesser und Druck lassen sich in den Experteneinstellungen anpassen.
+Diese Werte sind keine Voraussetzung. Rohrdurchmesser und Druck erscheinen in den Experteneinstellungen nur, wenn sie früher geändert wurden.
 
 ## Funktionsblöcke
 
@@ -97,7 +97,7 @@ Messquellen, Slow, Low, High und Burst, Entitäten und Events, High-Flow-Bypass,
 
 ### 0.2: Benachrichtigungen
 
-Mehrere Companion-Empfänger, persönliche Stummschaltung, globale Quittierung, Autorisierung über die Home-Zone, stationäre Geräte zuhause, erneute Alarmierung bei der Heimkehr.
+Mehrere Companion-Empfänger, persönliche Stummschaltung, globale Quittierung, Autorisierung über die Home-Zone, erneute Alarmierung bei der Heimkehr.
 
 ### 0.3: Adaptives Modell
 
@@ -105,7 +105,7 @@ Kontinuierliches Lernmodell, Confidence-Stufen, Kurz- und Langzeitreferenzen, hy
 
 ### 2.0.0: erster stabiler Stand mit allen Funktionen
 
-Version 2.0.0 vom 15. Oktober 2026 brachte die hydraulische Erkennung (Slow, Low, High, Burst), die Benachrichtigungen, die mitgelieferte [Dashboard-Karte](Dashboard-Karte) mit Gerätekopplung und Wanddisplay und externe Lecksensoren. Die frühere Einschränkung der Betas auf Installationen ohne externe Sensoren entfiel, weil F04-FSR-H01 behoben war.
+Version 2.0.0 vom 15. Oktober 2026 brachte die hydraulische Erkennung (Slow, Low, High, Burst), die Benachrichtigungen, die mitgelieferte [Dashboard-Karte](Dashboard-Karte) mit Gerätekopplung und Wanddisplay und externe Lecksensoren.
 
 ### 3.x: HACS-Katalog und Pflege
 
@@ -117,18 +117,4 @@ Version 2.0.0 vom 15. Oktober 2026 brachte die hydraulische Erkennung (Slow, Low
 
 Alle Einzelheiten stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
 
-## Betriebsstand
-
-Die Integration betätigt selbst kein Ventil. Sie wurde nicht auf jeder echten Hardware geprüft.
-
-Die folgenden beiden Abschnitte sind historisch.
-
-### Betriebsstand Beta.3 (historisch)
-
-PR #15 lieferte Logo, Bildmaterial und eine vorbereitete manuelle Lovelace-Karte 0.1.0. PR #16 behob die verzögerte erste MQTT-Messung. PR #17 ergänzte die hydraulische Überwachung mit den Zuständen Aktiv, Warte auf Messung und Gesperrt. Diese Zustände sind unabhängig von Alarmen. Gesperrt bleibt als nutzbarer Sensorzustand sichtbar. Bestehende ACTIVE-Ereignisse und Beiträge zur Absperranforderung bleiben erhalten. Siehe [Entitäten](Home-Assistant-Schnittstellen) und [Diagnose](Troubleshooting).
-
-Die Beta war auf hydraulische Erkennung und Benachrichtigungen beschränkt. Externe Sensoren oder gespeicherte externe Alarmdatensätze waren ausgenommen. F04-FSR-H01 (beschädigte gespeicherte Daten konfigurierter externer Melder) ist seit 2.0.0 behoben. Die Softwaretests und der erfolgreiche Hydrus-Neustart mit Beta.3, den der Benutzer am 14. Oktober 2026 bestätigt hat, sind getrennte Nachweise. Der Einzeltest belegt nicht alle Ausfall- und Neustartszenarien. Siehe auch die [Kartendokumentation](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/CARD.md).
-
-### Betriebsstand 2.0.0-beta.1 (historisch)
-
-Seit 2.0.0-beta.1 lädt die Integration die [Dashboard-Karte](Dashboard-Karte) mit. Die Karte zeigt Alarm und hydraulische Überwachung getrennt. Gekoppelten Geräten bietet sie Stummschalten, globale Quittierung und den Reset externer Melder an, jeweils nur, wenn das Backend es erlaubt. Erkennung, Alarm- und Absperrlogik blieben unverändert. Externe Lecksensoren gehörten damals noch nicht zum Umfang der Beta.
+Die Integration betätigt selbst kein Ventil. Probiere Erkennung und Absperrung an deiner eigenen Anlage aus, bevor du dich darauf verlässt.

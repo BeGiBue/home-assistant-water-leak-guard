@@ -81,7 +81,7 @@ Kurze Schwankungen unter die Startgrenze löschen die Beobachtung nicht sofort. 
 
 Verbrauch im Haushalt ist nicht gleichmäßig. Mehrere Duschen nacheinander oder kurze Unterbrechungen an einem Wasserhahn sollen den Zeitkontext nicht ständig auf null setzen. Die Ruhephase von 3 Minuten bedeutet: Der Verbrauch ist tatsächlich vorbei.
 
-## Stabilitätserkennung (F08)
+## Stabilitätserkennung
 
 Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < statische High-Schwelle (Standard 600 l/h):
 
@@ -90,11 +90,11 @@ Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < s
 
 Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
 
-Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zur aktuellen gültigen Meldung. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
+Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
 
 Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei kurzen Pausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben also keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen eigenen Regeln. Vollständig zurückgesetzt wird Low erst nach 3 Minuten bestätigter Ruhe unter 20 l/h: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben erhalten.
 
-High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Seit Round7 bleibt der normale bestätigte Low-Fortschritt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
+High verwirft die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Die erste Meldung nach der Rückkehr liefert null Sekunden Evidenz. Der normale bestätigte Low-Fortschritt bleibt beim Ausfall derselben Quelle erhalten. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits aktives Low. Dafür gilt weiter die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
 
 ## Warum nutzt Low Flow die statische High-Basis?
 
@@ -134,13 +134,13 @@ Die Schwelle in den Experteneinstellungen beträgt standardmäßig 600 l/h. Lern
 
 ## Wiederholt bestätigte normale High-Episoden
 
-F04 V3 führt einen getrennten Langzeitkanal ein. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
+Zusätzlich gibt es ein getrenntes Langzeitlernen. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
 
 Kandidieren dürfen nur vollständig beobachtete und sauber beendete High-Episoden im Monitoring, deren Spitze unter der konfigurierten Burst-Basis liegt. Drei unabhängige Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. Alte Bestätigungen zählen dafür nicht. High-Spitzen gelangen nie in den Pool der Rolling Samples und wirken nicht zusätzlich über dessen Faktor 1,8.
 
-Die Historien für Pending und Audit verfallen nicht mit der Zeit. Nach Validierung, Identitätsprüfung, Deduplizierung und fester Sortierung bleiben insgesamt höchstens die neuesten 4096 Datensätze. Das getrennt gespeicherte bestätigte Maximum bleibt monoton erhalten, ebenso die Originalzeitstempel und die exakt gebundenen F15-Berechtigungen. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
+Das bestätigte Maximum verfällt nicht mit der Zeit und sinkt nicht von selbst. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
 
-Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche Samples erhalten. Einzelheiten stehen unter [F04 V3](F04-V3) und [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
+Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche Samples erhalten. Einzelheiten stehen unter [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
 
 ## Erkennungsentscheidung
 
@@ -183,7 +183,7 @@ Burst Leak steht für einen massiven oder sehr schnell einsetzenden Wasserverlus
 | Resetzeit | 60 Sekunden |
 | adaptiver Faktor | 1,80 × Normalreferenz |
 
-Liegt euer normaler Verbrauch deutlich darunter, kann die Integration eine engere Grenze lernen, frühestens nach 14 Tagen und erst wirksam, wenn du sie einschaltest. Mehr unter [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
+Liegt euer normaler Verbrauch deutlich darunter, kann die Integration eine engere Grenze lernen, frühestens nach 14 Tagen. Nach einem Probebetrieb von weiteren 14 Tagen schaltet sie sich selbst ein. Mehr unter [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik).
 
 ## Zwei Erkennungswege
 

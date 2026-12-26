@@ -12,7 +12,7 @@
 
 Home Assistant integration that detects abnormal water consumption and possible leaks from the flow sensor of an existing water meter. It ships with a matching dashboard card.
 
-- **Current release:** 3.2.0-beta.1, a test version. Latest stable: 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Current release:** 3.2.0-beta.2, a test version. Latest stable: 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Minimum Home Assistant version: 2026.9.0
 - Domain: `water_leak_detection`
 
@@ -26,7 +26,7 @@ Home Assistant integration that detects abnormal water consumption and possible 
 - Temporary High Flow bypass, for example for the garden or pool. It suppresses Slow Leak, Low Flow and High Flow. Burst Leak and external sensors stay active.
 - Notifications to several Companion App devices, with per-device mute and global acknowledgement only at home.
 - A separate shutoff request entity for your own valve automation. Acknowledging an alarm never clears it.
-- Learns your normal peak consumption and suggests a tighter Burst Leak limit. It runs on trial until you switch it on.
+- Learns your normal peak consumption and derives a tighter Burst Leak limit. After a trial it switches itself on and tells you on your phone.
 - Optional external leak sensors (`binary_sensor`).
 - Dashboard card with per-device alarm actions and support for wall displays.
 - Alarms, acknowledgements and learned data survive restarts. An unavailable sensor never counts as zero flow, and only real flow reports count as evidence (`last_reported` tells new reports from cached states).
@@ -50,7 +50,7 @@ Manual installation: copy `custom_components/water_leak_detection` to `<config>/
 | High Flow | Sustained unusually high use | from 600 L/h, for 45 min or 500 L |
 | Burst Leak | Major leak or pipe failure | from 3,500 L/h for 30 s, or 10 s on a rapid rise |
 
-A water flow alarm ends once the flow has stayed low for long enough. Slow Leak, Low Flow and High Flow also end when you start the bypass, Slow Leak and Low Flow also when you switch their detection off. An acknowledgement stops notifications but does not end the alarm. All thresholds can be changed in the expert settings.
+A water flow alarm ends once the flow has stayed low for long enough. Slow Leak, Low Flow and High Flow also end when you start the bypass, Slow Leak and Low Flow also when you switch their detection off. An acknowledgement stops notifications but does not end the alarm. The main thresholds can be changed in the expert settings.
 
 ### Dashboard card
 
@@ -67,7 +67,8 @@ Most of the documentation is in the Wiki (German):
 - [Leak classes and detection logic](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
 - [Alarm levels and acknowledgement](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
 - [Water shutoff](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
-- [F04 V3: Burst, long-term learning and external sensors](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3)
+- [External leak sensors](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/wiki/Externe-Lecksensoren.md)
+- [Adaptive learning](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Adaptives-Lernen-und-Hydraulik)
 - [Dashboard card](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) and [wall display with TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
 - [Persistence and restart behaviour](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
 - [Troubleshooting](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Troubleshooting)
@@ -85,7 +86,7 @@ Independent community project with no affiliation to Home Assistant. Tested with
 
 Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks anhand des Durchflusssensors eines vorhandenen Wasserzählers erkennt. Eine passende Dashboard-Karte ist dabei.
 
-- **Aktueller Release:** 3.2.0-beta.1, eine Testversion. Letzte stabile Version: 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Aktueller Release:** 3.2.0-beta.2, eine Testversion. Letzte stabile Version: 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Mindestversion von Home Assistant: 2026.9.0
 - Domain: `water_leak_detection`
 
@@ -99,7 +100,7 @@ Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks
 - Zeitlich begrenzter High-Flow-Bypass, etwa für Garten oder Pool. Er unterdrückt Slow Leak, Low Flow und High Flow. Burst Leak und externe Sensoren bleiben aktiv.
 - Benachrichtigungen an mehrere Geräte mit Companion App, mit Stummschalten pro Gerät und globaler Quittierung nur zuhause.
 - Eine eigene Entität für die Absperranforderung, für deine Ventil-Automation. Eine Quittierung löscht sie nie.
-- Lernt eure normalen Verbrauchsspitzen und schlägt eine engere Rohrbruch-Grenze vor. Sie läuft im Probebetrieb, bis du sie einschaltest.
+- Lernt eure normalen Verbrauchsspitzen und leitet daraus eine engere Rohrbruch-Grenze ab. Nach einem Probebetrieb schaltet sie sich selbst ein und meldet das aufs Handy.
 - Optionale externe Lecksensoren (`binary_sensor`).
 - Dashboard-Karte mit Alarmaktionen pro Gerät und Unterstützung für Wanddisplays.
 - Alarme, Quittierungen und Lerndaten überstehen Neustarts. Ein nicht verfügbarer Sensor gilt nie als null Durchfluss, und nur echte Durchflussmeldungen zählen als Evidenz (`last_reported` unterscheidet neue Meldungen von zwischengespeicherten Zuständen).
@@ -123,7 +124,7 @@ Manuelle Installation: `custom_components/water_leak_detection` nach `<config>/c
 | High Flow | Anhaltend ungewöhnlich hoher Verbrauch | ab 600 l/h, für 45 min oder 500 l |
 | Burst Leak | Großes Leck oder Rohrbruch | ab 3.500 l/h für 30 s, bei schnellem Anstieg 10 s |
 
-Ein Alarm zum Durchfluss endet, wenn der Durchfluss lange genug niedrig ist. Slow Leak, Low Flow und High Flow enden auch beim Start des Bypass, Slow Leak und Low Flow auch beim Ausschalten ihrer Erkennung. Eine Quittierung stoppt die Benachrichtigungen, beendet den Alarm aber nicht. Alle Schwellen lassen sich in den Experteneinstellungen ändern.
+Ein Alarm zum Durchfluss endet, wenn der Durchfluss lange genug niedrig ist. Slow Leak, Low Flow und High Flow enden auch beim Start des Bypass, Slow Leak und Low Flow auch beim Ausschalten ihrer Erkennung. Eine Quittierung stoppt die Benachrichtigungen, beendet den Alarm aber nicht. Die wichtigsten Schwellen lassen sich in den Experteneinstellungen ändern.
 
 ### Dashboard-Karte
 
@@ -140,7 +141,8 @@ Die ausführliche Dokumentation steht im Wiki:
 - [Leckageklassen und Erkennungslogik](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
 - [Alarmstufen und Quittierung](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
 - [Water Shut Off](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
-- [F04 V3: Burst, Langzeitlernen und externe Sensoren](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/F04-V3)
+- [Externe Lecksensoren](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/wiki/Externe-Lecksensoren.md)
+- [Adaptives Lernen](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Adaptives-Lernen-und-Hydraulik)
 - [Dashboard-Karte](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) und [Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
 - [Persistenz und Neustartverhalten](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
 - [Troubleshooting](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Troubleshooting)

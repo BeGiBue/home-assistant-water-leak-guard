@@ -77,11 +77,11 @@ Das ist ausdrücklich gewollt. Ein geplatzter Schlauch beim Befüllen eines Pool
 
 # 9. Gelernter Maximaldurchfluss wirkt unplausibel
 
-Prüfe den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, die High-Flow-Schwelle, die wirksame Burst-Grenze, das manuell bekannte Maximum sowie Rohrdurchmesser und Druck.
+Prüfe den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, die High-Flow-Schwelle, die wirksame Burst-Grenze und das manuell bekannte Maximum.
 
 Löst die eingeschaltete gelernte Rohrbruch-Grenze bei normalem Verbrauch aus, schalte „Gelernte Rohrbruch-Grenze verwenden“ wieder aus.
 
-Bei Bedarf setzt `water_leak_detection.reset_learning` das Lernmodell zurück.
+Bei Bedarf setzt `water_leak_detection.reset_learning` das Lernmodell zurück. Damit beginnt auch die gelernte Rohrbruch-Grenze von vorn und schaltet sich nach dem Probebetrieb wieder selbst ein.
 
 ---
 
@@ -150,7 +150,7 @@ Keine Zugangstokens oder Geheimnisse posten.
 
 Beobachtet mit dem Add-on von wmbusmeters 3.1.0 für Home Assistant. Das Add-on erzeugt die MQTT-Discovery jetzt automatisch aus dem Treiber. Den Durchflusssensor veröffentlicht es ohne `force_update`, und zwar bei jedem Start neu. Eine selbst veröffentlichte Discovery mit `force_update: true` wird dabei überschrieben. Der Wasserwächter zeigt dann die Reparatur „MQTT-Nullmeldungen werden möglicherweise unterdrückt“ und kann einen Low-Flow-Alarm nicht sicher zurücksetzen. Entität, `unique_id`, Einheit und das JSON-Feld `timestamp` bleiben gleich. Die Messherkunft ist davon nicht betroffen.
 
-Lösung, geprüft mit einem Diehl Hydrus (Treiber `hydrus`):
+Lösung (Beispiel: Diehl Hydrus mit Treiber `hydrus`):
 
 1. In der Konfiguration des Add-ons „Enable mqtt discovery“ ausschalten, speichern und das Add-on neu starten.
 2. Die Discovery des Durchflusssensors noch einmal mit `"force_update": true` veröffentlichen (*Einstellungen → Geräte & Dienste → MQTT → Konfigurieren → Ein Paket veröffentlichen*). Verwende das konkrete Topic, zum Beispiel `homeassistant/sensor/wmbusmeters/<Zähler-ID>_flow_m3h/config` (ohne `#`), schalte Retain ein und übernimm die bisherige Payload plus `"force_update": true`. Das Feld für die Payload wertet Templates aus. Schließe den gesamten JSON-Text deshalb in `{% raw %}` und `{% endraw %}` ein, sonst wird das `value_template` ausgewertet.
@@ -169,9 +169,3 @@ Bei ausgeschalteter Discovery legt das Add-on neue oder geänderte Sensoren nich
 `original_measurement_missing` kann auch auf Probleme bei der Auflösung von Entität, Topic oder Adapter oder auf ungültiges JSON hinweisen. Die allgemeine Reparaturmeldung beweist keine einzelne Ursache. Bei `pre_startup_measurement` vergleichst du mit der Grenze aus Start oder Ausfall. Bei Gründen zu Wiederholung oder retained Nachrichten prüfst du die originalen Nachrichten. Bei Zeitstempeln aus der Zukunft oder zu alten Messungen prüfst du die Uhr des Senders und die von Home Assistant. Die Uhr des Senders darf höchstens 5 Minuten nachgehen und 2 Sekunden vorgehen. `clock_changed` erscheint kurz, nachdem die Systemuhr korrigiert wurde. Die nächste gültige Messung setzt die Überwachung fort. Meldet Home Assistant „Daten können nicht gespeichert werden“, prüfst du, ob der Speicher voll, schreibgeschützt oder defekt ist. Lecks werden in dieser Zeit weiter erkannt. Auch bei `verified_original_measurement` lohnt der Blick auf die aktuelle Anzeige und `reason`, denn ein späterer Ausfall kann die Quelle sperren.
 
 Ein gesperrter oder quittierter Alarm ist keine physische Entwarnung. Aktiver Alarm und Absperranforderung bleiben nach ihren eigenen Regeln bestehen. Die Event-IDs für Dauer und Benachrichtigungen getrennt prüfen. Bei einer Reparatur wegen beschädigter Daten die Datei aufbewahren und eine geprüfte Sicherung nutzen. Nicht löschen.
-
-## Bestätigter Befund beim Neustart und seine Einordnung
-
-Am 14. Oktober 2026 bestätigte der Benutzer nach einem Neustart von Home Assistant mit installierter Beta.3 und echtem Hydrus-Zähler: kein Fehlalarm, keine Reparaturmeldung, zunächst 11 Sekunden „Gesperrt“, danach automatisch „Aktiv“ und `verified_original_measurement`. Dieser Neustarttest ist bestanden. Den Hardwaretest hat Codex nicht selbst durchgeführt.
-
-Die kurze Sperre passt zur vorsichtigen Freigabe der Quelle und ist für sich kein Fehlalarm. Einen unbekannten technischen Grund liefert sie nicht nach, und zusätzliche Logs oder Messwerte wurden nicht übergeben. 11 Sekunden sind keine garantierte Dauer, kein eingestellter Timeout und kein Maßstab, nach dem jede Installation freigegeben sein muss. Nicht alle Szenarien für MQTT, Neustart oder Ausfall sind damit geprüft. Den vollständigen Befund beschreibt [Persistenz und Betrieb](Persistenz-und-Betrieb#vom-benutzer-bestätigter-hydrus-neustarttest).

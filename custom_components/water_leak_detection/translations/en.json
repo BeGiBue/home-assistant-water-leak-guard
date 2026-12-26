@@ -55,7 +55,6 @@
           "critical_enabled": "Critical alert for a pipe burst (Burst Leak)",
           "critical_external_enabled": "Critical alert for an external leak",
           "allow_global_ack": "Allow global acknowledgement when device is home",
-          "trusted_stationary": "Trusted stationary home device",
           "go_back": "Back without saving",
           "allow_external_reset": "Allow external reset (only currently at Home)"
         }
@@ -112,53 +111,145 @@
           "notifications": "Notification recipients",
           "expert": "Expert settings",
           "sources": "Measurement sources",
-          "external_sensors": "External leak sensors",
-          "acknowledgements": "Acknowledge active notifications"
+          "external_sensors": "External leak sensors"
         }
       },
       "expert": {
         "title": "Expert settings",
-        "description": "Adjust detector thresholds, timing, bypass duration and which detector classes request a water shutoff.",
+        "description": "The defaults suit most homes. Higher start thresholds miss smaller leaks, longer detection times warn later. So change only what fits your consumption. Rare fine-tuning settings appear only if you have changed them.",
         "data": {
-          "slow_threshold_lph": "Slow Leak threshold",
-          "slow_detection_minutes": "Slow Leak detection time",
-          "slow_reset_minutes": "Slow Leak reset time",
-          "low_threshold_lph": "Low Flow start threshold",
-          "low_detection_minutes": "Low Flow detection time",
-          "low_quiet_lph": "Low Flow quiet threshold",
-          "low_reset_minutes": "Low Flow quiet/reset time",
-          "high_threshold_lph": "High Flow threshold",
-          "high_detection_minutes": "High Flow detection time",
-          "high_volume_l": "High Flow volume threshold",
-          "high_quiet_lph": "High Flow quiet threshold",
-          "high_reset_minutes": "High Flow reset time",
-          "burst_threshold_lph": "Burst Leak absolute threshold",
-          "burst_detection_seconds": "Burst Leak confirmation time",
-          "burst_reset_lph": "Burst Leak reset threshold",
-          "burst_reset_seconds": "Burst Leak reset time",
-          "bypass_default_minutes": "Default High Flow bypass duration",
-          "shutoff_slow": "Slow Leak requests shutoff",
-          "shutoff_low": "Low Flow requests shutoff",
-          "shutoff_high": "High Flow requests shutoff",
-          "shutoff_burst": "Burst Leak requests shutoff",
-          "learning_window_days": "Learning window",
-          "manual_max_flow_lph": "Known maximum normal flow (0 = disabled)",
-          "pipe_diameter_mm": "Nominal pipe diameter",
-          "static_pressure_bar": "Static supply pressure",
-          "burst_learned_multiplier": "Burst Leak multiplier on learned maximum",
-          "hydraulic_burst_fraction": "Hydraulic Burst plausibility fraction",
-          "burst_rate_rise_lph_10s": "Burst rate-of-rise threshold per 10 seconds",
-          "burst_rate_confirm_seconds": "Rapid-rise Burst confirmation time",
-          "go_back": "Back without saving",
-          "source_max_age_seconds": "Maximum credited gap between measurement reports (0 = no limit)",
-          "low_stability_enabled": "Low Flow stability detection enabled",
-          "low_stability_early_minutes": "Low Flow stability early detection",
-          "low_stability_window_minutes": "Low Flow stability window",
-          "low_stability_relative_percent": "Relative stability tolerance",
-          "low_stability_absolute_lph": "Minimum absolute stability tolerance",
-          "low_stability_required_percent": "Required stable share"
+          "go_back": "Back without saving"
         },
-        "submit": "Save and go back"
+        "submit": "Save and go back",
+        "sections": {
+          "slow_leak": {
+            "name": "Slow Leak",
+            "description": "Small continuous loss",
+            "data": {
+              "slow_threshold_lph": "Slow Leak threshold",
+              "slow_detection_minutes": "Slow Leak detection time",
+              "slow_reset_minutes": "Slow Leak reset time"
+            },
+            "data_description": {
+              "slow_threshold_lph": "From this flow on, water counts as a small continuous loss. Smaller leaks are not detected. Default: 3 L/h.",
+              "slow_detection_minutes": "How long it must run before the alarm. A break or a larger draw, such as a shower, restarts the time. Default: 60 min.",
+              "slow_reset_minutes": "How long the flow must stay below again before the alarm ends. Default: 10 min."
+            }
+          },
+          "low_flow": {
+            "name": "Low Flow",
+            "description": "Moderate use that lasts too long",
+            "data": {
+              "low_threshold_lph": "Low Flow start threshold",
+              "low_detection_minutes": "Low Flow detection time",
+              "low_quiet_lph": "Low Flow quiet threshold",
+              "low_reset_minutes": "Low Flow quiet/reset time",
+              "low_stability_enabled": "Low Flow stability detection enabled",
+              "low_stability_early_minutes": "Low Flow stability early detection",
+              "low_stability_window_minutes": "Low Flow stability window",
+              "low_stability_relative_percent": "Relative stability tolerance",
+              "low_stability_absolute_lph": "Minimum absolute stability tolerance",
+              "low_stability_required_percent": "Required stable share"
+            },
+            "data_description": {
+              "low_threshold_lph": "Low Flow starts here and reaches up to the High Flow threshold. Default: 150 L/h.",
+              "low_detection_minutes": "The alarm comes this long after the start, unless it became quiet in between. Default: 60 min.",
+              "low_quiet_lph": "If the flow stays below this for long enough, monitoring and the alarm end, even if some water still runs. So keep it low. Default: 20 L/h.",
+              "low_reset_minutes": "How long the flow must stay below the quiet threshold before monitoring or the alarm ends. Default: 3 min.",
+              "low_stability_enabled": "Warns earlier if the water runs unusually evenly, for example from a forgotten tap. Default: on.",
+              "low_stability_early_minutes": "Early detection warns after this time. Default: 30 min, or half of a shorter Low Flow detection time.",
+              "low_stability_window_minutes": "The flow must be even over this last period. Default: 15 min, at most half of early detection.",
+              "low_stability_relative_percent": "How much the flow may vary. Default: 10%.",
+              "low_stability_absolute_lph": "This much variation is always allowed. Default: 20 L/h.",
+              "low_stability_required_percent": "The share of time the flow must be even. Default: 90%."
+            }
+          },
+          "high_flow": {
+            "name": "High Flow",
+            "description": "High use over a longer time",
+            "data": {
+              "high_threshold_lph": "High Flow threshold",
+              "high_detection_minutes": "High Flow detection time",
+              "high_volume_l": "High Flow volume threshold",
+              "high_quiet_lph": "High Flow quiet threshold",
+              "high_reset_minutes": "High Flow reset time"
+            },
+            "data_description": {
+              "high_threshold_lph": "High Flow starts at this flow. Default: 600 L/h.",
+              "high_detection_minutes": "The alarm comes after this time, even if the volume is not reached. Default: 45 min.",
+              "high_volume_l": "The alarm comes after this volume, even if the time is not over. Default: 500 L.",
+              "high_quiet_lph": "If the flow stays below this for long enough, monitoring and the alarm end, even if some water still runs. So keep it low. Default: 100 L/h.",
+              "high_reset_minutes": "How long the flow must stay below the quiet threshold before monitoring or the alarm ends. Default: 5 min."
+            }
+          },
+          "burst_leak": {
+            "name": "Burst Leak",
+            "description": "Very high flow",
+            "data": {
+              "burst_threshold_lph": "Burst Leak absolute threshold",
+              "burst_detection_seconds": "Burst Leak confirmation time",
+              "burst_reset_lph": "Burst Leak reset threshold",
+              "burst_reset_seconds": "Burst Leak reset time",
+              "burst_rate_rise_lph_10s": "Burst rate-of-rise threshold per 10 seconds",
+              "burst_rate_confirm_seconds": "Rapid-rise Burst confirmation time"
+            },
+            "data_description": {
+              "burst_threshold_lph": "From this flow on it counts as a pipe burst. Set it above your highest normal use. The learning model can make the effective limit lower or higher; the effective Burst Leak threshold sensor shows it. Default: 3,500 L/h.",
+              "burst_detection_seconds": "How long the flow must stay above it before the alarm. Default: 30 s.",
+              "burst_reset_lph": "Only below this flow does the burst count as over. Default: 500 L/h.",
+              "burst_reset_seconds": "How long the flow must stay below it before the alarm ends. Default: 60 s.",
+              "burst_rate_rise_lph_10s": "If the flow rises this fast, the alarm comes earlier. Default: 1,000 L/h in 10 s.",
+              "burst_rate_confirm_seconds": "Waiting time before the alarm after a fast rise. Default: 10 s."
+            }
+          },
+          "shutoff": {
+            "name": "Shutoff",
+            "description": "Which alarms turn on the shutoff request. The valve closes only if you have an automation for it.",
+            "data": {
+              "shutoff_slow": "Slow Leak requests shutoff",
+              "shutoff_low": "Low Flow requests shutoff",
+              "shutoff_high": "High Flow requests shutoff",
+              "shutoff_burst": "Burst Leak requests shutoff"
+            },
+            "data_description": {
+              "shutoff_slow": "Default: off.",
+              "shutoff_low": "Default: off.",
+              "shutoff_high": "Also closes during intended high use, for example when filling a pool without the bypass. Default: off.",
+              "shutoff_burst": "Default: on."
+            }
+          },
+          "learning": {
+            "name": "Learning model",
+            "description": "How the integration learns your normal use",
+            "data": {
+              "learning_window_days": "Learning window",
+              "manual_max_flow_lph": "Known maximum normal flow (0 = disabled)",
+              "burst_learned_multiplier": "Burst Leak multiplier on learned maximum",
+              "hydraulic_burst_fraction": "Hydraulic Burst plausibility fraction",
+              "pipe_diameter_mm": "Nominal pipe diameter",
+              "static_pressure_bar": "Static supply pressure"
+            },
+            "data_description": {
+              "learning_window_days": "How many days back are used for learning. Default: 30 days.",
+              "manual_max_flow_lph": "Highest normal flow that the model cannot learn itself, for example when filling a pool. The learned Burst Leak limit stays at least 30% above it. More than about half of the configured Burst Leak limit (at 3,500 L/h from about 1,950 L/h) also raises that limit. Enter only what really occurs. Default: 0 L/h, which means off.",
+              "burst_learned_multiplier": "Can raise the configured Burst Leak limit for high learned use. Default: 1.8.",
+              "hydraulic_burst_fraction": "Caps that increase at a share of the flow your pipe can deliver. Default: 0.75.",
+              "pipe_diameter_mm": "For that cap and the hydraulic reference flow sensor. Default: 25 mm.",
+              "static_pressure_bar": "For that cap and the hydraulic reference flow sensor. Default: 3.5 bar."
+            }
+          },
+          "other": {
+            "name": "Bypass and measurement",
+            "data": {
+              "bypass_default_minutes": "Default High Flow bypass duration",
+              "source_max_age_seconds": "Maximum credited gap between measurement reports (0 = no limit)"
+            },
+            "data_description": {
+              "bypass_default_minutes": "How long the High Flow bypass runs unless you choose another duration. Slow Leak, Low Flow and High Flow are off during this time. Burst Leak stays monitored. Default: 240 min.",
+              "source_max_age_seconds": "If no value arrives for longer, the time in between does not count. The value must be clearly larger than your meter's reporting interval, otherwise no leak is detected. If in doubt keep 0, which means no limit. Default: 0 s."
+            }
+          }
+        }
       },
       "add_recipient": {
         "title": "Add notification device",
@@ -170,7 +261,6 @@
           "critical_enabled": "Critical alert for a pipe burst (Burst Leak)",
           "critical_external_enabled": "Critical alert for an external leak",
           "allow_global_ack": "Allow global acknowledgement when device is home",
-          "trusted_stationary": "Trusted stationary home device",
           "go_back": "Back without saving",
           "allow_external_reset": "Allow external reset (only currently at Home)",
           "session_pairing": "Pairing for the dashboard card (optional)"
@@ -208,7 +298,6 @@
           "critical_enabled": "Critical alert for a pipe burst (Burst Leak)",
           "critical_external_enabled": "Critical alert for an external leak",
           "allow_global_ack": "Allow global acknowledgement when device is home",
-          "trusted_stationary": "Trusted stationary home device",
           "go_back": "Back without saving",
           "allow_external_reset": "Allow external reset (only currently at Home)",
           "session_pairing": "Pairing for the dashboard card (optional)"
@@ -283,15 +372,6 @@
         },
         "description": "A sensor with a running alarm can be removed only after it reports dry again or the alarm was reset."
       },
-      "acknowledgements": {
-        "title": "Acknowledge active notifications",
-        "description": "Acknowledges notifications for the selected event only. The selected recipient must have global acknowledgement permission and currently be Home. Alarm and shutoff request remain active. ✓ means already acknowledged.",
-        "data": {
-          "event_id": "Active event",
-          "recipient_id": "Authorized recipient",
-          "go_back": "Back"
-        }
-      },
       "add_display": {
         "title": "Add wall display",
         "description": "**Already configured: {recipient_count}**\n\n{configured_recipients}\n\nA fixed display (e.g. TouchKio on a Raspberry Pi) receives no notifications, needs no device tracker and always counts as home. The dashboard card there may do what you allow below. Every session recognised as the display has these rights – not only whoever stands in front of it. Recommended: a dedicated non-admin HA kiosk user with its own strong password that is not used anywhere else.\n\nThe display needs an automation to wake up and show the card on an alarm: [example in the wiki]({automation_url}).",
@@ -347,8 +427,6 @@
       "external_source_active": "An alarm is still running for this sensor. Wait until it reports dry, or reset the external alarm first.",
       "external_manager_unavailable": "Load the integration first so the safe source state can be verified.",
       "external_persistence_failed": "Saving failed. The previous alarm state is retained.",
-      "acknowledgement_rejected": "Acknowledgement rejected: current event, permitted recipient and Home required.",
-      "acknowledgement_persistence_failed": "Acknowledgement could not be saved.",
       "session_not_found": "This login no longer exists. Please reload the list.",
       "session_already_paired": "This login is already paired with another recipient. Remove that pairing first.",
       "session_user_not_found": "This user no longer exists or is deactivated. Please reload the list.",
@@ -574,6 +652,9 @@
           },
           "last_trial_alarm": {
             "name": "Last trial alarm"
+          },
+          "switches_on_from": {
+            "name": "Switches on at the earliest"
           }
         }
       }
@@ -661,7 +742,9 @@
     "outage_title_flow": "Water Leak Guard: no measurement from the water meter",
     "outage_title_external": "Water Leak Guard: leak sensor unreachable",
     "outage_flow_silent": "If your meter reports only on changes and no water was used, this is normal.",
-    "notification_title_reminder": "Reminder: {detector}"
+    "notification_title_reminder": "Reminder: {detector}",
+    "learned_limit_title": "Water Leak Guard: learned limit in use",
+    "learned_limit_message": "The trial was successful. From now on a pipe burst is reported from {limit} L/h. The shutoff request follows too, unless you switched it off for pipe bursts. If normal use raises an alarm, switch off \"Use learned Burst Leak limit\" on the device page."
   },
   "services": {
     "start_high_flow_bypass": {
@@ -690,7 +773,7 @@
     },
     "reset_learning": {
       "name": "Reset adaptive learning",
-      "description": "Clears all admitted learning samples. Active leak events and settings remain unchanged.",
+      "description": "Clears all admitted learning samples. Active leak events and settings remain unchanged. The learned Burst Leak limit is deleted and switched off. After learning and a trial it switches itself on again.",
       "fields": {
         "config_entry_id": {
           "name": "Config entry ID",

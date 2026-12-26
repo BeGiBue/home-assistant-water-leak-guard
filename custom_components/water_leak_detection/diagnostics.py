@@ -83,6 +83,9 @@ async def async_get_config_entry_diagnostics(
                 "trial_since": manager.learner.trial_since,
                 "trial_alarms": manager.learner.trial_count,
                 "last_trial_alarm": manager.learner.trial_last,
+                "switches_on_from": manager.learner.burst_enables_from,
+                "switched_on_by_itself_at": manager.learner.burst_auto_enabled_at,
+                "switched_off_by_user": manager.learner.burst_switched_off,
             },
             "long_term_learning": {
                 "confirmed_long_term_normal_max_lph": (

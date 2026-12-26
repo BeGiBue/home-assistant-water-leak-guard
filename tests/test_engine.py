@@ -298,7 +298,6 @@ def test_external_adaptive_high_threshold_cannot_create_gap() -> None:
         at(0),
         1000.0,
         None,
-        effective_high_threshold_lph=1500.0,
         effective_burst_threshold_lph=2500.0,
     )
 
@@ -314,14 +313,12 @@ def test_adaptive_high_threshold_still_detects_above_reference() -> None:
         at(0),
         1600.0,
         None,
-        effective_high_threshold_lph=1500.0,
         effective_burst_threshold_lph=3000.0,
     )
     engine.sample(
         at(10),
         1600.0,
         None,
-        effective_high_threshold_lph=1500.0,
         effective_burst_threshold_lph=3000.0,
     )
 
@@ -340,14 +337,12 @@ def test_rapid_rise_burst_never_triggers_below_absolute_threshold() -> None:
         at(0),
         100.0,
         None,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
     engine.sample(
         at(10),
         3200.0,
         None,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
 
@@ -359,7 +354,6 @@ def test_rapid_rise_burst_never_triggers_below_absolute_threshold() -> None:
         at(20),
         3200.0,
         None,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
     assert engine.runtimes[DetectorKind.BURST_LEAK].phase is DetectorPhase.IDLE
@@ -376,7 +370,6 @@ def test_rapid_rise_burst_ignores_high_flow_bypass() -> None:
         100.0,
         None,
         high_flow_bypassed=True,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
     engine.sample(
@@ -384,7 +377,6 @@ def test_rapid_rise_burst_ignores_high_flow_bypass() -> None:
         4500.0,
         None,
         high_flow_bypassed=True,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
     engine.sample(
@@ -392,7 +384,6 @@ def test_rapid_rise_burst_ignores_high_flow_bypass() -> None:
         4500.0,
         None,
         high_flow_bypassed=True,
-        effective_high_threshold_lph=600.0,
         effective_burst_threshold_lph=4000.0,
     )
 

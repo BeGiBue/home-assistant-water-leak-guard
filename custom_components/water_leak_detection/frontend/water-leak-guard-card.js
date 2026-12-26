@@ -32,7 +32,7 @@
  * License: AGPL-3.0-only (same as the integration).
  */
 
-const CARD_VERSION = "3.2.0-beta.1";
+const CARD_VERSION = "3.2.0-beta.2";
 const DOMAIN = "water_leak_detection";
 const CARD_TAG = "water-leak-guard-card";
 const EDITOR_TAG = "water-leak-guard-card-editor";
@@ -43,7 +43,6 @@ const INTERFACE = {
   mute: `${DOMAIN}/mute`, // { config_entry_id?, event_id }
   acknowledge: `${DOMAIN}/acknowledge`, // { config_entry_id?, event_id }
   externalReset: `${DOMAIN}/external_reset`, // { config_entry_id?, event_id, source_id, source_generation }
-  integrationPath: `/config/integrations/integration/${DOMAIN}`,
 };
 
 /** Stable error codes of the backend commands, plus HA's own unknown_command. */
@@ -194,7 +193,7 @@ const I18N = {
     external_reset_confirm: "Externes Leck „{name}“ zurücksetzen?\n\nDer Alarm dieses Sensors und sein Beitrag zur Absperranforderung enden sofort. Das Wasser am Sensor wird dadurch nicht beseitigt. Der Sensor wird erst wieder scharf, wenn er trocken meldet.",
     how_external_reset: "Endet, sobald der Sensor wieder trocken meldet. Vorher geht es nur mit „Externes Leck zurücksetzen“, zuhause und mit Berechtigung, hier oder in der Benachrichtigung.",
     session_unpaired: "Dieses Gerät ist nicht gekoppelt – nur Anzeige.",
-    session_pair_hint: "Koppeln: Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte (Benutzer oder einzelne Anmeldung).",
+    session_pair_hint: "Koppeln: Einstellungen → Geräte & Dienste → Wasserwächter → Konfigurieren → Benachrichtigungsempfänger → Empfänger bearbeiten → Kopplung für die Dashboard-Karte (Benutzer oder einzelne Anmeldung).",
     session_no_backend: "Dieses Backend bietet keine Kartenaktionen an.",
     session_failed: "Kartenaktionen sind gerade nicht verfügbar.",
     success: {
@@ -215,7 +214,6 @@ const I18N = {
       mute_not_applicable: "Ein Wanddisplay bekommt keine Benachrichtigungen – Stummschalten entfällt.",
       unknown: "Aktion fehlgeschlagen: {msg}",
     },
-    open_integration: "Zur Integration",
     hydraulic_clears_itself: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Slow Leak und Low Flow enden auch beim Ausschalten ihres Detektors. Der Start des Bypass beendet Slow Leak, Low Flow und High Flow – die Ursache wird dadurch nicht behoben. Burst Leak endet nur physisch.",
     ends_slow_low: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. „Erkennung abschalten“ oder der Start des Bypass beenden den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
     ends_high: "Endet, sobald der Durchfluss die Ruhe-/Rücksetzbedingung erfüllt. Der Start des Bypass beendet den Alarm ebenfalls sofort – die Ursache (z. B. ein offener Hahn oder ein Leck) wird dadurch nicht behoben.",
@@ -264,12 +262,15 @@ const I18N = {
     learned_burst: {
       learning: "Gelernte Rohrbruch-Grenze: ab {date}, danach zuerst im Probebetrieb.",
       learning_open: "Gelernte Rohrbruch-Grenze: Es fehlen noch Lernwerte.",
-      trial: "Gelernte Rohrbruch-Grenze im Probebetrieb: {limit} l/h. Seit {date} hätte sie {n}-mal ausgelöst. Aktiv ist weiter {current} l/h. Einschalten auf der Geräteseite der Integration.",
-      active: "Gelernte Rohrbruch-Grenze aktiv: {limit} l/h.",
+      trial: "Gelernte Rohrbruch-Grenze im Probebetrieb: {limit} l/h. Seit {date} hätte sie {n}-mal ausgelöst. Aktiv ist weiter {current} l/h.",
+      auto: "Sie schaltet sich frühestens am {date} selbst ein.",
+      auto_open: "Sie schaltet sich selbst ein, sobald genug Tage mit Verbrauch ohne Probealarm zusammen sind.",
+      manual: "Du hast sie ausgeschaltet. Einschalten auf der Geräteseite der Integration.",
+      active: "Gelernte Rohrbruch-Grenze aktiv: {limit} l/h. Ausschalten auf der Geräteseite der Integration.",
       not_needed: "Für eine engere Rohrbruch-Grenze ist euer normaler Verbrauch zu hoch. Aktiv ist weiter {current} l/h.",
     },
     reset_learning: "Lernmodell zurücksetzen",
-    reset_learning_confirm: "Alle gelernten Werte löschen? Detektoreinstellungen und aktive Alarme bleiben unverändert.",
+    reset_learning_confirm: "Alle gelernten Werte löschen? Die gelernte Rohrbruch-Grenze wird ausgeschaltet und schaltet sich nach neuem Lernen und Probebetrieb selbst wieder ein. Übrige Einstellungen und aktive Alarme bleiben unverändert.",
     storage_recovery: "Laufzeitspeicher beschädigt – Alarm und Absperrung bleiben aus Sicherheitsgründen aktiv. Bitte Backup wiederherstellen.",
     source_unavailable_banner: "Die Messquelle liefert keine gültigen Werte. Laufende Alarme bleiben bestehen.",
     editor: {
@@ -398,7 +399,7 @@ const I18N = {
     external_reset_confirm: "Reset external leak “{name}”?\n\nThis sensor's alarm and its contribution to the shutoff request end immediately. The water at the sensor is not removed. The sensor re-arms only after it reports dry.",
     how_external_reset: "Ends as soon as the sensor reports dry again. Before that, only “Reset external leak” ends it, at home and with permission, here or from the notification.",
     session_unpaired: "This device is not paired – view only.",
-    session_pair_hint: "To pair: Configure → Notification recipients → Edit recipient → Pairing for the dashboard card (user or single login).",
+    session_pair_hint: "To pair: Settings → Devices & services → Water Leak Guard → Configure → Notification recipients → Edit recipient → Pairing for the dashboard card (user or single login).",
     session_no_backend: "This backend does not offer card actions.",
     session_failed: "Card actions are currently unavailable.",
     success: {
@@ -419,7 +420,6 @@ const I18N = {
       mute_not_applicable: "A wall display receives no notifications – there is nothing to mute.",
       unknown: "Action failed: {msg}",
     },
-    open_integration: "Open integration",
     hydraulic_clears_itself: "Ends once the flow meets its quiet/reset condition. Slow Leak and Low Flow also end when their detector is switched off. Starting the bypass ends Slow Leak, Low Flow and High Flow – without fixing the cause. Burst Leak ends only physically.",
     ends_slow_low: "Ends once the flow meets its quiet/reset condition. “Disable detection” or starting the bypass also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
     ends_high: "Ends once the flow meets its quiet/reset condition. Starting the bypass also ends the alarm at once – without fixing the cause (e.g. an open tap or a leak).",
@@ -468,12 +468,15 @@ const I18N = {
     learned_burst: {
       learning: "Learned Burst Leak limit: from {date}, on trial first.",
       learning_open: "Learned Burst Leak limit: more samples needed.",
-      trial: "Learned Burst Leak limit on trial: {limit} L/h. Alarms it would have raised since {date}: {n}. Still in use: {current} L/h. Switch it on via the device page of the integration.",
-      active: "Learned Burst Leak limit in use: {limit} L/h.",
+      trial: "Learned Burst Leak limit on trial: {limit} L/h. Alarms it would have raised since {date}: {n}. Still in use: {current} L/h.",
+      auto: "It switches itself on from {date} at the earliest.",
+      auto_open: "It switches itself on after enough days of use without a trial alarm.",
+      manual: "You switched it off. Switch it on via the device page of the integration.",
+      active: "Learned Burst Leak limit in use: {limit} L/h. Switch it off via the device page of the integration.",
       not_needed: "Your normal consumption is too high for a tighter Burst Leak limit. Still in use: {current} L/h.",
     },
     reset_learning: "Reset learning",
-    reset_learning_confirm: "Delete all learned values? Detector settings and active alarms stay unchanged.",
+    reset_learning_confirm: "Delete all learned values? The learned Burst Leak limit is switched off and switches itself on again after learning and a trial. Other settings and active alarms stay unchanged.",
     storage_recovery: "Runtime store damaged – alarm and shutoff stay active for safety. Please restore a backup.",
     source_unavailable_banner: "The measurement source reports no valid values. Running alarms stay active.",
     editor: {
@@ -610,11 +613,6 @@ function deviceName(hass, statusEntityId) {
 
 function fire(node, type, detail = {}) {
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
-}
-
-function navigate(path) {
-  window.history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
 
 /**
@@ -1198,9 +1196,6 @@ class WaterLeakGuardCard extends HTMLElement {
         // Defense in depth: rendering already omits these links during an alarm.
         if (this._guardedEntity(target.dataset.entity)) return;
         fire(this, "hass-more-info", { entityId: target.dataset.entity });
-        break;
-      case "open-integration":
-        navigate(INTERFACE.integrationPath);
         break;
       case "confirm-cancel":
         this._cancelConfirm();
@@ -1852,14 +1847,9 @@ class WaterLeakGuardCard extends HTMLElement {
       else if (perm.error) notes.push(t("session_failed"));
       else if (this._hass.user?.is_admin) notes.push(t("session_pair_hint"));
     }
-    const anyOpen = events.some((ev) => !ackStates[ev.event_id]?.globally_acknowledged);
-    const adminLink = this._hass.user?.is_admin && anyOpen
-      ? `<div class="event-actions"><button class="btn btn-ghost" data-action="open-integration">
-           <ha-icon icon="mdi:cog-outline"></ha-icon>${esc(t("open_integration"))}</button></div>`
-      : "";
     return `<section class="alarm">${rows}
       ${notes.length ? `<div class="session-note">${notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}</div>` : ""}
-      ${adminLink}<div class="note subtle">${esc(t("acknowledge_hint"))}</div></section>`;
+      <div class="note subtle">${esc(t("acknowledge_hint"))}</div></section>`;
   }
 
   _renderFlow(t, map, monitoringPill = "") {
@@ -2007,7 +1997,7 @@ class WaterLeakGuardCard extends HTMLElement {
     return `<section class="block"><div class="block-head"><span>${esc(t("external"))}</span></div>${rows}</section>`;
   }
 
-  /** One line on the learned Burst limit; it is switched on from the device page. */
+  /** One line on the learned Burst limit; the switch is on the device page. */
   _renderLearnedBurst(t, map) {
     const limit = this._state(map, "learned_burst_limit");
     const a = limit?.attributes || {};
@@ -2017,11 +2007,18 @@ class WaterLeakGuardCard extends HTMLElement {
     const key = a.status === "learning" && !(new Date(a.available_from) > new Date()) ? "learning_open" : a.status;
     const text = t(`learned_burst.${key}`, {
       limit: fmt(limit.state),
-      date: day(key === "learning" ? a.available_from : a.trial_since),
+      date: day(key === "learning" ? a.available_from : (a.trial_since ?? Date.now())),
       n: fmt(a.trial_alarms),
       current: fmt(this._state(map, "effective_burst_threshold")?.state),
     });
-    return `<div class="note subtle">${esc(text)}</div>`;
+    let next = "";
+    if (key === "trial") {
+      const from = a.switches_on_from;
+      // Until the first measurement of a trial neither moment is known.
+      next = !from && a.trial_since ? "manual" : new Date(from) > new Date() ? "auto" : "auto_open";
+      next = ` ${t(`learned_burst.${next}`, { date: day(from) })}`;
+    }
+    return `<div class="note subtle">${esc(text + next)}</div>`;
   }
 
   _renderLearning(t, map) {

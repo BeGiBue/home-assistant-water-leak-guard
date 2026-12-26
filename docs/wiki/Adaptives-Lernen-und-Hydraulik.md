@@ -32,13 +32,13 @@ Mehrere Verbraucher zugleich erreichen leicht 600 l/h und mehr. Solche Spitzen g
 
 ## Wiederholt bestätigte normale High-Episoden
 
-F04 V3 führt einen getrennten Langzeitkanal ein. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
+Zusätzlich gibt es ein getrenntes Langzeitlernen. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
 
 Kandidieren dürfen nur vollständig beobachtete und sauber beendete High-Episoden im Monitoring, deren Spitze unter der konfigurierten Burst-Basis liegt. Drei unabhängige Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. Alte Bestätigungen zählen dafür nicht. High-Spitzen heben die Burst-Grenze nicht zusätzlich über den Faktor 1,8 des Rolling-Modells an.
 
-Die Historien für Pending und Audit verfallen nicht mit der Zeit. Nach Validierung, Identitätsprüfung, Deduplizierung und fester Sortierung bleiben insgesamt höchstens die neuesten 4096 Datensätze. Das getrennt gespeicherte bestätigte Maximum bleibt monoton erhalten, ebenso die Originalzeitstempel und die exakt gebundenen F15-Berechtigungen. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
+Das bestätigte Maximum verfällt nicht mit der Zeit und sinkt nicht von selbst. Die Burst-Grenze liegt dann mindestens 20 % darüber. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
 
-Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche Samples erhalten. Einzelheiten stehen unter [F04 V3](F04-V3).
+Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche Samples erhalten.
 
 ## Warum werden Zeiten mit Bypass nicht gelernt?
 
@@ -97,7 +97,7 @@ Optional lässt sich ein von Hand bekanntes normales Maximum angeben. Ist es gr�
 
 Standard sind 600 l/h, einstellbar in den Experteneinstellungen. High beginnt genau hier mit Monitoring, Low endet strikt darunter.
 
-Lernen, manuelles Maximum und Hydraulik erhöhen High nicht. Dauer, Volumen, Ruhe und Reset und der Bypass bleiben unverändert. Der getrennte Bestätigungspfad für normale High-Episoden ändert an F02 nichts. Bypass- und Alarmepisoden bleiben immer vom Lernen ausgeschlossen.
+Lernen, manuelles Maximum und Hydraulik erhöhen High nicht. Dauer, Volumen, Ruhe und Reset und der Bypass bleiben unverändert. Der getrennte Bestätigungspfad für normale High-Episoden ändert daran nichts. Bypass- und Alarmepisoden bleiben immer vom Lernen ausgeschlossen.
 
 ---
 
@@ -105,7 +105,11 @@ Lernen, manuelles Maximum und Hydraulik erhöhen High nicht. Dauer, Volumen, Ruh
 
 Die Basis beträgt 3.500 l/h. Der Kandidat für die Grenze ist `max(Basis; Normalreferenz × 1,80)`.
 
-Zusätzlich gilt die hydraulische Obergrenze. Außerdem soll Burst nach Möglichkeit mindestens 10 % über der wirksamen High-Grenze liegen.
+Für diesen Kandidaten gilt zusätzlich die hydraulische Obergrenze. Das bestätigte Langzeitmaximum mal 1,20 kann die Grenze darüber hinaus anheben. Es gilt der höchste der Werte. Außerdem soll Burst nach Möglichkeit mindestens 10 % über der wirksamen High-Grenze liegen.
+
+## Die Basis richtig einstellen
+
+Stelle die Burst-Basis mindestens 20 % über den höchsten normalen Durchfluss ein, den du beobachtet hast. Zwei starke Verbraucher zugleich oder ein 3/4"-Schlauch können schon hohe Werte erreichen. Auch 3.500 l/h schließen Fehlalarme nicht aus. Ein Leck und eine normale Nutzung mit demselben Durchfluss kann die Integration nicht unterscheiden.
 
 ## Gelernte Rohrbruch-Grenze
 
@@ -122,13 +126,15 @@ Ein Beispiel: Die übliche Spitze liegt bei 600 l/h, die höchste bei 1.100 l/h.
 
 1. Die Integration lernt mindestens 14 Tage. Nach dem Update von einer älteren Version beginnen sie neu, weil hohe Spitzen vorher fehlten.
 2. Danach läuft die Grenze im Probebetrieb. Karte und Sensor zeigen, wie oft sie ausgelöst hätte. Es gibt dadurch keinen Alarm und keine Absperranforderung.
-3. Warte mindestens zwei Wochen ab, am besten mit Besuch oder Waschtag. Wurde kein normaler Verbrauch gezählt, schalte auf der Geräteseite „Gelernte Rohrbruch-Grenze verwenden“ ein.
+3. Nach 14 Tagen ohne Probealarm schaltet sie sich selbst ein. Alle eingerichteten Handys bekommen eine Nachricht, ohne Handy siehst du es nur auf der Karte. Nach einem Probealarm beginnen die 14 Tage neu. Tage ohne Verbrauch zählen nicht, etwa im Urlaub.
 
-Füllst du einen Pool oder bewässerst du den Garten über den Wasserzähler, trage diesen Durchfluss in den Experteneinstellungen unter „Manuell bekannter maximaler Normaldurchfluss“ ein. Die gelernte Grenze bleibt dann mindestens 30 % darüber. Von selbst lernt sie das nicht, weil Verbrauch mit Bypass oder Alarm nicht als normal zählt. Der High-Flow-Bypass verhindert keinen Rohrbruch-Alarm.
+Ab dann gilt die engere Grenze auch für die Absperranforderung, außer du hast sie für Rohrbruch ausgeschaltet. Früher einschalten kannst du sie auf der Geräteseite mit „Gelernte Rohrbruch-Grenze verwenden“. Soll sie sich nicht selbst einschalten, schalte sie im Probebetrieb einmal ein und wieder aus.
 
-Löst normaler Verbrauch die eingeschaltete Grenze aus, schalte sie wieder aus. Alarme lernt das Modell nicht als normal. Zurück im Probebetrieb passt sich die Grenze an normale Spitzen an, und der Zähler beginnt neu.
+Füllst du einen Pool oder bewässerst du den Garten über den Wasserzähler, trage diesen Durchfluss in den Experteneinstellungen unter „Manuell bekannter maximaler Normaldurchfluss“ ein. Die gelernte Grenze bleibt dann mindestens 30 % darüber. Von selbst lernt sie das nicht, weil Verbrauch mit Bypass oder Alarm nicht als normal zählt. Der High-Flow-Bypass verhindert keinen Rohrbruch-Alarm. Trage nur ein, was wirklich vorkommt: Mehr als gut die Hälfte der eingestellten Rohrbruch-Grenze (bei 3.500 l/h ab etwa 1.950 l/h) hebt auch diese an.
 
-Eingeschaltet kann die Grenze steigen, aber nicht von selbst sinken. Im Urlaub bleibt sie erhalten.
+Löst normaler Verbrauch die eingeschaltete Grenze aus, schalte sie auf der Geräteseite aus. Sie bleibt dann aus, bis du sie einschaltest oder das Lernmodell zurücksetzt. Alarme lernt das Modell nicht als normal. Zurück im Probebetrieb passt sich die Grenze an normale Spitzen an, und der Zähler beginnt neu.
+
+Eingeschaltet kann die Grenze steigen, aber nicht von selbst sinken. Sinkt sie während des Probebetriebs, schaltet sich die höchste geprobte Grenze ein. Willst du die engere, schalte sie aus, warte die nächsten Entnahmen ab und schalte sie wieder ein. Im Urlaub bleibt sie erhalten.
 
 ---
 
@@ -154,12 +160,12 @@ Die statische High-Grenze dient als High-Referenz für den Dynamic Burst Floor.
 
 # 11. Sensoren für Transparenz
 
-Home Assistant zeigt unter anderem den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, den hydraulischen Referenzdurchfluss, die High-Flow-Schwelle, die wirksame Burst-Leak-Grenze und die gelernte Rohrbruch-Grenze. So bleibt das adaptive Verhalten nachvollziehbar und wird keine Blackbox.
+Home Assistant zeigt unter anderem den gelernten Maximaldurchfluss, die Lernzuverlässigkeit, die Lernabdeckung, den hydraulischen Referenzdurchfluss, die High-Flow-Schwelle, die effektive Burst-Leak-Grenze und die gelernte Rohrbruch-Grenze. So bleibt das adaptive Verhalten nachvollziehbar und wird keine Blackbox.
 
 ---
 
 # 12. Lernmodell zurücksetzen
 
-Die Aktion `water_leak_detection.reset_learning` löscht die zugelassenen Lernwerte und die gelernte Rohrbruch-Grenze und schaltet sie aus. Dann gilt die eingestellte Grenze. Dasselbe passiert beim Wechsel des Zählers. Aktive Leckereignisse, die Einstellungen der Detektoren und aktuelle physische Alarmbedingungen bleiben davon unberührt.
+Die Aktion `water_leak_detection.reset_learning` löscht die zugelassenen Lernwerte und die gelernte Rohrbruch-Grenze und schaltet sie aus. Dann gilt die eingestellte Grenze. Dasselbe passiert beim Wechsel des Zählers. Benennst du den Sensor nur um, bleiben die Lernwerte erhalten. Aktive Leckereignisse, die Einstellungen der Detektoren und aktuelle physische Alarmbedingungen bleiben davon unberührt.
 
 Ein Reset des Lernmodells ist keine Quittierung eines Alarms.

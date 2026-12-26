@@ -109,7 +109,6 @@ def test_configure_menu_covers_all_runtime_configuration() -> None:
         "sources",
         "external_sensors",
         "notifications",
-        "acknowledgements",
         "expert",
     }
     assert menu["sources"] == "Messquellen"

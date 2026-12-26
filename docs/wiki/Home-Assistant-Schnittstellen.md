@@ -28,6 +28,7 @@ Gesamtstatus der Erkennung. Mögliche Zustände:
 - Low Flow
 - High Flow
 - Burst Leak
+- Externes Leck
 
 Sind mehrere Detektoren gleichzeitig aktiv, zeigt der Status die höchste aktive Klasse.
 
@@ -51,7 +52,7 @@ Der Sensor `hydraulic_monitoring_status` am Gerät der Integration bleibt auch b
 | `source_entity_id` | Konfigurierte Durchfluss-Entität. |
 | `source_available` | Vorhandener Freigabewert des Managers. Bei einer Neubindung kann er kurz noch die alte Quelle beschreiben, während die Anzeige korrekt wartet. |
 | `mqtt_provenance_status` | Prüfung der Herkunft. Zusammen mit dem aktuellen Zustand und `reason` lesen. |
-| `last_valid_measurement` | Zeitstempel der letzten gültigen Meldung in Home Assistant, nicht der originale Zeitstempel des Funktelegramms. |
+| `last_valid_measurement` | Zeitstempel der letzten gültigen Meldung in Home Assistant, nicht der originale Zeitstempel des Funktelegramms. Er wird live angezeigt, aber nicht im Verlauf gespeichert. |
 | `observation_age_seconds` | Monotones Alter der Beobachtung. Fehlende Werte bleiben leer. |
 
 Weitere Diagnosen stehen im Gesamtstatus unter `measurement_diagnostics`, darunter `mqtt_measurement_provenance.admission_since` und der Fortschritt beim Low-Reset (siehe [Fehlersuche](Troubleshooting)). Die Anzeige folgt nur der bestehenden Logik des Managers. Persönliche Stummschaltung und globale Quittierung haben keinen Einfluss darauf.
@@ -92,13 +93,13 @@ Hydraulische Plausibilitätsreferenz zur Diagnose. Sie ist kein exaktes physikal
 
 Eingestellter statischer Grenzwert für High.
 
-## Wirksame Burst-Leak-Grenze
+## Effektive Burst-Leak-Grenze
 
 Die gerade verwendete absolute Burst-Grenze. Ist die gelernte Rohrbruch-Grenze eingeschaltet, steht hier diese. Die Attribute zeigen zusätzlich die Normalreferenz, die hydraulische Referenz und den Hinweis, dass das Hydraulikmodell nur einen Rahmen zur Plausibilität liefert.
 
 ## Gelernte Rohrbruch-Grenze
 
-Vorschlag aus eurem normalen Verbrauch, `unknown` bis genug gelernt ist. Attribute: `status` (`learning`, `trial`, `active`, `not_needed`), frühester Zeitpunkt, Beginn des Probebetriebs sowie Anzahl und Zeitpunkt der Alarme, die sie im Probebetrieb ausgelöst hätte.
+Vorschlag aus eurem normalen Verbrauch, `unknown` bis genug gelernt ist. Attribute: `status` (`learning`, `trial`, `active`, `not_needed`), frühester Zeitpunkt, Beginn des Probebetriebs, frühestes Selbsteinschalten (`switches_on_from`) sowie Anzahl und Zeitpunkt der Alarme, die sie im Probebetrieb ausgelöst hätte.
 
 ---
 
@@ -119,7 +120,7 @@ Vorschlag aus eurem normalen Verbrauch, `unknown` bis genug gelernt ist. Attribu
 - Slow-Leak-Erkennung: schaltet nur den Slow-Leak-Detektor ein oder aus.
 - Low-Flow-Erkennung: schaltet nur den Low-Flow-Detektor ein oder aus.
 - High-Flow-Bypass: startet oder beendet den zeitlich begrenzten Bypass für Slow Leak, Low Flow und High Flow. Burst bleibt immer aktiv.
-- Gelernte Rohrbruch-Grenze verwenden: wechselt vom Probebetrieb zur gelernten Grenze und zurück. Einschalten geht nur im Probebetrieb.
+- Gelernte Rohrbruch-Grenze verwenden: wechselt vom Probebetrieb zur gelernten Grenze und zurück. Einschalten geht nur im Probebetrieb. Nach 14 Tagen ohne Probealarm schaltet er sich selbst ein. Schaltest du ihn aus, bleibt er aus.
 
 ---
 
@@ -138,8 +139,8 @@ Standarddauer für einen Bypass, der über den Schalter gestartet wird. Bereich:
 | `water_leak_detection.start_high_flow_bypass` | Bypass starten. Optional `config_entry_id` und `duration_minutes`. Mit nur einer geladenen Instanz kann `config_entry_id` entfallen |
 | `water_leak_detection.cancel_high_flow_bypass` | Bypass beenden |
 | `water_leak_detection.reset_learning` | Die Lernwerte und die gelernte Rohrbruch-Grenze löschen |
-| `water_leak_detection.acknowledge_event` | Ein Ereignis für einen berechtigten Empfänger zuhause quittieren (siehe [F04 V3](F04-V3)) |
-| `water_leak_detection.external_reset` | Einen externen Melder berechtigt zurücksetzen (siehe [F04 V3](F04-V3)) |
+| `water_leak_detection.acknowledge_event` | Ein Ereignis für einen berechtigten Empfänger zuhause quittieren |
+| `water_leak_detection.external_reset` | Einen externen Melder berechtigt zurücksetzen (siehe [Externe Lecksensoren](Externe-Lecksensoren)) |
 | `water_leak_detection.request_external_reset_action` | Eine frische Aktion zum Zurücksetzen anfordern, ohne eine Quittierung aufzuheben |
 
 Seit 3.1.0 erscheinen Fehlermeldungen der Aktionen übersetzt in der Sprache von Home Assistant.
@@ -173,7 +174,7 @@ Die interne Aktions-ID ist keine öffentlich zugesagte Schnittstelle und sollte 
 
 # 9. Konfiguration und Diagnose
 
-Die Konfiguration ist vollständig über die Oberfläche von Home Assistant erreichbar. Unter Konfigurieren gibt es die Bereiche Messquellen, Benachrichtigungsempfänger, externe Lecksensoren, aktive Meldungen quittieren und Experteneinstellungen. Zusätzlich unterstützt die Integration „Neu konfigurieren“ für die Messquellen.
+Die Konfiguration ist vollständig über die Oberfläche von Home Assistant erreichbar. Unter Konfigurieren gibt es die Bereiche Messquellen, Benachrichtigungsempfänger, externe Lecksensoren und Experteneinstellungen. Zusätzlich unterstützt die Integration „Neu konfigurieren“ für die Messquellen.
 
 Seit 3.1.0 lassen sich Diagnosedaten über die Seite der Integration herunterladen. Tokens und Namen sind darin geschwärzt.
 
@@ -183,11 +184,11 @@ Seit 3.1.0 lassen sich Diagnosedaten über die Seite der Integration herunterlad
 
 Oberfläche und Benachrichtigungen verwenden die Sprache von Home Assistant: auf Deutsch „Wasserwächter“, auf Englisch „Water Leak Guard“. Technische IDs bleiben unabhängig von der Sprache.
 
-## Schnittstellen aus F04 V3
+## Externe Lecksensoren
 
 *Konfigurieren → Externe Lecksensoren* verwaltet mehrere `binary_sensor` ohne YAML, einschließlich Bearbeiten, Entfernen und Beitrag zur Absperrung. Empfänger bekommen die getrennte Berechtigung zum Zurücksetzen. Die Dienste `external_reset` und `request_external_reset_action` verwenden die aktuellen Bindungen an das Ereignis und die Autorisierung über „zuhause“. `request_external_reset_action` fordert nur eine frische Aktion an und hebt keine Quittierung auf.
 
-Status, Alarm und Absperranforderung fassen alle Ereignisse zusammen. Die Attribute zeigen externe Quellen in ACTIVE oder WAITING, hydraulische Alarme, Beiträge und den Stand der Migration. Ein Diagnosesensor zeigt das getrennt bestätigte Langzeitmaximum. Alle Regeln zu Sicherheit und Persistenz stehen unter [F04 V3](F04-V3).
+Status, Alarm und Absperranforderung fassen alle Ereignisse zusammen. Die Attribute zeigen externe Quellen mit laufendem Alarm (`ACTIVE`) oder nach einem Reset (`RESET_WAITING_FOR_OFF`), hydraulische Alarme und die Beiträge zur Absperranforderung. Ein Diagnosesensor zeigt das getrennt bestätigte Langzeitmaximum. Alle Regeln stehen unter [Externe Lecksensoren](Externe-Lecksensoren).
 
 ## Dashboard-Karte und Kartenbefehle
 
@@ -197,7 +198,7 @@ Für die Karte registriert die Integration WebSocket-Befehle. Alle nehmen option
 
 | Befehl | Felder | Wirkung | Prüfung beim Ausführen |
 |---|---|---|---|
-| `water_leak_detection/session` | – | Auskunft: `paired`, `recipient_id`, `recipient_name`, `home`, `tracker_entity`, `trusted_stationary`, `can_global_ack`, `can_external_reset` | nur Anzeige |
+| `water_leak_detection/session` | – | Auskunft: `paired`, `recipient_id`, `recipient_name`, `home`, `tracker_entity`, `can_global_ack`, `can_external_reset` | nur Anzeige |
 | `water_leak_detection/mute` | `event_id` | nur dieses Gerät stummschalten | gekoppelt, Ereignis aktiv, überall möglich |
 | `water_leak_detection/acknowledge` | `event_id` | globale Quittierung | Berechtigung, Device Tracker `home`, Ereignis aktiv, vor der Bestätigung gespeichert |
 | `water_leak_detection/external_reset` | `event_id`, `source_id`, `source_generation` | externes Leck zurücksetzen | Berechtigung, `home`, genaue Bindung an das Ereignis, gespeichert |

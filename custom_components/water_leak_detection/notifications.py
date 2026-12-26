@@ -20,7 +20,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import translation
 from homeassistant.helpers.event import async_track_state_change_event
-from homeassistant.util import dt as dt_util
 
 from .const import (
     ACTION_ACK_ALL,
@@ -51,7 +50,6 @@ from .const import (
     RECIPIENT_SESSION_USER_ID,
     RECIPIENT_TOKEN,
     RECIPIENT_TRACKER_ENTITY,
-    RECIPIENT_TRUSTED_STATIONARY,
     REMINDER_SECONDS,
     DetectorKind,
 )
@@ -183,16 +181,14 @@ def notification_writer(method):
 
     @wraps(method)
     async def guarded(self, *args, **kwargs):
-        writer = getattr(self.manager, "async_notification_action", None)
-        if writer is None:
-            return await method(self, *args, **kwargs)
-        return await writer(lambda: method(self, *args, **kwargs))
+        return await self.manager.async_notification_action(lambda: method(self, *args, **kwargs))
 
     return guarded
 
 
 _NO_PRESENCE = {"unavailable", "unknown"}
 FLOW_OUTAGE = "flow"
+LIMIT_NOTICE = "learned_burst_limit"
 _REMINDER_TYPES = {DetectorKind.BURST_LEAK.value, "external_leak"}
 
 
@@ -206,7 +202,6 @@ class NotificationRecipient:
     tracker_entity: str
     critical_enabled: bool
     allow_global_ack: bool
-    trusted_stationary: bool
     token: str
     allow_external_reset: bool = False
     critical_external_enabled: bool = False
@@ -277,7 +272,6 @@ class NotificationRecipient:
             critical_enabled=not display and bool(raw.get(RECIPIENT_CRITICAL_ENABLED, True)),
             # Mobile default True (as before); a display defaults to False.
             allow_global_ack=raw.get(RECIPIENT_ALLOW_GLOBAL_ACK, not display) is True,
-            trusted_stationary=not display and bool(raw.get(RECIPIENT_TRUSTED_STATIONARY, False)),
             token=token,
             allow_external_reset=raw.get(RECIPIENT_ALLOW_EXTERNAL_RESET) is True,
             # Recipients saved before this option follow their Burst setting.
@@ -324,11 +318,6 @@ class EventAcknowledgement:
     accepted_recipients: dict[str, str] = field(default_factory=dict)
     dispatch_states: dict[str, str] = field(default_factory=dict)
     route_states: dict[str, str] = field(default_factory=dict)
-
-    @property
-    def delivered_recipients(self) -> dict[str, str]:
-        """Legacy API alias: these entries mean HA accepted, NEVER phone receipt."""
-        return self.accepted_recipients
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize acknowledgement state."""
@@ -432,10 +421,7 @@ class NotificationController:
         self.reload_recipients()
         self._migrate_routes()
         for event_id, kind in self.manager.engine.active_events().items():
-            if (
-                hasattr(self.manager, "active_events")
-                and event_id not in self.manager.active_events()
-            ):
+            if event_id not in self.manager.active_events():
                 continue
             runtime = self.manager.engine.runtimes[kind]
             self._events[event_id] = {
@@ -444,11 +430,9 @@ class NotificationController:
                 "started_at": runtime.started_at.isoformat() if runtime.started_at else None,
             }
             self.acknowledgements.setdefault(event_id, EventAcknowledgement())
-        external = getattr(self.manager, "external", None)
-        if external is not None:
-            for event_id, source in external.active_events().items():
-                self._events[event_id] = source.public_payload()
-                self.acknowledgements.setdefault(event_id, EventAcknowledgement())
+        for event_id, source in self.manager.external.active_events().items():
+            self._events[event_id] = source.public_payload()
+            self.acknowledgements.setdefault(event_id, EventAcknowledgement())
         self.acknowledgements = {
             event_id: state
             for event_id, state in self.acknowledgements.items()
@@ -730,10 +714,7 @@ class NotificationController:
                     state.route_states.setdefault(unknown_route, status)
 
     def _eligible(self, event_id: str, recipient: NotificationRecipient) -> bool:
-        active_events = getattr(self.manager, "active_events", None) or getattr(
-            self.manager.engine, "active_events", None
-        )
-        if active_events is not None and event_id not in active_events():
+        if event_id not in self.manager.active_events():
             return False
         state = self.acknowledgements.get(event_id)
         return (
@@ -792,14 +773,9 @@ class NotificationController:
         async def apply():
             mutation()
 
-        writer = getattr(self.manager, "async_notification_action", None)
-        if writer is None:
-            mutation()
-        else:
-            # Track the short writer acquisition with HA, while the possibly
-            # slow notify service remains an isolated dispatch worker.
-            task = self.hass.async_create_task(writer(apply))
-            await task
+        # Track the short writer acquisition with HA, while the possibly
+        # slow notify service remains an isolated dispatch worker.
+        await self.hass.async_create_task(self.manager.async_notification_action(apply))
 
     async def _dispatch(self, event_id, recipient, payload) -> None:
         route = self._delivery_key(recipient)
@@ -857,7 +833,7 @@ class NotificationController:
                         state.route_states[route] = DispatchState.INTERRUPTED.value
                         state.dispatch_states[recipient.id] = DispatchState.INTERRUPTED.value
 
-                self._defer_mutation(interrupted)
+                self.manager.defer_notification_mutation(interrupted)
             raise
         except Exception:
             await set_status(DispatchState.FAILED)
@@ -893,13 +869,9 @@ class NotificationController:
             self._persist_callback()
 
     async def _async_mobile_action(self, event: Event) -> None:
-        writer = getattr(self.manager, "async_mobile_notification_action", None) or getattr(
-            self.manager, "async_notification_action", None
+        await self.manager.async_mobile_notification_action(
+            lambda: self._async_handle_mobile_action(event)
         )
-        if writer is not None:
-            await writer(lambda: self._async_handle_mobile_action(event))
-        else:
-            await self._async_handle_mobile_action(event)
 
     def _raw_kind(self, recipient_id: Any) -> str | None:
         """Stored kind of a recipient (mobile if missing), straight from the options."""
@@ -956,16 +928,7 @@ class NotificationController:
             self._fire_rejected(event_id, recipient_id, "display_recipient")
             return
 
-        snapshot = self.manager.engine.snapshot(self.manager.current_total_l)
-        active_ids = {
-            runtime.event_id
-            for runtime in getattr(self.manager.engine, "runtimes", {}).values()
-            if runtime.phase.value == "active"
-        }
-        all_events = getattr(self.manager, "active_events", None)
-        if all_events is not None:
-            active_ids.update(all_events())
-        if snapshot.active_event_id != event_id and event_id not in active_ids:
+        if event_id not in self.manager.active_events():
             self._fire_rejected(event_id, recipient_id, "event_not_active")
             return
 
@@ -1007,26 +970,7 @@ class NotificationController:
             )
             return
 
-        native_ack = getattr(self.manager, "async_acknowledge_event", None)
-        if native_ack is not None:
-            await native_ack(event_id, recipient_id, token)
-            return
-
-        state.globally_acknowledged = True
-        state.globally_acknowledged_by = recipient_id
-        state.globally_acknowledged_at = dt_util.utcnow()
-        self._persist_callback()
-        self.hass.bus.async_fire(
-            EVENT_ACKNOWLEDGED,
-            {
-                "config_entry_id": self.entry.entry_id,
-                "event_id": event_id,
-                "recipient_id": recipient_id,
-                "scope": "global",
-                "trusted_stationary": recipient.trusted_stationary,
-                "kind": recipient.kind,
-            },
-        )
+        await self.manager.async_acknowledge_event(event_id, recipient_id, token)
 
     @notification_writer
     async def _async_tracker_changed(self, event: Event) -> None:
@@ -1046,12 +990,7 @@ class NotificationController:
         if previous == "home" or new_state.state != "home":
             return
 
-        events = (
-            self.manager.active_events()
-            if hasattr(self.manager, "active_events")
-            else self.manager.engine.active_events()
-        )
-        for event_id, kind in events.items():
+        for event_id, kind in self.manager.active_events().items():
             state = self.acknowledgements.get(event_id)
             if state is None or state.globally_acknowledged:
                 continue
@@ -1257,7 +1196,7 @@ class NotificationController:
 
     @callback
     def report_outages(self, outages: dict[str, tuple[str | None, bool]], now: float) -> None:
-        """Send one message per outage and phone; a recovery allows the next one."""
+        """Send one message per outage or notice and phone; a recovery allows the next one."""
         self._outages_now = now
         sent = {item for item in self._outages_sent if item[0] in outages}
         due = {key: name for key, (name, is_due) in outages.items() if is_due}
@@ -1274,6 +1213,7 @@ class NotificationController:
             self._outages_hold_until = now + OUTAGE_COLLECT_SECONDS
         if waiting and now < self._outages_hold_until:
             waiting = []
+        told = set(sent)
         for _recipient, wanted in waiting:
             sent |= wanted
         if sent != self._outages_sent:
@@ -1281,15 +1221,23 @@ class NotificationController:
             self._persist_callback()
         # Start sending last: a failure takes its marks back, possibly at once.
         for recipient, _wanted in waiting:
-            task = self.hass.async_create_task(self._async_send_outage(recipient, dict(due)))
-            self._delivery_tasks.add(task)
-            task.add_done_callback(self._delivery_tasks.discard)
+            # Outages are repeated together; the learned limit is a message of its own.
+            known = {key for key, recipient_id in told if recipient_id == recipient.id}
+            outages_due = {key: name for key, name in due.items() if key != LIMIT_NOTICE}
+            limit_due = {LIMIT_NOTICE: due[LIMIT_NOTICE]} if LIMIT_NOTICE in due else {}
+            for content in (outages_due, limit_due):
+                if content.keys() <= known:
+                    continue
+                task = self.hass.async_create_task(self._async_send_outage(recipient, content))
+                self._delivery_tasks.add(task)
+                task.add_done_callback(self._delivery_tasks.discard)
 
     async def _async_send_outage(
         self, recipient: NotificationRecipient, due: dict[str, str | None]
     ) -> None:
         strings = await self._async_common_translations()
         parts = []
+        tag = "limit" if LIMIT_NOTICE in due else "outage"
         title = ("outage_title_external", "Water Leak Guard: leak sensor unreachable")
         if FLOW_OUTAGE in due:
             title = ("outage_title_flow", "Water Leak Guard: no measurement from the water meter")
@@ -1310,7 +1258,20 @@ class NotificationController:
                         "this is normal.",
                     )
                 )
-        if names := sorted(name for key, name in due.items() if name and key != FLOW_OUTAGE):
+        if LIMIT_NOTICE in due:
+            title = ("learned_limit_title", "Water Leak Guard: learned limit in use")
+            parts.append(
+                self._translate(
+                    strings,
+                    "learned_limit_message",
+                    "The trial was successful. From now on a pipe burst is reported from "
+                    "{limit} L/h. The shutoff request follows too, unless you switched it off "
+                    'for pipe bursts. If normal use raises an alarm, switch off "Use learned '
+                    'Burst Leak limit" on the device page.',
+                    limit=due[LIMIT_NOTICE],
+                )
+            )
+        elif names := sorted(name for key, name in due.items() if name and key != FLOW_OUTAGE):
             parts.append(
                 self._translate(
                     strings,
@@ -1326,7 +1287,9 @@ class NotificationController:
                 {
                     "title": self._translate(strings, *title),
                     "message": " ".join(parts),
-                    "data": {"tag": f"wld_{self.entry.entry_id}_outage"},
+                    "data": {
+                        "tag": f"wld_{self.entry.entry_id}_{tag}"
+                    },
                 },
                 blocking=True,
             )
@@ -1416,8 +1379,7 @@ class NotificationController:
         )
 
     def external_reset_action(self, event_id: str, recipient: NotificationRecipient) -> str | None:
-        external = getattr(self.manager, "external", None)
-        source = external.active_events().get(event_id) if external is not None else None
+        source = self.manager.external.active_events().get(event_id)
         if source is None:
             return None
         payload = {
@@ -1432,13 +1394,6 @@ class NotificationController:
         }
         encoded = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode())
         return f"{ACTION_PREFIX}|{ACTION_EXTERNAL_RESET}|{encoded.decode()}"
-
-    def _defer_mutation(self, mutation) -> None:
-        writer = getattr(self.manager, "defer_notification_mutation", None)
-        if writer is None:
-            mutation()
-        else:
-            writer(mutation)
 
     @staticmethod
     def _parse_action(

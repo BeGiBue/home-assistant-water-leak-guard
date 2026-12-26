@@ -140,7 +140,8 @@ class HydraulicMonitoringStatusSensor(WaterLeakEntity, SensorEntity):
     _attr_options = ["active", "waiting_for_measurement", "blocked"]
     _attr_icon = "mdi:water-check"
     _attr_should_poll = False
-    _unrecorded_attributes = frozenset({"observation_age_seconds"})
+    # Both change with every telegram; recorded, they would store all attributes anew.
+    _unrecorded_attributes = frozenset({"observation_age_seconds", "last_valid_measurement"})
 
     def __init__(self, manager: WaterLeakManager) -> None:
         super().__init__(manager, "hydraulic_monitoring_status")
@@ -438,6 +439,7 @@ class LearnedBurstLimitSensor(WaterLeakEntity, SensorEntity):
             "trial_since": learner.trial_since,
             "trial_alarms": learner.trial_count,
             "last_trial_alarm": learner.trial_last,
+            "switches_on_from": learner.burst_enables_from,
         }
 
 

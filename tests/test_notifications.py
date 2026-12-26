@@ -1,5 +1,6 @@
 """Tests for notification recipient and acknowledgement primitives."""
 
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -16,7 +17,6 @@ from custom_components.water_leak_detection.const import (
     RECIPIENT_NOTIFY_SERVICE,
     RECIPIENT_TOKEN,
     RECIPIENT_TRACKER_ENTITY,
-    RECIPIENT_TRUSTED_STATIONARY,
     DetectorKind,
     DetectorPhase,
 )
@@ -35,12 +35,12 @@ def _recipient_raw() -> dict[str, object]:
         RECIPIENT_TRACKER_ENTITY: "device_tracker.ipad",
         RECIPIENT_CRITICAL_ENABLED: True,
         RECIPIENT_ALLOW_GLOBAL_ACK: True,
-        RECIPIENT_TRUSTED_STATIONARY: True,
+        "trusted_stationary": True,  # Removed option, still stored by old versions.
         RECIPIENT_TOKEN: "secret-token",
     }
 
 
-def test_recipient_parses_stationary_home_device() -> None:
+def test_recipient_ignores_the_removed_stationary_option() -> None:
     recipient = NotificationRecipient.from_dict(_recipient_raw())
 
     assert recipient is not None
@@ -48,7 +48,6 @@ def test_recipient_parses_stationary_home_device() -> None:
     assert recipient.notify_service == "notify.mobile_app_ipad"
     assert recipient.tracker_entity == "device_tracker.ipad"
     assert recipient.allow_global_ack is True
-    assert recipient.trusted_stationary is True
 
 
 def test_invalid_recipient_service_is_rejected() -> None:
@@ -169,6 +168,15 @@ def _controller_for_action(*, tracker_state: str):
             },
         ),
     )
+    manager.external = SimpleNamespace(active_events=dict)
+    manager.active_events = manager.engine.active_events
+
+    async def run(action):
+        return await action()
+
+    manager.async_notification_action = manager.async_mobile_notification_action = run
+    manager.async_acknowledge_event = AsyncMock()
+    hass.async_create_task = asyncio.ensure_future
     entry = SimpleNamespace(entry_id="entry123", options={})
     persisted: list[bool] = []
     controller = NotificationController(
@@ -212,6 +220,7 @@ async def test_remote_device_cannot_acknowledge_globally() -> None:
     state = controller.acknowledgements["slow_leak_1"]
     assert state.globally_acknowledged is False
     assert not persisted
+    controller.manager.async_acknowledge_event.assert_not_awaited()
     assert any(data.get("reason") == "device_not_home" for _event_type, data in hass.bus.fired)
 
 
@@ -224,11 +233,11 @@ async def test_home_device_can_acknowledge_globally() -> None:
 
     await controller._async_mobile_action(event)
 
-    state = controller.acknowledgements["slow_leak_1"]
-    assert state.globally_acknowledged is True
-    assert state.globally_acknowledged_by == recipient.id
-    assert state.globally_acknowledged_at is not None
-    assert persisted
+    # The manager validates once more and saves before anything is published.
+    controller.manager.async_acknowledge_event.assert_awaited_once_with(
+        "slow_leak_1", recipient.id, recipient.token
+    )
+    assert not persisted
 
 
 @pytest.mark.asyncio
@@ -248,6 +257,7 @@ async def test_arriving_home_retriggers_unacknowledged_alarm() -> None:
 
     await controller._async_tracker_changed(event)
 
+    await asyncio.gather(*controller._delivery_tasks)
     assert recipient.id not in controller.acknowledgements["slow_leak_1"].muted_recipients
     controller._async_send_event_notification.assert_awaited_once()
     assert persisted
@@ -297,6 +307,7 @@ async def test_event_start_notifies_multiple_devices() -> None:
 
     await controller._async_leak_started(event)
 
+    await asyncio.gather(*controller._delivery_tasks)
     assert controller._async_send_event_notification.await_count == 2
     assert "slow_leak_1" in controller.acknowledgements
 

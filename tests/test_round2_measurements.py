@@ -314,16 +314,14 @@ async def test_f05_round1_persisted_default_does_not_break_sixty_second_upgrade(
 async def test_f05_expert_flow_distinguishes_legacy_default_from_explicit_thirty_seconds(
     runtime_hass, runtime_entry
 ):
-    from test_config_runtime import options_flow
+    from test_config_runtime import expert_input, expert_values, options_flow
     runtime_hass.config_entries.async_update_entry(runtime_entry, options={
         "source_max_age_seconds": 30,
     })
     flow = options_flow(runtime_hass, runtime_entry)
     form = await flow.async_step_expert()
-    values = form["data_schema"]({})
-    assert values["source_max_age_seconds"] == 0
-    values["source_max_age_seconds"] = 30
-    result = await flow.async_step_expert(values)
+    assert expert_values(form)["source_max_age_seconds"] == 0
+    result = await flow.async_step_expert(expert_input(form, source_max_age_seconds=30))
     assert result["step_id"] == "init"
     assert runtime_entry.options["source_gap_policy_explicit"] is True
     manager = WaterLeakManager(runtime_hass, runtime_entry)

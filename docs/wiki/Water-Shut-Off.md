@@ -34,7 +34,7 @@ Jeder Detektor lässt sich einzeln so einstellen, dass er eine Absperranforderun
 - Slow Leak: Ein kleiner Dauerverlust ist ärgerlich und teuer. Eine automatische Unterbrechung der Wasserversorgung rechtfertigt er aber nicht in jedem Haushalt.
 - Low Flow: Ein vergessener Wasserhahn ist kritisch, ähnelt aber vielen berechtigten längeren Nutzungen. Deshalb gibt es standardmäßig keine automatische Anforderung.
 - High Flow: High Flow deckt ausdrücklich auch berechtigte Nutzung ab. Die Anforderung ist deshalb standardmäßig aus.
-- Burst Leak: Burst steht für eine schwere, akute Lage. Hier ist die Anforderung standardmäßig ein.
+- Burst Leak: Burst steht für eine schwere, akute Lage. Hier ist die Anforderung standardmäßig ein. Die Rohrbruch-Grenze kann sich nach einem Probebetrieb selbst an euren Verbrauch anpassen und dann schon bei weniger Durchfluss die Absperrung anfordern, siehe [Gelernte Rohrbruch-Grenze](Adaptives-Lernen-und-Hydraulik).
 
 ---
 
@@ -123,13 +123,13 @@ Bevor ein Ventil automatisch schließt:
 
 Eine automatische Absperrung sollte nie ungeprüft nur mit theoretischen Standardwerten in Betrieb gehen.
 
-## F04 V3: unabhängige Beiträge und fehlgeschlagenes Speichern
+## Unabhängige Beiträge und fehlgeschlagenes Speichern
 
 Hydraulische und externe aktive Alarme tragen unabhängig voneinander zur Absperranforderung bei. Für jeden externen Sensor ist `contributes_to_shutoff` einstellbar, standardmäßig an. Die Alarmanzeige stellt gegebenenfalls einen Hauptalarm nach vorn, verliert dabei aber keinen anderen Beitrag.
 
 Ein berechtigter Reset externer Melder entfernt seinen Beitrag erst nach erfolgreichem atomarem Speichern, und zwar nur genau diesen Beitrag. Während oder nach einem fehlgeschlagenen Speichern bleibt der Alarm sichtbar aktiv, mit Absperranforderung. Quittierung und Stummschaltung entfernen keine Beiträge. Der High-Flow-Bypass unterdrückt externe Sensoren nicht.
 
-Die Integration öffnet oder schließt nie selbst ein physisches Ventil. Weitere Regeln stehen unter [F04 V3](F04-V3).
+Die Integration öffnet oder schließt nie selbst ein physisches Ventil. Mehr zu Wassermeldern steht unter [Externe Lecksensoren](Externe-Lecksensoren).
 
 ## Diagnose-Entität ohne Steuerwirkung
 

@@ -160,7 +160,6 @@ async def handle_session(hass: HomeAssistant, connection, msg: dict[str, Any]) -
             # Not a secret: lets the card refresh this answer when the tracker changes.
             # A display has no tracker.
             "tracker_entity": None if recipient.is_display else recipient.tracker_entity,
-            "trusted_stationary": recipient.trusted_stationary,
             # A display receives no notifications, so muting does not apply.
             "can_mute": not recipient.is_display,
             "can_global_ack": recipient.allow_global_ack,

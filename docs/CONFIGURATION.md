@@ -13,7 +13,6 @@ After installation, open **Settings → Devices & services → Integrations → 
 - Measurement sources
 - Notification recipients
 - External leak sensors
-- Acknowledge active notifications
 - Expert settings
 
 The measurement-source form is also available through Home Assistant's Reconfigure action.
@@ -55,6 +54,8 @@ Any real report below the Low threshold immediately discards the stability serie
 
 Reports in the High band discard Low stability and keep the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability, and the first report after recovery contributes zero evidence. Since Round7, normal confirmed Low progress survives an outage of the same source. Internal ticks supply no evidence. Unsteady flow cannot end an already active Low event. Only the physical quiet/reset condition can. The stability history is transient and is rebuilt after a restart. Active events are restored unchanged.
 
+Only the switch is visible in the expert settings. The other values appear only if they differ from the default.
+
 | Expert option | Default |
 |---|---|
 | `low_stability_enabled` | true |
@@ -67,7 +68,7 @@ Reports in the High band discard Low stability and keep the existing Low/High ha
 
 With stability enabled, the window must be positive and no longer than early detection, and early detection must be shorter than normal Low detection. With stability disabled, this timing relation does not block saving. Saved times stay intact and are checked again when you re-enable stability. Tolerances must be positive, and the required share must be above 0 and at most 100%. No extra Home Assistant entities are created.
 
-Only missing stability times are derived, the same way for the UI and the runtime: `early = min(30, normal / 2)` minutes and `window = min(15, resolved early / 2)` minutes. Values are rounded down to the 0.1-minute UI grid, with a minimum of 0.1 minutes. An explicit early time is used when a missing window is derived. Explicitly stored times are never overwritten. Down to the UI's minimum normal Low time of 1 minute, the derived times stay valid.
+Only missing stability times are derived, the same way for the UI and the runtime: `early = min(30, normal / 2)` minutes and `window = min(15, resolved early / 2)` minutes. Values are rounded down to the 0.1-minute UI grid, with a minimum of 0.1 minutes. An explicit early time is used when a missing window is derived. Explicitly stored times that differ from this are never overwritten. Down to the UI's minimum normal Low time of 1 minute, the derived times stay valid.
 
 | Normal Low detection | Derived early time | Derived window |
 |---|---:|---:|
@@ -84,7 +85,7 @@ High Flow is unusually high but possibly legitimate water use.
 
 The start threshold is static and configurable in the expert settings (default 600 L/h). Low Flow covers 150 L/h up to just below this threshold, and High Flow starts monitoring at the threshold, with no gap. Learned maxima, manual maxima and hydraulics cannot raise it. The rules for duration, volume, quiet and reset confirmation are unchanged, so reaching 600 L/h is not an immediate alarm.
 
-The Burst multiplier stays available. Burst remains adaptive, and Rapid Rise qualifies only at or above the effective Burst threshold.
+The Burst multiplier still applies but is hidden. Burst remains adaptive, and Rapid Rise qualifies only at or above the effective Burst threshold.
 
 High Flow can be bypassed temporarily, together with Slow Leak and Low Flow. The bypass does not disable Burst Leak.
 
@@ -120,7 +121,6 @@ Each recipient has its own settings:
 - critical alerts for a pipe burst (Burst Leak),
 - critical alerts for an external leak,
 - permission for global acknowledgement while home,
-- optional flag for a trusted stationary home device,
 - optional pairing for the dashboard card: a Home Assistant user or a single login (login since 2.0.0-beta.1, user since card 0.5.0).
 
 Burst Leak and external leaks are repeated every 15 minutes until the alarm ends, is acknowledged or is muted on the phone. Other alarms are sent once.
@@ -147,7 +147,7 @@ A step-by-step guide for TouchKio on a Raspberry Pi (kiosk user, form, card YAML
 
 Trade-off: every session recognised as the display has these rights, not only whoever stands in front of it. Only allow what is fine for everyone in the household and for guests.
 
-A recipient with an unknown or empty `kind` is ignored and logged once. It receives no notifications and authorizes nothing. Stored entries carry `kind: display`. Entries without `kind` are mobile recipients. The admin form "Acknowledge active notifications" offers only mobile recipients.
+A recipient with an unknown or empty `kind` is ignored and logged once. It receives no notifications and authorizes nothing. Stored entries carry `kind: display`. Entries without `kind` are mobile recipients.
 
 #### Pairing for the dashboard card
 
@@ -173,10 +173,6 @@ An authorized notification device can mute the current event for itself. This do
 
 Global acknowledgement is accepted only when the device is configured to allow it and its assigned `device_tracker.*` currently reports `home`. Backend logic checks the authorization. Which notification button is shown does not decide it.
 
-#### Trusted stationary home device
-
-A shared tablet that normally stays at home can be marked as trusted stationary. The device then acts as a home terminal for global acknowledgement, without the integration assuming which person is holding it.
-
 #### Return home
 
 When a configured notification device moves from away to home while an event is still active and not globally acknowledged, it is notified again. Any per-device mute for that event is cleared when the device returns home.
@@ -197,10 +193,10 @@ The factory limit of 3,500 L/h suits any house, but misses smaller pipe bursts. 
 
 - It appears after at least 14 days. After updating from an older version, the 14 days start again.
 - It then runs on trial. The sensor "Learned Burst Leak limit" and the card show how often it would have raised an alarm. The configured limit stays in use.
-- The switch "Use learned Burst Leak limit" puts it into effect. Wait at least two weeks of trial and switch it on only if no normal draw was counted. It also affects the shutoff request.
-- If normal use triggers it, switch it off again. An alarm is not learned as normal. Back on trial, the limit adapts to normal peaks and the counter starts again.
-- Draws during the High Flow bypass and draws with an alarm are never learned, so the limit does not adapt to them. If you fill a pool through the meter, enter that flow as "Known maximum normal flow" in the expert settings. The limit then stays at least 30% above it.
-- While switched on, the limit can rise but not fall by itself.
+- After 14 days without a trial alarm it switches itself on, and all configured phones get a message. A trial alarm restarts the 14 days. Days without any consumption do not count. It also affects the shutoff request. You can switch it on earlier with "Use learned Burst Leak limit". If you do not want it to switch itself on, switch it on and off once during the trial.
+- If normal use triggers it, switch it off with the same switch. It then stays off until you switch it on or reset the learning model. An alarm is not learned as normal. Back on trial, the limit adapts to normal peaks and the counter starts again.
+- Draws during the High Flow bypass and draws with an alarm are never learned, so the limit does not adapt to them. If you fill a pool through the meter, enter that flow as "Known maximum normal flow" in the expert settings. The limit then stays at least 30% above it. A value above about half of the configured Burst Leak limit (at 3,500 L/h from about 1,950 L/h) also raises that limit.
+- While switched on, the limit can rise but not fall by itself. If it falls during the trial, the highest limit on trial is switched on. For the tighter one, switch it off, wait for the next draws and switch it on again.
 - It is kept during holidays. Resetting the learning model or changing the meter deletes it and switches it off. The configured limit then applies.
 
 #### Repeatedly confirmed normal High episodes
@@ -211,7 +207,7 @@ Only clean, fully observed High monitoring episodes whose peak is below the conf
 
 Long-Term pending and confirmed audit history do not expire. Validated identities share a deterministic budget of the newest 4096 entries, while the separately stored confirmed maximum stays monotonic. Original timestamps and exact per-list F15 permissions are preserved. Running episodes are transient. Bypass, alarms, Burst or Rapid Rise and measurement gaps exclude an episode. After every startup, the full configured physical High quiet reset must happen before a new episode can count. Rolling P95, the default 30-day window and Confidence stay unchanged for ordinary samples.
 
-[F04 V3](wiki/F04-V3.md) covers the separate threshold formula, learning reset and source identity, and external sensors.
+The Wiki (German) covers the threshold formula and learning reset under [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md) and external sensors under [Externe Lecksensoren](wiki/Externe-Lecksensoren.md).
 
 ### Hydraulic settings
 
@@ -236,7 +232,19 @@ Never open the valve automatically when the request goes `off`. Once the valve i
 
 ### Expert settings
 
-The integration options expose detector thresholds, durations, reset limits, bypass duration, hydraulic context, learning parameters and the mapping of detectors to the shutoff request.
+The settings are grouped in sections: Slow Leak, Low Flow, High Flow, Burst Leak, shutoff, learning model, bypass and measurement. Each one is explained in the form, with its default.
+
+Eleven rarely needed fine-tuning settings are hidden. They keep working and appear in their section as soon as this installation uses a value other than the default. Once set back to the default, they disappear again:
+
+| Hidden setting | Default |
+|---|---|
+| Low Flow stability early detection and window | 30 min and 15 min |
+| Relative stability tolerance, minimum absolute stability tolerance, required stable share | 10%, 20 L/h, 90% |
+| Burst rate-of-rise threshold and confirmation time | 1,000 L/h in 10 s, 10 s |
+| Burst Leak multiplier on learned maximum | 1.8 |
+| Hydraulic Burst plausibility fraction, pipe diameter, static supply pressure | 0.75, 25 mm, 3.5 bar |
+
+While hidden, the two stability times follow the Low Flow detection time.
 
 Change these values only on the basis of measured household data where possible.
 
@@ -262,13 +270,13 @@ The default Burst base is 3,500 L/h. Explicitly saved values stay intact.
 
 External binary sensors can be added during setup or under Configure → External leak sensors. Every source has its own shutoff contribution (default true). Recipients have separate permissions for `allow_external_reset` (default false) and global acknowledgement. An external reset always requires the current tracker to be home.
 
-[F04 V3](wiki/F04-V3.md) covers all rules for lifecycle, restart, nonce, failed writes, calibration and the separate Rolling/Long-Term thresholds.
+The Wiki (German) has more: [Externe Lecksensoren](wiki/Externe-Lecksensoren.md) on lifecycle and reset, [Persistenz und Neustartverhalten](wiki/Persistenz-und-Betrieb.md) on restarts and failed writes, [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md) on calibration and thresholds.
 
 ### Low reset, acknowledgement and duration follow-up
 
 MQTT flow sensors need `force_update: true` so that repeated equal telegrams reach Home Assistant. A short MQTT expiry or an explicit source timeout can repeatedly interrupt reset evidence. Missing reports never mean zero.
 
-Configure provides an authorized form to acknowledge active events. The numeric event duration in seconds also has display attributes in German and English.
+The numeric event duration in seconds also has display attributes in German and English.
 
 #### F04 security review: MQTT measurement provenance and acknowledgement
 
@@ -278,7 +286,7 @@ Since 3.0.5, an MQTT telegram without the field that the flow sensor's `value_te
 
 The startup boundary is recorded at the actual start of setup and bound to the provenance check after the Store is restored. A stricter stored boundary is kept. A new telegram is therefore not rejected as a pre-startup measurement just because of normal MQTT delivery latency. The first valid measurement still provides 0 seconds of evidence. Changing the measurement source sets a new boundary. Checks for interruptions, replay, retained messages and age stay in effect.
 
-An acknowledgement is published only after it has been saved successfully. The acknowledgement under Configure is an administrative delegation based on the selected recipient and that recipient's home tracker. Status and duration refer to the same hydraulic or external event.
+An acknowledgement is published only after it has been saved successfully. Status and duration refer to the same hydraulic or external event.
 
 #### Hydraulic monitoring
 
@@ -298,7 +306,7 @@ Useful attributes:
 - `source_entity_id`: the flow source.
 - `source_available`: the manager's existing admission value.
 - `mqtt_provenance_status`: the MQTT check.
-- `last_valid_measurement`: the timestamp of the last valid report in Home Assistant, not an invented physical timestamp.
+- `last_valid_measurement`: the timestamp of the last valid report in Home Assistant, not an invented physical timestamp. It is shown live but not stored in the history.
 - `observation_age_seconds`: the monotonic age of that observation.
 
 Optional values that do not exist stay empty or null. During a source change, the display waits until the new source is admitted, even if the manager's existing admission value still describes the old source for a moment. The display changes neither this value nor evidence, detection or persistence.
@@ -336,7 +344,6 @@ Nach der Installation öffnest du **Einstellungen → Geräte & Dienste → Inte
 - Messquellen
 - Benachrichtigungsempfänger
 - Externe Lecksensoren
-- Aktive Meldungen quittieren
 - Experteneinstellungen
 
 Das Formular für die Messquellen erreichst du auch über die Funktion „Neu konfigurieren“ von Home Assistant.
@@ -378,6 +385,8 @@ Jede echte Meldung unter der Low-Schwelle löscht die Stabilitätsserie sofort, 
 
 Meldungen im High-Band verwerfen die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität, und die erste Meldung nach der Rückkehr liefert null Evidenz. Seit Round7 übersteht der normale bestätigte Low-Fortschritt einen Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßiger Durchfluss kann ein bereits aktives Low-Ereignis nicht beenden. Das kann nur die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
 
+Sichtbar ist in den Experteneinstellungen nur der Schalter. Die übrigen Werte erscheinen nur, wenn sie vom Standard abweichen.
+
 | Experteneinstellung | Standard |
 |---|---|
 | `low_stability_enabled` | true |
@@ -390,7 +399,7 @@ Meldungen im High-Band verwerfen die Low-Stabilität. Die bestehende Übernahme 
 
 Bei eingeschalteter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein, und die Früherkennung muss kürzer als die normale Low-Erkennung sein. Bei ausgeschalteter Stabilität blockiert diese Zeitregel das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten erneut geprüft. Toleranzen müssen positiv sein, und der Anteil muss über 0 und höchstens 100 % liegen. Zusätzliche Entitäten entstehen nicht.
 
-Nur fehlende Stabilitätszeiten werden abgeleitet, für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Zeit / 2)` Minuten und `Fenster = min(15, aufgelöste Früherkennung / 2)` Minuten. Abgerundet wird auf das Raster der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, nutzt die Ableitung eine ausdrücklich gesetzte Früherkennung. Ausdrücklich gespeicherte Zeiten werden nie überschrieben. Bis hinunter zur kleinsten normalen Low-Zeit der Oberfläche von 1 Minute bleiben die abgeleiteten Zeiten gültig.
+Nur fehlende Stabilitätszeiten werden abgeleitet, für Oberfläche und Laufzeit gleich: `Früherkennung = min(30, normale Zeit / 2)` Minuten und `Fenster = min(15, aufgelöste Früherkennung / 2)` Minuten. Abgerundet wird auf das Raster der Oberfläche von 0,1 Minuten, mindestens 0,1 Minuten. Fehlt nur das Fenster, nutzt die Ableitung eine ausdrücklich gesetzte Früherkennung. Ausdrücklich gespeicherte Zeiten, die davon abweichen, werden nie überschrieben. Bis hinunter zur kleinsten normalen Low-Zeit der Oberfläche von 1 Minute bleiben die abgeleiteten Zeiten gültig.
 
 | Normale Low-Erkennung | Abgeleitete Früherkennung | Abgeleitetes Fenster |
 |---|---:|---:|
@@ -407,7 +416,7 @@ High Flow ist ungewöhnlich hoher, aber möglicherweise berechtigter Wasserverbr
 
 Die Startschwelle ist statisch und in den Experteneinstellungen einstellbar (Standard 600 l/h). Low Flow deckt 150 l/h bis knapp unter diese Schwelle ab, und High Flow beginnt das Monitoring an der Schwelle, ohne Lücke. Gelernte Maxima, manuelle Maxima und Hydraulik können sie nicht anheben. Die Regeln für Dauer, Volumen, Ruhe und Bestätigung des Resets bleiben unverändert. 600 l/h zu erreichen ist also kein sofortiger Alarm.
 
-Der Burst-Multiplikator bleibt verfügbar. Burst bleibt adaptiv, und Rapid Rise greift nur ab der wirksamen Burst-Schwelle.
+Der Burst-Multiplikator wirkt weiter, ist aber ausgeblendet. Burst bleibt adaptiv, und Rapid Rise greift nur ab der wirksamen Burst-Schwelle.
 
 High Flow lässt sich zeitweise per Bypass unterdrücken, zusammen mit Slow Leak und Low Flow. Der Bypass schaltet Burst Leak nicht ab.
 
@@ -443,7 +452,6 @@ Jeder Empfänger hat eigene Einstellungen:
 - kritische Meldung bei Rohrbruch (Burst Leak),
 - kritische Meldung bei externem Leck,
 - Berechtigung zur globalen Quittierung zuhause,
-- optionale Kennzeichnung als vertrauenswürdiges stationäres Gerät zuhause,
 - optionale Kopplung für die Dashboard-Karte: ein Benutzer von Home Assistant oder eine einzelne Anmeldung (Anmeldung seit 2.0.0-beta.1, Benutzer seit Karte 0.5.0).
 
 Rohrbruch und externe Lecks werden alle 15 Minuten erneut gemeldet, bis der Alarm endet, quittiert oder auf dem Handy stummgeschaltet wird. Andere Alarme kommen einmal.
@@ -470,7 +478,7 @@ Die Bilder des Raspberry-Pi-Displays stehen im englischen Teil oben.
 
 Abwägung: Jede Sitzung, die als das Display erkannt wird, hat diese Rechte, nicht nur wer davor steht. Gib nur frei, was für alle im Haushalt und für Gäste in Ordnung ist.
 
-Ein Empfänger mit unbekannter oder leerer Art (`kind`) wird ignoriert und einmal im Log gemeldet. Er bekommt keine Benachrichtigungen und berechtigt zu nichts. Gespeicherte Einträge tragen `kind: display`. Einträge ohne `kind` sind Handy-Empfänger. Das Formular „Aktive Meldungen quittieren“ für Admins bietet nur Handy-Empfänger an.
+Ein Empfänger mit unbekannter oder leerer Art (`kind`) wird ignoriert und einmal im Log gemeldet. Er bekommt keine Benachrichtigungen und berechtigt zu nichts. Gespeicherte Einträge tragen `kind: display`. Einträge ohne `kind` sind Handy-Empfänger.
 
 #### Kopplung für die Dashboard-Karte
 
@@ -496,10 +504,6 @@ Ein berechtigtes Gerät kann das aktuelle Ereignis für sich selbst stummschalte
 
 Eine globale Quittierung wird nur angenommen, wenn das Gerät sie darf und sein zugeordneter `device_tracker.*` gerade `home` meldet. Die Logik im Backend prüft die Berechtigung. Welche Schaltfläche in der Benachrichtigung erscheint, entscheidet das nicht.
 
-#### Vertrauenswürdiges stationäres Gerät zuhause
-
-Ein gemeinsames Tablet, das normalerweise zuhause bleibt, lässt sich als vertrauenswürdig und stationär kennzeichnen. Das Gerät dient dann als Terminal zuhause für die globale Quittierung, ohne dass die Integration annimmt, welche Person es gerade hält.
-
 #### Heimkehr
 
 Wechselt ein eingerichtetes Gerät von unterwegs zu zuhause, während ein Ereignis noch aktiv und nicht global quittiert ist, bekommt es eine neue Benachrichtigung. Eine Stummschaltung dieses Geräts für das Ereignis entfällt bei der Heimkehr.
@@ -520,10 +524,10 @@ Die Werksgrenze von 3.500 l/h passt für jedes Haus, übersieht aber kleinere Ro
 
 - Sie erscheint nach frühestens 14 Tagen. Nach dem Update von einer älteren Version beginnen die 14 Tage neu.
 - Danach läuft sie im Probebetrieb. Der Sensor „Gelernte Rohrbruch-Grenze“ und die Karte zeigen, wie oft sie ausgelöst hätte. Weiter gilt die eingestellte Grenze.
-- Der Schalter „Gelernte Rohrbruch-Grenze verwenden“ macht sie wirksam. Warte mindestens zwei Wochen Probebetrieb ab und schalte sie nur ein, wenn kein normaler Verbrauch gezählt wurde. Sie wirkt auch auf die Absperranforderung.
-- Löst normaler Verbrauch sie aus, schalte sie wieder aus. Ein Alarm wird nicht als normal gelernt. Zurück im Probebetrieb passt sich die Grenze an normale Spitzen an, und der Zähler beginnt neu.
-- Verbrauch während des High-Flow-Bypass und Verbrauch mit Alarm wird nie gelernt. Daran passt sich die Grenze nicht an. Füllst du einen Pool über den Zähler, trage diesen Durchfluss in den Experteneinstellungen unter „Manuell bekannter maximaler Normaldurchfluss“ ein. Die Grenze bleibt dann mindestens 30 % darüber.
-- Eingeschaltet kann die Grenze steigen, aber nicht von selbst sinken.
+- Nach 14 Tagen ohne Probealarm schaltet sie sich selbst ein, und alle eingerichteten Handys bekommen eine Nachricht. Nach einem Probealarm beginnen die 14 Tage neu. Tage ohne Verbrauch zählen nicht. Sie wirkt auch auf die Absperranforderung. Früher einschalten kannst du sie mit „Gelernte Rohrbruch-Grenze verwenden“. Soll sie sich nicht selbst einschalten, schalte sie im Probebetrieb einmal ein und wieder aus.
+- Löst normaler Verbrauch sie aus, schalte sie mit demselben Schalter aus. Sie bleibt dann aus, bis du sie einschaltest oder das Lernmodell zurücksetzt. Ein Alarm wird nicht als normal gelernt. Zurück im Probebetrieb passt sich die Grenze an normale Spitzen an, und der Zähler beginnt neu.
+- Verbrauch während des High-Flow-Bypass und Verbrauch mit Alarm wird nie gelernt. Daran passt sich die Grenze nicht an. Füllst du einen Pool über den Zähler, trage diesen Durchfluss in den Experteneinstellungen unter „Manuell bekannter maximaler Normaldurchfluss“ ein. Die Grenze bleibt dann mindestens 30 % darüber. Mehr als gut die Hälfte der eingestellten Rohrbruch-Grenze (bei 3.500 l/h ab etwa 1.950 l/h) hebt auch diese an.
+- Eingeschaltet kann die Grenze steigen, aber nicht von selbst sinken. Sinkt sie während des Probebetriebs, schaltet sich die höchste geprobte Grenze ein. Willst du die engere, schalte sie aus, warte die nächsten Entnahmen ab und schalte sie wieder ein.
 - Im Urlaub bleibt sie erhalten. Beim Zurücksetzen des Lernmodells und beim Wechsel des Zählers wird sie gelöscht und ausgeschaltet. Dann gilt die eingestellte Grenze.
 
 #### Wiederholt bestätigte normale High-Episoden
@@ -534,7 +538,7 @@ Nur saubere, vollständig beobachtete High-Episoden im Monitoring, deren Spitze 
 
 Offene und bestätigte Audit-Historie des Long-Term-Lernens verfallen nicht. Validierte Identitäten teilen sich ein festes Budget der neuesten 4096 Einträge, während das getrennt gespeicherte bestätigte Maximum monoton bleibt. Originalzeitstempel und genaue F15-Berechtigungen pro Liste bleiben erhalten. Laufende Episoden sind flüchtig. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Nach jedem Start muss der vollständige eingestellte physische High-Ruhe-Reset erfolgen, bevor eine neue Episode zählen kann. Rolling P95, das Standardfenster von 30 Tagen und die Confidence bleiben für gewöhnliche Samples unverändert.
 
-[F04 V3](wiki/F04-V3.md) beschreibt die getrennte Formel für die Schwelle, Reset des Lernens und Identität der Quelle sowie externe Sensoren.
+Die Formel für die Schwelle und den Reset des Lernens beschreibt [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md), externe Sensoren beschreibt [Externe Lecksensoren](wiki/Externe-Lecksensoren.md).
 
 ### Hydraulische Einstellungen
 
@@ -559,7 +563,19 @@ Die Steuerung des Ventils liegt bewusst außerhalb und muss ausdrücklich einger
 
 ### Experteneinstellungen
 
-Die Optionen der Integration zeigen Schwellen der Detektoren, Dauern, Resetgrenzen, Dauer des Bypass, hydraulischen Kontext, Lernparameter und die Zuordnung der Detektoren zur Absperranforderung.
+Die Einstellungen sind in Abschnitte gegliedert: Slow Leak, Low Flow, High Flow, Rohrbruch, Absperrung, Lernmodell, Bypass und Messung. Jede ist im Formular mit ihrem Standardwert erklärt.
+
+Elf selten gebrauchte Feineinstellungen sind ausgeblendet. Sie wirken weiter und erscheinen in ihrem Abschnitt, sobald diese Installation einen anderen Wert als den Standard nutzt. Auf den Standard zurückgestellt, verschwinden sie wieder:
+
+| Ausgeblendete Einstellung | Standard |
+|---|---|
+| Low-Flow-Stabilität: Früherkennung und Fenster | 30 min und 15 min |
+| Relative Stabilitätstoleranz, absolute Mindesttoleranz, erforderlicher stabiler Anteil | 10 %, 20 l/h, 90 % |
+| Burst-Anstiegsgrenze und Bestätigungszeit | 1.000 l/h in 10 s, 10 s |
+| Burst-Leak-Faktor auf gelerntes Maximum | 1,8 |
+| Hydraulischer Burst-Plausibilitätsfaktor, Rohrdurchmesser, statischer Druck | 0,75, 25 mm, 3,5 bar |
+
+Solange sie ausgeblendet sind, richten sich die beiden Stabilitätszeiten nach der Low-Flow-Erkennungszeit.
 
 Ändere diese Werte möglichst nur auf Grundlage gemessener Daten aus dem Haushalt.
 
@@ -585,13 +601,13 @@ Die Standard-Basis für Burst beträgt 3.500 l/h. Ausdrücklich gespeicherte Wer
 
 Externe Binärsensoren lassen sich bei der Einrichtung oder unter Konfigurieren → Externe Lecksensoren hinzufügen. Jede Quelle hat ihren eigenen Beitrag zur Absperranforderung (Standard true). Empfänger haben getrennte Berechtigungen für `allow_external_reset` (Standard false) und die globale Quittierung. Ein externer Reset verlangt immer, dass der aktuelle Tracker „zuhause“ meldet.
 
-[F04 V3](wiki/F04-V3.md) beschreibt alle Regeln zu Lebenszyklus, Neustart, Nonce, fehlgeschlagenem Speichern, Kalibrierung und den getrennten Schwellen für Rolling und Long-Term.
+Mehr steht im Wiki: [Externe Lecksensoren](wiki/Externe-Lecksensoren.md) zu Ablauf und Reset, [Persistenz und Neustartverhalten](wiki/Persistenz-und-Betrieb.md) zu Neustart und fehlgeschlagenem Speichern, [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md) zu Kalibrierung und Schwellen.
 
 ### Low-Reset, Quittierung und Dauer: Nachtrag
 
 MQTT-Durchflusssensoren brauchen `force_update: true`, damit wiederholte gleiche Telegramme Home Assistant erreichen. Ein kurzes MQTT-Ablaufintervall oder ein ausdrücklich gesetzter Timeout der Quelle kann die Reset-Evidenz immer wieder unterbrechen. Fehlende Meldungen bedeuten nie null.
 
-Unter Konfigurieren gibt es ein Formular zur berechtigten Quittierung aktiver Ereignisse. Die Dauer eines Ereignisses in Sekunden hat zusätzlich Anzeigeattribute auf Deutsch und Englisch.
+Die Dauer eines Ereignisses in Sekunden hat zusätzlich Anzeigeattribute auf Deutsch und Englisch.
 
 #### F04-Sicherheitsreview: MQTT-Messherkunft und Quittierung
 
@@ -601,7 +617,7 @@ Seit 3.0.5 gilt ein MQTT-Telegramm ohne das Feld, das das `value_template` des D
 
 Die Startgrenze wird zum tatsächlichen Beginn des Setups erfasst und nach dem Wiederherstellen des Stores an die Prüfung der Messherkunft gebunden. Eine strengere gespeicherte Grenze bleibt erhalten. Ein neues Telegramm wird deshalb nicht nur wegen normaler Zustellverzögerung von MQTT als Messung von vor dem Start abgelehnt. Die erste gültige Messung liefert weiterhin 0 Sekunden Evidenz. Ein Wechsel der Messquelle setzt eine neue Grenze. Die Prüfungen auf Unterbrechung, Wiederholung, retained Nachrichten und Alter bleiben wirksam.
 
-Eine Quittierung wird erst nach erfolgreichem Speichern veröffentlicht. Die Quittierung unter Konfigurieren ist eine administrative Delegation anhand des gewählten Empfängers und seines Trackers für „zuhause“. Status und Dauer beziehen sich auf dasselbe hydraulische oder externe Ereignis.
+Eine Quittierung wird erst nach erfolgreichem Speichern veröffentlicht. Status und Dauer beziehen sich auf dasselbe hydraulische oder externe Ereignis.
 
 #### Hydraulische Überwachung
 
@@ -621,7 +637,7 @@ Hilfreiche Attribute:
 - `source_entity_id`: die Durchflussquelle.
 - `source_available`: der vorhandene Freigabewert des Managers.
 - `mqtt_provenance_status`: die Prüfung von MQTT.
-- `last_valid_measurement`: der Zeitstempel der letzten gültigen Meldung in Home Assistant und kein erfundener physischer Zeitstempel.
+- `last_valid_measurement`: der Zeitstempel der letzten gültigen Meldung in Home Assistant und kein erfundener physischer Zeitstempel. Er wird live angezeigt, aber nicht im Verlauf gespeichert.
 - `observation_age_seconds`: das monotone Alter dieser Beobachtung.
 
 Nicht vorhandene optionale Werte bleiben leer oder null. Während eines Quellenwechsels wartet die Anzeige, bis die neue Quelle zugelassen ist, auch wenn der Freigabewert des Managers kurz noch die alte Quelle beschreibt. Die Anzeige ändert weder diesen Wert noch Evidenz, Erkennung oder Persistenz.

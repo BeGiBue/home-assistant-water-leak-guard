@@ -139,7 +139,7 @@ def test_parsing_display_and_legacy_kind(runtime_hass):
     wall = NotificationRecipient.from_dict(display())
     assert wall is not None and wall.is_display and wall.kind == "display"
     assert wall.notify_service == "" and wall.tracker_entity == ""
-    assert wall.critical_enabled is False and wall.trusted_stationary is False
+    assert wall.critical_enabled is False
     assert recipient_is_home(runtime_hass, wall) is True
     legacy = NotificationRecipient.from_dict(
         {
@@ -440,11 +440,6 @@ async def test_display_form_accepts_a_kiosk_user_or_a_login_and_keeps_mobile_unc
     assert alarm_settings(phone) == alarm_settings(before["phone"])
     assert {k: phone[k] for k in ALARM_FIELDS} == {k: before["phone"][k] for k in ALARM_FIELDS}
 
-    # The admin acknowledgement form offers only mobile recipients.
-    ack_form = await flow.async_step_acknowledgements()
-    choices = [o["value"] for o in ack_form["data_schema"].schema["recipient_id"].config["options"]]
-    assert wall["id"] not in choices and "phone" in choices
-
 
 @pytest.mark.parametrize("who", ["owner", "admin"])
 async def test_display_form_rejects_owner_and_admin_users(
@@ -506,7 +501,6 @@ async def test_display_user_must_not_be_used_by_another_recipient(
                 "tracker_entity": "device_tracker.tablet",
                 "critical_enabled": True,
                 "allow_global_ack": True,
-                "trusted_stationary": False,
                 "session_pairing": choice,
             }
         )

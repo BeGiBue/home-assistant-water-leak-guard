@@ -11,6 +11,7 @@
 - [Leckageklassen & Erkennung](Leckageklassen-und-Erkennungslogik)
 - [Alarmstufen & Quittierung](Alarmstufen-und-Quittierung)
 - [Water Shut Off](Water-Shut-Off)
+- [Externe Lecksensoren](Externe-Lecksensoren)
 - [Adaptives Lernen & Hydraulik](Adaptives-Lernen-und-Hydraulik)
 
 ### Home Assistant
@@ -20,5 +21,3 @@
 - [Troubleshooting](Troubleshooting)
 - [Dashboard-Karte](Dashboard-Karte)
 - [Wanddisplay mit TouchKio](Wanddisplay-TouchKio)
-
-- [F04 V3](F04-V3)

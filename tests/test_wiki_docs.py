@@ -21,6 +21,7 @@ REQUIRED_PAGES = {
     "Persistenz-und-Betrieb.md",
     "Troubleshooting.md",
     "Wanddisplay-TouchKio.md",
+    "Externe-Lecksensoren.md",
     "_Sidebar.md",
     "_Footer.md",
 }

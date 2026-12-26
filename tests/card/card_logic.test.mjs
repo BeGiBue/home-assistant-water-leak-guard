@@ -398,7 +398,10 @@ test("learned burst limit: one line per status, nothing without the sensor", asy
     return h;
   };
   const trial = await show({ status: "trial", trial_since: "2026-01-02T10:00:00+00:00", trial_alarms: 0 });
-  assert.ok(trial.includes("im Probebetrieb: 1.500 l/h. Seit 2.1.2026 hätte sie 0-mal ausgelöst. Aktiv ist weiter 3.500 l/h. Einschalten auf der Geräteseite"), trial);
+  assert.ok(trial.includes("im Probebetrieb: 1.500 l/h. Seit 2.1.2026 hätte sie 0-mal ausgelöst. Aktiv ist weiter 3.500 l/h. Du hast sie ausgeschaltet."), trial);
+  assert.ok((await show({ status: "trial", trial_since: "2026-01-02T10:00:00+00:00", trial_alarms: 0, switches_on_from: "2999-01-02T10:00:00+00:00" })).includes("Sie schaltet sich frühestens am 2.1.2999 selbst ein."));
+  assert.ok((await show({ status: "trial", trial_since: "2020-01-02T10:00:00+00:00", trial_alarms: 0, switches_on_from: "2020-01-16T10:00:00+00:00" })).includes("sobald genug Tage mit Verbrauch"));
+  assert.ok((await show({ status: "trial", trial_since: null, trial_alarms: 0, switches_on_from: null })).includes("sobald genug Tage mit Verbrauch"));
   assert.ok((await show({ status: "active" })).includes("Gelernte Rohrbruch-Grenze aktiv: 1.500 l/h."));
   assert.ok((await show({ status: "learning", available_from: "2999-01-02T10:00:00+00:00" }, "unknown")).includes("ab 2.1.2999"));
   assert.ok((await show({ status: "learning", available_from: null }, "unknown")).includes("Es fehlen noch Lernwerte"));

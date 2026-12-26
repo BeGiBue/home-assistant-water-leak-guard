@@ -16,6 +16,8 @@ from .validation import nonnegative_float, parse_datetime
 # Learned Burst limit: above every normal peak, never above the configured limit.
 LEARNED_BURST_MIN_DAYS = 14
 LEARNED_BURST_FLOOR_LPH = 1500.0
+# Days without a trial alarm before the learned limit switches itself on.
+LEARNED_BURST_TRIAL_DAYS = 14
 LEARNED_BURST_USUAL_FACTOR = 1.8
 LEARNED_BURST_PEAK_FACTOR = 1.3
 
@@ -93,9 +95,12 @@ class AdaptiveFlowLearner:
         self.burst_reference_lph: float | None = None
         # Part of the learned state: after a reset or a new meter it is on trial again.
         self.burst_enabled = False
+        self.burst_auto_enabled_at: datetime | None = None
+        self.burst_switched_off = False  # By the user: never switch it on again by itself.
         self.trial_since: datetime | None = None
         self.trial_count = 0
         self.trial_peak_lph = 0.0  # Highest flow during a trial alarm.
+        self.trial_limit_lph = 0.0  # Loosest limit on trial: the only one it proves.
         self.trial_last: datetime | None = None
 
     @property
@@ -124,19 +129,47 @@ class AdaptiveFlowLearner:
             # A tighter limit would act without having been on trial.
             reference = max(reference, self.burst_reference_lph or 0.0)
         self.burst_reference_lph = reference
-        self.trial_since = self.trial_since or now
 
-    def restart_trial(self, now: datetime) -> None:
-        """Begin counting anew."""
+    def restart_trial(self, now: datetime | None) -> None:
+        """Begin counting anew; None while nothing is on trial."""
         self.trial_since = now
         self.trial_count = 0
         self.trial_peak_lph = 0.0
+        self.trial_limit_lph = 0.0
 
     def set_burst_enabled(self, enabled: bool, now: datetime) -> None:
         """Put the learned limit into effect or back on trial."""
         if self.burst_enabled and not enabled:
             self.restart_trial(now)
+        self.burst_switched_off = not enabled
         self.burst_enabled = enabled
+        self.burst_auto_enabled_at = None
+
+    @property
+    def burst_enables_from(self) -> datetime | None:
+        """Earliest moment the limit switches itself on; None if it never does."""
+        if self.trial_since is None or self.burst_enabled or self.burst_switched_off:
+            return None
+        start = max(self.trial_since, self.trial_last or self.trial_since)
+        return start + timedelta(days=LEARNED_BURST_TRIAL_DAYS)
+
+    def enable_burst_after_trial(self, now: datetime) -> bool:
+        """Switch the limit on after enough days of normal use without a trial alarm."""
+        due = self.burst_enables_from
+        if due is None or now < due:
+            return False
+        start = due - timedelta(days=LEARNED_BURST_TRIAL_DAYS)
+        used = {s.timestamp.date() for s in self.samples if s.timestamp >= start}
+        if len(used) < self._reliable_days:
+            return False  # An empty house or a silent meter proves nothing.
+        self.burst_reference_lph = max(self.burst_reference_lph or 0.0, self.trial_limit_lph)
+        self.set_burst_enabled(True, now)
+        self.burst_auto_enabled_at = now
+        return True
+
+    @property
+    def _reliable_days(self) -> int:
+        return min(14, max(7, self.window_days // 2))
 
     def record_trial_alarm(self, now: datetime) -> None:
         """Count an alarm the learned limit would have raised."""
@@ -250,10 +283,9 @@ class AdaptiveFlowLearner:
             )
 
         sample_count = len(samples)
-        reliable_days = min(14, max(7, self.window_days // 2))
         if sample_count < 5 or coverage_days < 3:
             confidence = LearningConfidence.INSUFFICIENT
-        elif sample_count < 20 or coverage_days < reliable_days:
+        elif sample_count < 20 or coverage_days < self._reliable_days:
             confidence = LearningConfidence.LEARNING
         else:
             confidence = LearningConfidence.RELIABLE
@@ -300,9 +332,12 @@ class AdaptiveFlowLearner:
             "peaks_since": _iso(self.peaks_since),
             "burst_reference_lph": self.burst_reference_lph,
             "burst_enabled": self.burst_enabled,
+            "burst_auto_enabled_at": _iso(self.burst_auto_enabled_at),
+            "burst_switched_off": self.burst_switched_off,
             "trial_since": _iso(self.trial_since),
             "trial_count": self.trial_count,
             "trial_peak_lph": self.trial_peak_lph,
+            "trial_limit_lph": self.trial_limit_lph,
             "trial_last": _iso(self.trial_last),
         }
         future = [
@@ -328,11 +363,14 @@ class AdaptiveFlowLearner:
         if self.peaks_since is not None:
             reference = nonnegative_float(raw.get("burst_reference_lph"))
             self.trial_since = parse_datetime(raw.get("trial_since"))
-            if reference and self.trial_since is not None:
+            if reference:
                 self.burst_reference_lph = reference
                 self.burst_enabled = raw.get("burst_enabled") is True
+                self.burst_auto_enabled_at = parse_datetime(raw.get("burst_auto_enabled_at"))
+            self.burst_switched_off = raw.get("burst_switched_off") is True
             self.trial_count = int(nonnegative_float(raw.get("trial_count")) or 0)
             self.trial_peak_lph = nonnegative_float(raw.get("trial_peak_lph")) or 0.0
+            self.trial_limit_lph = nonnegative_float(raw.get("trial_limit_lph")) or 0.0
             self.trial_last = parse_datetime(raw.get("trial_last"))
         samples = raw.get("samples", [])
         if not isinstance(samples, list):

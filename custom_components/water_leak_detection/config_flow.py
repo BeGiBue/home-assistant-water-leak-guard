@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Mapping
 from math import isfinite
 from secrets import token_urlsafe
 from typing import Any
@@ -17,6 +19,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
 from homeassistant.helpers.selector import (
@@ -98,9 +101,11 @@ from .const import (
     DEFAULT_LOW_QUIET_LPH,
     DEFAULT_LOW_RESET_MIN,
     DEFAULT_LOW_STABILITY_ABSOLUTE_LPH,
+    DEFAULT_LOW_STABILITY_EARLY_MIN,
     DEFAULT_LOW_STABILITY_ENABLED,
     DEFAULT_LOW_STABILITY_RELATIVE_PERCENT,
     DEFAULT_LOW_STABILITY_REQUIRED_PERCENT,
+    DEFAULT_LOW_STABILITY_WINDOW_MIN,
     DEFAULT_LOW_THRESHOLD_LPH,
     DEFAULT_MANUAL_MAX_FLOW_LPH,
     DEFAULT_PIPE_DIAMETER_MM,
@@ -128,8 +133,6 @@ from .const import (
     RECIPIENT_SESSION_USER_ID,
     RECIPIENT_TOKEN,
     RECIPIENT_TRACKER_ENTITY,
-    RECIPIENT_TRUSTED_STATIONARY,
-    DetectorKind,
 )
 from .low_flow_options import low_stability_minutes
 from .mqtt_provenance import original_time_missing
@@ -145,6 +148,9 @@ SOURCE_DEVICE = "device"
 NO_TOTAL = "__none__"
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def _number(minimum: float, maximum: float, step: float, unit: str):
     return NumberSelector(
         NumberSelectorConfig(
@@ -155,6 +161,123 @@ def _number(minimum: float, maximum: float, step: float, unit: str):
             mode=NumberSelectorMode.BOX,
         )
     )
+
+
+# Expert settings by form section: key, default, selector.
+EXPERT_SECTIONS: dict[str, tuple[tuple[str, Any, Any], ...]] = {
+    "slow_leak": (
+        (CONF_SLOW_THRESHOLD_LPH, DEFAULT_SLOW_THRESHOLD_LPH, _number(1, 500, 1, "l/h")),
+        (CONF_SLOW_DETECTION_MIN, DEFAULT_SLOW_DETECTION_MIN, _number(1, 1440, 1, "min")),
+        (CONF_SLOW_RESET_MIN, DEFAULT_SLOW_RESET_MIN, _number(1, 180, 1, "min")),
+    ),
+    "low_flow": (
+        (CONF_LOW_THRESHOLD_LPH, DEFAULT_LOW_THRESHOLD_LPH, _number(1, 5000, 1, "l/h")),
+        (CONF_LOW_DETECTION_MIN, DEFAULT_LOW_DETECTION_MIN, _number(1, 1440, 1, "min")),
+        (CONF_LOW_QUIET_LPH, DEFAULT_LOW_QUIET_LPH, _number(1, 1000, 1, "l/h")),
+        (CONF_LOW_RESET_MIN, DEFAULT_LOW_RESET_MIN, _number(1, 180, 1, "min")),
+        (CONF_LOW_STABILITY_ENABLED, DEFAULT_LOW_STABILITY_ENABLED, BooleanSelector()),
+        (
+            CONF_LOW_STABILITY_EARLY_MIN,
+            DEFAULT_LOW_STABILITY_EARLY_MIN,
+            _number(0.1, 1440, 0.1, "min"),
+        ),
+        (
+            CONF_LOW_STABILITY_WINDOW_MIN,
+            DEFAULT_LOW_STABILITY_WINDOW_MIN,
+            _number(0.1, 1440, 0.1, "min"),
+        ),
+        (
+            CONF_LOW_STABILITY_RELATIVE_PERCENT,
+            DEFAULT_LOW_STABILITY_RELATIVE_PERCENT,
+            _number(0.1, 100, 0.1, "%"),
+        ),
+        (
+            CONF_LOW_STABILITY_ABSOLUTE_LPH,
+            DEFAULT_LOW_STABILITY_ABSOLUTE_LPH,
+            _number(0.1, 5000, 0.1, "l/h"),
+        ),
+        (
+            CONF_LOW_STABILITY_REQUIRED_PERCENT,
+            DEFAULT_LOW_STABILITY_REQUIRED_PERCENT,
+            _number(0.1, 100, 0.1, "%"),
+        ),
+    ),
+    "high_flow": (
+        (CONF_HIGH_THRESHOLD_LPH, DEFAULT_HIGH_THRESHOLD_LPH, _number(1, 10000, 10, "l/h")),
+        (CONF_HIGH_DETECTION_MIN, DEFAULT_HIGH_DETECTION_MIN, _number(1, 1440, 1, "min")),
+        (CONF_HIGH_VOLUME_L, DEFAULT_HIGH_VOLUME_L, _number(1, 50000, 10, "L")),
+        (CONF_HIGH_QUIET_LPH, DEFAULT_HIGH_QUIET_LPH, _number(1, 5000, 1, "l/h")),
+        (CONF_HIGH_RESET_MIN, DEFAULT_HIGH_RESET_MIN, _number(1, 180, 1, "min")),
+    ),
+    "burst_leak": (
+        (CONF_BURST_THRESHOLD_LPH, DEFAULT_BURST_THRESHOLD_LPH, _number(100, 50000, 10, "l/h")),
+        (CONF_BURST_DETECTION_SEC, DEFAULT_BURST_DETECTION_SEC, _number(1, 600, 1, "s")),
+        (CONF_BURST_RESET_LPH, DEFAULT_BURST_RESET_LPH, _number(1, 10000, 1, "l/h")),
+        (CONF_BURST_RESET_SEC, DEFAULT_BURST_RESET_SEC, _number(1, 1800, 1, "s")),
+        (
+            CONF_BURST_RATE_RISE_LPH_10S,
+            DEFAULT_BURST_RATE_RISE_LPH_10S,
+            _number(100, 20000, 100, "l/h / 10 s"),
+        ),
+        (CONF_BURST_RATE_CONFIRM_SEC, DEFAULT_BURST_RATE_CONFIRM_SEC, _number(1, 60, 1, "s")),
+    ),
+    "shutoff": (
+        (CONF_SHUTOFF_SLOW, DEFAULT_SHUTOFF_SLOW, BooleanSelector()),
+        (CONF_SHUTOFF_LOW, DEFAULT_SHUTOFF_LOW, BooleanSelector()),
+        (CONF_SHUTOFF_HIGH, DEFAULT_SHUTOFF_HIGH, BooleanSelector()),
+        (CONF_SHUTOFF_BURST, DEFAULT_SHUTOFF_BURST, BooleanSelector()),
+    ),
+    "learning": (
+        (CONF_LEARNING_WINDOW_DAYS, DEFAULT_LEARNING_WINDOW_DAYS, _number(7, 90, 1, "d")),
+        (CONF_MANUAL_MAX_FLOW_LPH, DEFAULT_MANUAL_MAX_FLOW_LPH, _number(0, 50000, 10, "l/h")),
+        (
+            CONF_BURST_LEARNED_MULTIPLIER,
+            DEFAULT_BURST_LEARNED_MULTIPLIER,
+            _number(1.1, 5.0, 0.05, "×"),
+        ),
+        (
+            CONF_HYDRAULIC_BURST_FRACTION,
+            DEFAULT_HYDRAULIC_BURST_FRACTION,
+            _number(0.2, 1.0, 0.05, "×"),
+        ),
+        (CONF_PIPE_DIAMETER_MM, DEFAULT_PIPE_DIAMETER_MM, _number(10, 100, 1, "mm")),
+        (CONF_STATIC_PRESSURE_BAR, DEFAULT_STATIC_PRESSURE_BAR, _number(0.5, 12, 0.1, "bar")),
+    ),
+    "other": (
+        (CONF_BYPASS_DEFAULT_MIN, DEFAULT_BYPASS_DEFAULT_MIN, _number(1, 1440, 1, "min")),
+        (CONF_SOURCE_MAX_AGE_SEC, DEFAULT_SOURCE_MAX_AGE_SEC, _number(0, 3600, 1, "s")),
+    ),
+}
+# Hardly anyone needs these. They keep working and appear once a value differs.
+EXPERT_FINE_TUNING = {
+    CONF_LOW_STABILITY_EARLY_MIN,
+    CONF_LOW_STABILITY_WINDOW_MIN,
+    CONF_LOW_STABILITY_RELATIVE_PERCENT,
+    CONF_LOW_STABILITY_ABSOLUTE_LPH,
+    CONF_LOW_STABILITY_REQUIRED_PERCENT,
+    CONF_BURST_RATE_RISE_LPH_10S,
+    CONF_BURST_RATE_CONFIRM_SEC,
+    CONF_BURST_LEARNED_MULTIPLIER,
+    CONF_HYDRAULIC_BURST_FRACTION,
+    CONF_PIPE_DIAMETER_MM,
+    CONF_STATIC_PRESSURE_BAR,
+}
+
+
+def _hidden_expert_keys(options: Mapping[str, Any]) -> set[str]:
+    """Return fine-tuning settings that this installation has not changed."""
+    defaults = {key: default for fields in EXPERT_SECTIONS.values() for key, default, _ in fields}
+    # Missing stability times follow the Low Flow detection time, the window the early time.
+    without_window = {k: v for k, v in options.items() if k != CONF_LOW_STABILITY_WINDOW_MIN}
+    without_times = {k: v for k, v in without_window.items() if k != CONF_LOW_STABILITY_EARLY_MIN}
+    defaults[CONF_LOW_STABILITY_EARLY_MIN] = low_stability_minutes(without_times)[0]
+    defaults[CONF_LOW_STABILITY_WINDOW_MIN] = low_stability_minutes(without_window)[1]
+    hidden = {
+        key for key in EXPERT_FINE_TUNING if options.get(key, defaults[key]) == defaults[key]
+    }
+    if CONF_LOW_STABILITY_EARLY_MIN not in hidden:
+        hidden.discard(CONF_LOW_STABILITY_WINDOW_MIN)  # Its valid range depends on the early time.
+    return hidden
 
 
 # Form field of the dashboard pairing select. Its values are encoded:
@@ -240,6 +363,71 @@ def _validate_source_entities(hass, flow_entity, total_entity):
     return errors
 
 
+def _source_schema(data: Mapping[str, Any]) -> probatio.Schema:
+    """Form for both measurement sources, prefilled from existing entry data."""
+    sensor = EntitySelector(EntitySelectorConfig(domain="sensor", multiple=False))
+    return probatio.Schema(
+        {
+            probatio.Required(
+                CONF_FLOW_ENTITY, default=data.get(CONF_FLOW_ENTITY, probatio.UNDEFINED)
+            ): sensor,
+            probatio.Optional(CONF_TOTAL_ENTITY, default=data.get(CONF_TOTAL_ENTITY)): sensor,
+        }
+    )
+
+
+def _with_sources(
+    data: Mapping[str, Any], flow_entity: str, total_entity: str | None
+) -> dict[str, Any]:
+    """Entry data with other sources; the device chosen during setup no longer applies."""
+    dropped = (CONF_FLOW_ENTITY, CONF_TOTAL_ENTITY, CONF_SOURCE_DEVICE)
+    result = {key: value for key, value in data.items() if key not in dropped}
+    result[CONF_FLOW_ENTITY] = flow_entity
+    if total_entity:
+        result[CONF_TOTAL_ENTITY] = total_entity
+    return result
+
+
+def _identity(current: dict[str, Any] | None) -> dict[str, str]:
+    """Keep id and token of an existing recipient, create both for a new one."""
+    if current is None:
+        return {RECIPIENT_ID: uuid4().hex[:10], RECIPIENT_TOKEN: token_urlsafe(12)}
+    return {key: str(current[key]) for key in (RECIPIENT_ID, RECIPIENT_TOKEN)}
+
+
+def _mobile_recipient(
+    name: str, user_input: dict[str, Any], current: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Stored form of a Companion recipient without its dashboard pairing."""
+    return {
+        **_identity(current),
+        RECIPIENT_NAME: name,
+        RECIPIENT_NOTIFY_SERVICE: str(user_input[RECIPIENT_NOTIFY_SERVICE]),
+        RECIPIENT_TRACKER_ENTITY: str(user_input[RECIPIENT_TRACKER_ENTITY]),
+        RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
+        RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
+        RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
+            RECIPIENT_ALLOW_EXTERNAL_RESET,
+            (current or {}).get(RECIPIENT_ALLOW_EXTERNAL_RESET, False),
+        )
+        is True,
+        RECIPIENT_ALLOW_GLOBAL_ACK: bool(user_input[RECIPIENT_ALLOW_GLOBAL_ACK]),
+    }
+
+
+def _display_recipient(
+    name: str, user_input: dict[str, Any], current: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Stored form of a wall display without its pairing."""
+    return {
+        **_identity(current),
+        RECIPIENT_KIND: RECIPIENT_KIND_DISPLAY,
+        RECIPIENT_NAME: name,
+        RECIPIENT_ALLOW_GLOBAL_ACK: user_input.get(RECIPIENT_ALLOW_GLOBAL_ACK) is True,
+        RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(RECIPIENT_ALLOW_EXTERNAL_RESET) is True,
+    }
+
+
 class _NavigationSchema(probatio.Schema):
     """Back navigation also accepts unfinished or invalid form contents."""
 
@@ -310,9 +498,19 @@ class _NavigationForms:
             errors[CONF_FLOW_ENTITY] = "mqtt_timestamp_missing"
         return errors
 
-    def _navigation_error(self, step_id, user_input):
-        if user_input is None or user_input.get("go_back"):
+    def _mobile_notify_services(self) -> list[str]:
+        """Return currently registered Companion mobile notification services."""
+        services = self.hass.services.async_services().get("notify", {})
+        return sorted(
+            f"notify.{service}" for service in services if service.startswith("mobile_app_")
+        )
+
+    async def _leave_form(self, step_id: str, user_input) -> ConfigFlowResult | None:
+        """Return the parent step, or the form again if required fields are missing."""
+        if user_input is None:
             return None
+        if user_input.get("go_back"):
+            return await getattr(self, f"async_step_{self._form_parents[step_id]}")()
         required, form = self._navigation_forms.get(step_id, (set(), None))
         if required - user_input.keys():
             return {**form, "errors": {"base": "required_fields_missing"}}
@@ -365,10 +563,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Select source entities directly."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_user()
-        if error := self._navigation_error("entities", user_input):
-            return error
+        if left := await self._leave_form("entities", user_input):
+            return left
         errors: dict[str, str] = {}
         if user_input is not None:
             flow_entity = user_input[CONF_FLOW_ENTITY]
@@ -379,25 +575,14 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="entities",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_FLOW_ENTITY): EntitySelector(
-                        EntitySelectorConfig(domain="sensor", multiple=False)
-                    ),
-                    probatio.Optional(CONF_TOTAL_ENTITY): EntitySelector(
-                        EntitySelectorConfig(domain="sensor", multiple=False)
-                    ),
-                }
-            ),
+            data_schema=_source_schema({}),
             errors=errors,
         )
 
     async def async_step_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Select a HA device and discover compatible source entities on it."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_user()
-        if error := self._navigation_error("device", user_input):
-            return error
+        if left := await self._leave_form("device", user_input):
+            return left
         if user_input is not None:
             self._source_device = user_input[CONF_SOURCE_DEVICE]
             return await self.async_step_device_entities()
@@ -413,10 +598,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm compatible sensors discovered on the selected device."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_device()
-        if error := self._navigation_error("device_entities", user_input):
-            return error
+        if left := await self._leave_form("device_entities", user_input):
+            return left
         if self._source_device is None:
             return await self.async_step_device()
 
@@ -435,20 +618,10 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
                     flow_entity, total_entity, self._source_device
                 )
 
-        flow_options = [
-            SelectOptionDict(
-                value=entity_id,
-                label=self._entity_label(entity_id),
-            )
-            for entity_id in flow_candidates
-        ]
-        total_options = [
-            SelectOptionDict(
-                value=entity_id,
-                label=self._entity_label(entity_id),
-            )
-            for entity_id in total_candidates
-        ]
+        flow_options, total_options = (
+            [SelectOptionDict(value=entity, label=self._entity_label(entity)) for entity in found]
+            for found in (flow_candidates, total_candidates)
+        )
 
         schema: dict[Any, Any] = {
             probatio.Required(
@@ -534,10 +707,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add one Companion recipient during initial setup."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("add_initial_recipient", user_input):
-            return error
+        if left := await self._leave_form("add_initial_recipient", user_input):
+            return left
         notify_services = self._mobile_notify_services()
         if not notify_services:
             return await self.async_step_notifications()
@@ -554,25 +725,7 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
             ):
                 errors["base"] = "recipient_notify_service_exists"
             else:
-                self._initial_recipients.append(
-                    {
-                        RECIPIENT_ID: uuid4().hex[:10],
-                        RECIPIENT_NAME: name,
-                        RECIPIENT_NOTIFY_SERVICE: notify_service,
-                        RECIPIENT_TRACKER_ENTITY: str(user_input[RECIPIENT_TRACKER_ENTITY]),
-                        RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
-                        RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
-                        RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
-                            RECIPIENT_ALLOW_EXTERNAL_RESET, False
-                        )
-                        is True,
-                        RECIPIENT_ALLOW_GLOBAL_ACK: bool(user_input[RECIPIENT_ALLOW_GLOBAL_ACK]),
-                        RECIPIENT_TRUSTED_STATIONARY: bool(
-                            user_input[RECIPIENT_TRUSTED_STATIONARY]
-                        ),
-                        RECIPIENT_TOKEN: token_urlsafe(12),
-                    }
-                )
+                self._initial_recipients.append(_mobile_recipient(name, user_input))
                 return await self.async_step_notifications()
 
         return self.async_show_form(
@@ -583,10 +736,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_add_initial_external_sensor(self, user_input=None):
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("add_initial_external_sensor", user_input):
-            return error
+        if left := await self._leave_form("add_initial_external_sensor", user_input):
+            return left
         errors = {}
         if user_input is not None:
             entity_id = user_input["entity_id"]
@@ -644,10 +795,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Allow source sensors to be changed after setup."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_reconfigure_menu()
-        if error := self._navigation_error("reconfigure", user_input):
-            return error
+        if left := await self._leave_form("reconfigure", user_input):
+            return left
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -661,13 +810,7 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
                         and current.data.get(CONF_FLOW_ENTITY) == flow_entity
                     ):
                         return self.async_abort(reason="already_configured")
-                data = dict(entry.data)
-                data[CONF_FLOW_ENTITY] = flow_entity
-                if total_entity:
-                    data[CONF_TOTAL_ENTITY] = total_entity
-                else:
-                    data.pop(CONF_TOTAL_ENTITY, None)
-                data.pop(CONF_SOURCE_DEVICE, None)
+                data = _with_sources(entry.data, flow_entity, total_entity)
                 manager = self.hass.data.get(DOMAIN, {}).get(entry.entry_id)
                 if manager:
                     await manager.async_update_sources(data)
@@ -675,26 +818,8 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(
-                        CONF_FLOW_ENTITY,
-                        default=entry.data[CONF_FLOW_ENTITY],
-                    ): EntitySelector(EntitySelectorConfig(domain="sensor", multiple=False)),
-                    probatio.Optional(
-                        CONF_TOTAL_ENTITY,
-                        default=entry.data.get(CONF_TOTAL_ENTITY),
-                    ): EntitySelector(EntitySelectorConfig(domain="sensor", multiple=False)),
-                }
-            ),
+            data_schema=_source_schema(entry.data),
             errors=errors,
-        )
-
-    def _mobile_notify_services(self) -> list[str]:
-        """Return currently registered Companion mobile notification services."""
-        services = self.hass.services.async_services().get("notify", {})
-        return sorted(
-            f"notify.{service}" for service in services if service.startswith("mobile_app_")
         )
 
     @staticmethod
@@ -743,10 +868,6 @@ class WaterLeakConfigFlow(_NavigationForms, ConfigFlow, domain=DOMAIN):
             probatio.Optional(
                 RECIPIENT_ALLOW_EXTERNAL_RESET,
                 default=current.get(RECIPIENT_ALLOW_EXTERNAL_RESET) is True,
-            ): BooleanSelector(),
-            probatio.Required(
-                RECIPIENT_TRUSTED_STATIONARY,
-                default=bool(current.get(RECIPIENT_TRUSTED_STATIONARY, False)),
             ): BooleanSelector(),
         }
         tracker_default = current.get(RECIPIENT_TRACKER_ENTITY)
@@ -805,7 +926,6 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         "edit_external_sensor": "external_sensors",
         "edit_external_sensor_details": "edit_external_sensor",
         "remove_external_sensor": "external_sensors",
-        "acknowledgements": "init",
     }
 
     def __init__(self) -> None:
@@ -822,84 +942,16 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
                 "sources",
                 "external_sensors",
                 "notifications",
-                "acknowledgements",
                 "expert",
             ],
-        )
-
-    async def async_step_acknowledgements(self, user_input=None):
-        """Admin Configure UI acknowledges an exact event as an authorized recipient."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_init()
-        if error := self._navigation_error("acknowledgements", user_input):
-            return error
-        manager = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
-        errors = {}
-        if manager is not None and user_input is not None:
-            raw = next(
-                (
-                    item
-                    for item in self._raw_recipients()
-                    if item.get(RECIPIENT_ID) == user_input["recipient_id"]
-                    and not _is_display(item)
-                ),
-                None,
-            )
-            try:
-                accepted = raw is not None and await manager.async_acknowledge_event(
-                    user_input["event_id"], user_input["recipient_id"], raw.get(RECIPIENT_TOKEN)
-                )
-            except Exception:
-                errors["base"] = "acknowledgement_persistence_failed"
-            else:
-                if accepted:
-                    return await self.async_step_init()
-                errors["base"] = "acknowledgement_rejected"
-        events = manager.active_events() if manager is not None else {}
-        choices = []
-        for event_id, kind in events.items():
-            name = (
-                kind.value.replace("_", " ").title()
-                if isinstance(kind, DetectorKind)
-                else kind.name
-            )
-            state = manager.notifications.state_for(event_id)
-            marker = "✓" if state and state.globally_acknowledged else "—"
-            choices.append(
-                SelectOptionDict(value=event_id, label=f"{name} · {event_id} · {marker}")
-            )
-        return self.async_show_form(
-            step_id="acknowledgements",
-            errors=errors,
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required("event_id"): SelectSelector(
-                        SelectSelectorConfig(options=choices)
-                    ),
-                    probatio.Required("recipient_id"): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[
-                                SelectOptionDict(
-                                    value=raw[RECIPIENT_ID],
-                                    label=str(raw.get(RECIPIENT_NAME, raw[RECIPIENT_ID])),
-                                )
-                                for raw in self._raw_recipients()
-                                if raw.get(RECIPIENT_ID) and not _is_display(raw)
-                            ]
-                        )
-                    ),
-                }
-            ),
         )
 
     async def async_step_sources(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit measurement sources from the normal Configure dialog."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_init()
-        if error := self._navigation_error("sources", user_input):
-            return error
+        if left := await self._leave_form("sources", user_input):
+            return left
         errors: dict[str, str] = {}
         entry = self.config_entry
 
@@ -918,13 +970,7 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
                         break
 
             if not errors:
-                data = dict(entry.data)
-                data[CONF_FLOW_ENTITY] = flow_entity
-                if total_entity:
-                    data[CONF_TOTAL_ENTITY] = total_entity
-                else:
-                    data.pop(CONF_TOTAL_ENTITY, None)
-                data.pop(CONF_SOURCE_DEVICE, None)
+                data = _with_sources(entry.data, flow_entity, total_entity)
                 manager = self.hass.data.get(DOMAIN, {}).get(entry.entry_id)
                 changed = (
                     await manager.async_update_sources(data)
@@ -938,18 +984,7 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         return self.async_show_form(
             step_id="sources",
             last_step=False,
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(
-                        CONF_FLOW_ENTITY,
-                        default=entry.data[CONF_FLOW_ENTITY],
-                    ): EntitySelector(EntitySelectorConfig(domain="sensor", multiple=False)),
-                    probatio.Optional(
-                        CONF_TOTAL_ENTITY,
-                        default=entry.data.get(CONF_TOTAL_ENTITY),
-                    ): EntitySelector(EntitySelectorConfig(domain="sensor", multiple=False)),
-                }
-            ),
+            data_schema=_source_schema(entry.data),
             errors=errors,
         )
 
@@ -1028,7 +1063,18 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             }
         )
 
-    async def _save_external_sources(self, sources):
+    async def _save_external_sources(self, sources) -> dict[str, str]:
+        """Save external sensors; return form errors if that is not possible."""
+        try:
+            await self._checked_save_external_sources(sources)
+        except ValueError as err:
+            return {"base": str(err)}
+        except Exception:
+            _LOGGER.exception("External leak sensors could not be saved")
+            return {"base": "external_persistence_failed"}
+        return {}
+
+    async def _checked_save_external_sources(self, sources) -> None:
         registry = er.async_get(self.hass)
         seen = set()
         for item in sources:
@@ -1050,22 +1096,15 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         await self._persist_options({**self.config_entry.options, CONF_EXTERNAL_SENSORS: sources})
 
     async def async_step_add_external_sensor(self, user_input=None):
-        if user_input and user_input.get("go_back"):
-            return await self.async_step_external_sensors()
-        if error := self._navigation_error("add_external_sensor", user_input):
-            return error
+        if left := await self._leave_form("add_external_sensor", user_input):
+            return left
         errors = {}
         if user_input is not None:
             record = {key: value for key, value in user_input.items() if key != "go_back"}
-            try:
-                await self._save_external_sources(
-                    [*self._external_sources(), {**record, "id": uuid4().hex}]
-                )
-            except ValueError as err:
-                errors["base"] = str(err)
-            except Exception:
-                errors["base"] = "external_persistence_failed"
-            else:
+            errors = await self._save_external_sources(
+                [*self._external_sources(), {**record, "id": uuid4().hex}]
+            )
+            if not errors:
                 return await self.async_step_external_sensors()
         return self.async_show_form(
             step_id="add_external_sensor",
@@ -1091,10 +1130,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         )
 
     async def async_step_edit_external_sensor(self, user_input=None):
-        if user_input and user_input.get("go_back"):
-            return await self.async_step_external_sensors()
-        if error := self._navigation_error("edit_external_sensor", user_input):
-            return error
+        if left := await self._leave_form("edit_external_sensor", user_input):
+            return left
         if user_input is not None:
             self._editing_external_id = user_input["id"]
             return await self.async_step_edit_external_sensor_details()
@@ -1103,10 +1140,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         )
 
     async def async_step_edit_external_sensor_details(self, user_input=None):
-        if user_input and user_input.get("go_back"):
-            return await self.async_step_edit_external_sensor()
-        if error := self._navigation_error("edit_external_sensor_details", user_input):
-            return error
+        if left := await self._leave_form("edit_external_sensor_details", user_input):
+            return left
         current = next(
             (
                 item
@@ -1124,13 +1159,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
                 {**record, "id": current["id"]} if item["id"] == current["id"] else item
                 for item in self._external_sources()
             ]
-            try:
-                await self._save_external_sources(records)
-            except ValueError as err:
-                errors["base"] = str(err)
-            except Exception:
-                errors["base"] = "external_persistence_failed"
-            else:
+            errors = await self._save_external_sources(records)
+            if not errors:
                 return await self.async_step_external_sensors()
         return self.async_show_form(
             step_id="edit_external_sensor_details",
@@ -1139,21 +1169,14 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         )
 
     async def async_step_remove_external_sensor(self, user_input=None):
-        if user_input and user_input.get("go_back"):
-            return await self.async_step_external_sensors()
-        if error := self._navigation_error("remove_external_sensor", user_input):
-            return error
+        if left := await self._leave_form("remove_external_sensor", user_input):
+            return left
         errors = {}
         if user_input is not None:
-            try:
-                await self._save_external_sources(
-                    [item for item in self._external_sources() if item["id"] != user_input["id"]]
-                )
-            except ValueError as err:
-                errors["base"] = str(err)
-            except Exception:
-                errors["base"] = "external_persistence_failed"
-            else:
+            errors = await self._save_external_sources(
+                [item for item in self._external_sources() if item["id"] != user_input["id"]]
+            )
+            if not errors:
                 return await self.async_step_external_sensors()
         return self.async_show_form(
             step_id="remove_external_sensor",
@@ -1163,269 +1186,49 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
 
     async def async_step_expert(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Edit expert detector settings."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_init()
-        if error := self._navigation_error("expert", user_input):
-            return error
+        if left := await self._leave_form("expert", user_input):
+            return left
         errors: dict[str, str] = {}
+        options = self.config_entry.options
+        hidden = _hidden_expert_keys(options)
         if user_input is not None:
-            errors = self._validate_expert_options(user_input)
+            user_input = {
+                key: value for fields in user_input.values() for key, value in fields.items()
+            }
+            updated = {**options, **user_input}
+            for key in hidden & {CONF_LOW_STABILITY_EARLY_MIN, CONF_LOW_STABILITY_WINDOW_MIN}:
+                updated.pop(key, None)  # Unseen times follow the Low Flow detection time.
+            errors = self._validate_expert_options(updated)
             if not errors:
-                updated = dict(self.config_entry.options)
-                updated.update(user_input)
                 if CONF_SOURCE_MAX_AGE_SEC in user_input:
                     updated[CONF_SOURCE_GAP_EXPLICIT] = True
                 await self._persist_options(updated)
                 return await self.async_step_init()
 
-        options = self.config_entry.options
-        values = user_input if user_input is not None else options
-        early_minutes, window_minutes = low_stability_minutes(values)
+        # Fine-tuning stays hidden unless this installation uses other values.
+        shown = {**options, **(user_input or {})}
+        early_minutes, window_minutes = low_stability_minutes(shown)
+        shown[CONF_LOW_STABILITY_EARLY_MIN] = early_minutes
+        shown[CONF_LOW_STABILITY_WINDOW_MIN] = window_minutes
+        if (
+            user_input is None
+            and shown.get(CONF_SOURCE_MAX_AGE_SEC) == 30
+            and not options.get(CONF_SOURCE_GAP_EXPLICIT)
+        ):
+            del shown[CONF_SOURCE_MAX_AGE_SEC]  # Automatic value of an old version.
         schema = probatio.Schema(
             {
-                probatio.Optional(
-                    CONF_SOURCE_MAX_AGE_SEC,
-                    default=(
-                        DEFAULT_SOURCE_MAX_AGE_SEC
-                        if user_input is None
-                        and values.get(CONF_SOURCE_MAX_AGE_SEC) == 30
-                        and not options.get(CONF_SOURCE_GAP_EXPLICIT)
-                        else values.get(CONF_SOURCE_MAX_AGE_SEC, DEFAULT_SOURCE_MAX_AGE_SEC)
+                probatio.Required(name): section(
+                    probatio.Schema(
+                        {
+                            probatio.Optional(key, default=shown.get(key, default)): selector
+                            for key, default, selector in fields
+                            if key not in hidden
+                        }
                     ),
-                ): _number(0, 3600, 1, "s"),
-                probatio.Required(
-                    CONF_SLOW_THRESHOLD_LPH,
-                    default=values.get(
-                        CONF_SLOW_THRESHOLD_LPH,
-                        DEFAULT_SLOW_THRESHOLD_LPH,
-                    ),
-                ): _number(1, 500, 1, "l/h"),
-                probatio.Required(
-                    CONF_SLOW_DETECTION_MIN,
-                    default=values.get(
-                        CONF_SLOW_DETECTION_MIN,
-                        DEFAULT_SLOW_DETECTION_MIN,
-                    ),
-                ): _number(1, 1440, 1, "min"),
-                probatio.Required(
-                    CONF_SLOW_RESET_MIN,
-                    default=values.get(
-                        CONF_SLOW_RESET_MIN,
-                        DEFAULT_SLOW_RESET_MIN,
-                    ),
-                ): _number(1, 180, 1, "min"),
-                probatio.Required(
-                    CONF_LOW_THRESHOLD_LPH,
-                    default=values.get(
-                        CONF_LOW_THRESHOLD_LPH,
-                        DEFAULT_LOW_THRESHOLD_LPH,
-                    ),
-                ): _number(1, 5000, 1, "l/h"),
-                probatio.Required(
-                    CONF_LOW_DETECTION_MIN,
-                    default=values.get(
-                        CONF_LOW_DETECTION_MIN,
-                        DEFAULT_LOW_DETECTION_MIN,
-                    ),
-                ): _number(1, 1440, 1, "min"),
-                probatio.Required(
-                    CONF_LOW_QUIET_LPH,
-                    default=values.get(
-                        CONF_LOW_QUIET_LPH,
-                        DEFAULT_LOW_QUIET_LPH,
-                    ),
-                ): _number(1, 1000, 1, "l/h"),
-                probatio.Required(
-                    CONF_LOW_RESET_MIN,
-                    default=values.get(
-                        CONF_LOW_RESET_MIN,
-                        DEFAULT_LOW_RESET_MIN,
-                    ),
-                ): _number(1, 180, 1, "min"),
-                probatio.Required(
-                    CONF_LOW_STABILITY_ENABLED,
-                    default=values.get(CONF_LOW_STABILITY_ENABLED, DEFAULT_LOW_STABILITY_ENABLED),
-                ): BooleanSelector(),
-                probatio.Required(
-                    CONF_LOW_STABILITY_EARLY_MIN,
-                    default=early_minutes,
-                ): _number(0.1, 1440, 0.1, "min"),
-                probatio.Required(
-                    CONF_LOW_STABILITY_WINDOW_MIN,
-                    default=window_minutes,
-                ): _number(0.1, 1440, 0.1, "min"),
-                probatio.Required(
-                    CONF_LOW_STABILITY_RELATIVE_PERCENT,
-                    default=values.get(
-                        CONF_LOW_STABILITY_RELATIVE_PERCENT, DEFAULT_LOW_STABILITY_RELATIVE_PERCENT
-                    ),
-                ): _number(0.1, 100, 0.1, "%"),
-                probatio.Required(
-                    CONF_LOW_STABILITY_ABSOLUTE_LPH,
-                    default=values.get(
-                        CONF_LOW_STABILITY_ABSOLUTE_LPH, DEFAULT_LOW_STABILITY_ABSOLUTE_LPH
-                    ),
-                ): _number(0.1, 5000, 0.1, "l/h"),
-                probatio.Required(
-                    CONF_LOW_STABILITY_REQUIRED_PERCENT,
-                    default=values.get(
-                        CONF_LOW_STABILITY_REQUIRED_PERCENT, DEFAULT_LOW_STABILITY_REQUIRED_PERCENT
-                    ),
-                ): _number(0.1, 100, 0.1, "%"),
-                probatio.Required(
-                    CONF_HIGH_THRESHOLD_LPH,
-                    default=values.get(
-                        CONF_HIGH_THRESHOLD_LPH,
-                        DEFAULT_HIGH_THRESHOLD_LPH,
-                    ),
-                ): _number(1, 10000, 10, "l/h"),
-                probatio.Required(
-                    CONF_HIGH_DETECTION_MIN,
-                    default=values.get(
-                        CONF_HIGH_DETECTION_MIN,
-                        DEFAULT_HIGH_DETECTION_MIN,
-                    ),
-                ): _number(1, 1440, 1, "min"),
-                probatio.Required(
-                    CONF_HIGH_VOLUME_L,
-                    default=values.get(
-                        CONF_HIGH_VOLUME_L,
-                        DEFAULT_HIGH_VOLUME_L,
-                    ),
-                ): _number(1, 50000, 10, "L"),
-                probatio.Required(
-                    CONF_HIGH_QUIET_LPH,
-                    default=values.get(
-                        CONF_HIGH_QUIET_LPH,
-                        DEFAULT_HIGH_QUIET_LPH,
-                    ),
-                ): _number(1, 5000, 1, "l/h"),
-                probatio.Required(
-                    CONF_HIGH_RESET_MIN,
-                    default=values.get(
-                        CONF_HIGH_RESET_MIN,
-                        DEFAULT_HIGH_RESET_MIN,
-                    ),
-                ): _number(1, 180, 1, "min"),
-                probatio.Required(
-                    CONF_BURST_THRESHOLD_LPH,
-                    default=values.get(
-                        CONF_BURST_THRESHOLD_LPH,
-                        DEFAULT_BURST_THRESHOLD_LPH,
-                    ),
-                ): _number(100, 50000, 10, "l/h"),
-                probatio.Required(
-                    CONF_BURST_DETECTION_SEC,
-                    default=values.get(
-                        CONF_BURST_DETECTION_SEC,
-                        DEFAULT_BURST_DETECTION_SEC,
-                    ),
-                ): _number(1, 600, 1, "s"),
-                probatio.Required(
-                    CONF_BURST_RESET_LPH,
-                    default=values.get(
-                        CONF_BURST_RESET_LPH,
-                        DEFAULT_BURST_RESET_LPH,
-                    ),
-                ): _number(1, 10000, 1, "l/h"),
-                probatio.Required(
-                    CONF_BURST_RESET_SEC,
-                    default=values.get(
-                        CONF_BURST_RESET_SEC,
-                        DEFAULT_BURST_RESET_SEC,
-                    ),
-                ): _number(1, 1800, 1, "s"),
-                probatio.Required(
-                    CONF_BYPASS_DEFAULT_MIN,
-                    default=values.get(
-                        CONF_BYPASS_DEFAULT_MIN,
-                        DEFAULT_BYPASS_DEFAULT_MIN,
-                    ),
-                ): _number(1, 1440, 1, "min"),
-                probatio.Required(
-                    CONF_LEARNING_WINDOW_DAYS,
-                    default=values.get(
-                        CONF_LEARNING_WINDOW_DAYS,
-                        DEFAULT_LEARNING_WINDOW_DAYS,
-                    ),
-                ): _number(7, 90, 1, "d"),
-                probatio.Required(
-                    CONF_MANUAL_MAX_FLOW_LPH,
-                    default=values.get(
-                        CONF_MANUAL_MAX_FLOW_LPH,
-                        DEFAULT_MANUAL_MAX_FLOW_LPH,
-                    ),
-                ): _number(0, 50000, 10, "l/h"),
-                probatio.Required(
-                    CONF_PIPE_DIAMETER_MM,
-                    default=values.get(
-                        CONF_PIPE_DIAMETER_MM,
-                        DEFAULT_PIPE_DIAMETER_MM,
-                    ),
-                ): _number(10, 100, 1, "mm"),
-                probatio.Required(
-                    CONF_STATIC_PRESSURE_BAR,
-                    default=values.get(
-                        CONF_STATIC_PRESSURE_BAR,
-                        DEFAULT_STATIC_PRESSURE_BAR,
-                    ),
-                ): _number(0.5, 12, 0.1, "bar"),
-                probatio.Required(
-                    CONF_BURST_LEARNED_MULTIPLIER,
-                    default=values.get(
-                        CONF_BURST_LEARNED_MULTIPLIER,
-                        DEFAULT_BURST_LEARNED_MULTIPLIER,
-                    ),
-                ): _number(1.1, 5.0, 0.05, "×"),
-                probatio.Required(
-                    CONF_HYDRAULIC_BURST_FRACTION,
-                    default=values.get(
-                        CONF_HYDRAULIC_BURST_FRACTION,
-                        DEFAULT_HYDRAULIC_BURST_FRACTION,
-                    ),
-                ): _number(0.2, 1.0, 0.05, "×"),
-                probatio.Required(
-                    CONF_BURST_RATE_RISE_LPH_10S,
-                    default=values.get(
-                        CONF_BURST_RATE_RISE_LPH_10S,
-                        DEFAULT_BURST_RATE_RISE_LPH_10S,
-                    ),
-                ): _number(100, 20000, 100, "l/h / 10 s"),
-                probatio.Required(
-                    CONF_BURST_RATE_CONFIRM_SEC,
-                    default=values.get(
-                        CONF_BURST_RATE_CONFIRM_SEC,
-                        DEFAULT_BURST_RATE_CONFIRM_SEC,
-                    ),
-                ): _number(1, 60, 1, "s"),
-                probatio.Required(
-                    CONF_SHUTOFF_SLOW,
-                    default=values.get(
-                        CONF_SHUTOFF_SLOW,
-                        DEFAULT_SHUTOFF_SLOW,
-                    ),
-                ): BooleanSelector(),
-                probatio.Required(
-                    CONF_SHUTOFF_LOW,
-                    default=values.get(
-                        CONF_SHUTOFF_LOW,
-                        DEFAULT_SHUTOFF_LOW,
-                    ),
-                ): BooleanSelector(),
-                probatio.Required(
-                    CONF_SHUTOFF_HIGH,
-                    default=values.get(
-                        CONF_SHUTOFF_HIGH,
-                        DEFAULT_SHUTOFF_HIGH,
-                    ),
-                ): BooleanSelector(),
-                probatio.Required(
-                    CONF_SHUTOFF_BURST,
-                    default=values.get(
-                        CONF_SHUTOFF_BURST,
-                        DEFAULT_SHUTOFF_BURST,
-                    ),
-                ): BooleanSelector(),
+                    {"collapsed": not errors},
+                )
+                for name, fields in EXPERT_SECTIONS.items()
             }
         )
         return self.async_show_form(
@@ -1439,10 +1242,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add one Companion notification recipient."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("add_recipient", user_input):
-            return error
+        if left := await self._leave_form("add_recipient", user_input):
+            return left
         notify_services = self._mobile_notify_services()
         if not notify_services:
             return self.async_abort(reason="no_mobile_app_notify_services")
@@ -1453,7 +1254,6 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         if user_input is not None:
             name = str(user_input[RECIPIENT_NAME]).strip()
             notify_service = str(user_input[RECIPIENT_NOTIFY_SERVICE])
-            tracker_entity = str(user_input[RECIPIENT_TRACKER_ENTITY])
             session_id = user_input.get(FORM_SESSION_PAIRING)
 
             if not name:
@@ -1468,27 +1268,11 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             ):
                 errors["base"] = session_error
             else:
-                recipient = {
-                    RECIPIENT_ID: uuid4().hex[:10],
-                    RECIPIENT_NAME: name,
-                    RECIPIENT_NOTIFY_SERVICE: notify_service,
-                    RECIPIENT_TRACKER_ENTITY: tracker_entity,
-                    RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
-                    RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
-                    RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
-                        RECIPIENT_ALLOW_EXTERNAL_RESET, False
-                    )
-                    is True,
-                    RECIPIENT_ALLOW_GLOBAL_ACK: bool(user_input[RECIPIENT_ALLOW_GLOBAL_ACK]),
-                    RECIPIENT_TRUSTED_STATIONARY: bool(user_input[RECIPIENT_TRUSTED_STATIONARY]),
-                    RECIPIENT_TOKEN: token_urlsafe(12),
-                }
                 recipient = self._apply_session(
-                    recipient, str(session_id) if session_id is not None else None
+                    _mobile_recipient(name, user_input),
+                    str(session_id) if session_id is not None else None,
                 )
-                updated = dict(self.config_entry.options)
-                updated[CONF_NOTIFICATION_RECIPIENTS] = [*existing, recipient]
-                await self._persist_options(updated)
+                await self._store_recipients([*existing, recipient])
                 return await self.async_step_notifications()
 
         return self.async_show_form(
@@ -1505,41 +1289,24 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose a configured notification recipient to edit."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("edit_recipient", user_input):
-            return error
+        if left := await self._leave_form("edit_recipient", user_input):
+            return left
         recipients = self._raw_recipients()
         if not recipients:
             return self.async_abort(reason="no_recipients_configured")
 
         if user_input is not None:
             self._editing_recipient_id = str(user_input[RECIPIENT_ID])
-            editing = self._editing_recipient_id
-            chosen = next((r for r in recipients if str(r.get(RECIPIENT_ID, "")) == editing), None)
+            chosen = self._recipient_by_id(recipients, self._editing_recipient_id)
             # The kind is fixed after creation: a display has its own form.
             if _is_display(chosen):
                 return await self.async_step_edit_display_details()
             return await self.async_step_edit_recipient_details()
 
-        options = [
-            SelectOptionDict(
-                value=str(raw[RECIPIENT_ID]),
-                label=str(raw.get(RECIPIENT_NAME, raw[RECIPIENT_ID])),
-            )
-            for raw in recipients
-            if raw.get(RECIPIENT_ID)
-        ]
         return self.async_show_form(
             step_id="edit_recipient",
             last_step=False,
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(RECIPIENT_ID): SelectSelector(
-                        SelectSelectorConfig(options=options)
-                    )
-                }
-            ),
+            data_schema=self._recipient_select_schema(recipients),
             description_placeholders=_recipient_description_placeholders(recipients),
         )
 
@@ -1547,16 +1314,11 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit one Companion notification recipient."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_edit_recipient()
-        if error := self._navigation_error("edit_recipient_details", user_input):
-            return error
+        if left := await self._leave_form("edit_recipient_details", user_input):
+            return left
         recipient_id = self._editing_recipient_id
         recipients = self._raw_recipients()
-        current = next(
-            (raw for raw in recipients if str(raw.get(RECIPIENT_ID, "")) == recipient_id),
-            None,
-        )
+        current = self._recipient_by_id(recipients, recipient_id)
         if current is None:
             return self.async_abort(reason="recipient_not_found")
         if _is_display(current):
@@ -1595,35 +1357,9 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             ):
                 errors["base"] = session_error
             else:
-                replacement = {
-                    RECIPIENT_ID: str(current[RECIPIENT_ID]),
-                    RECIPIENT_NAME: name,
-                    RECIPIENT_NOTIFY_SERVICE: notify_service,
-                    RECIPIENT_TRACKER_ENTITY: str(user_input[RECIPIENT_TRACKER_ENTITY]),
-                    RECIPIENT_CRITICAL_ENABLED: bool(user_input[RECIPIENT_CRITICAL_ENABLED]),
-                    RECIPIENT_CRITICAL_EXTERNAL: _critical_external(user_input),
-                    RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
-                        RECIPIENT_ALLOW_EXTERNAL_RESET,
-                        current.get(RECIPIENT_ALLOW_EXTERNAL_RESET, False),
-                    )
-                    is True,
-                    RECIPIENT_ALLOW_GLOBAL_ACK: bool(user_input[RECIPIENT_ALLOW_GLOBAL_ACK]),
-                    RECIPIENT_TRUSTED_STATIONARY: bool(user_input[RECIPIENT_TRUSTED_STATIONARY]),
-                    RECIPIENT_TOKEN: str(current[RECIPIENT_TOKEN]),
-                }
-                # Without a changed choice an existing pairing is kept unchanged.
-                for key in (RECIPIENT_SESSION_TOKEN_ID, RECIPIENT_SESSION_USER_ID):
-                    if isinstance(current.get(key), str):
-                        replacement[key] = current[key]
-                if session_id is not None and session_id != current_pairing:
-                    replacement = self._apply_session(replacement, str(session_id))
-                updated = dict(self.config_entry.options)
-                updated[CONF_NOTIFICATION_RECIPIENTS] = [
-                    replacement if str(raw.get(RECIPIENT_ID, "")) == recipient_id else raw
-                    for raw in recipients
-                ]
-                await self._persist_options(updated)
-                self._editing_recipient_id = None
+                await self._replace_recipient(
+                    recipients, current, _mobile_recipient(name, user_input, current), session_id
+                )
                 return await self.async_step_notifications()
 
         return self.async_show_form(
@@ -1678,10 +1414,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add a stationary wall display (e.g. TouchKio): no push, always Home."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("add_display", user_input):
-            return error
+        if left := await self._leave_form("add_display", user_input):
+            return left
         existing = self._raw_recipients()
         sessions, session_options = await self._session_choices(existing, None)
         errors: dict[str, str] = {}
@@ -1701,24 +1435,8 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             ):
                 errors["base"] = session_error
             else:
-                display = self._apply_session(
-                    {
-                        RECIPIENT_ID: uuid4().hex[:10],
-                        RECIPIENT_KIND: RECIPIENT_KIND_DISPLAY,
-                        RECIPIENT_NAME: name,
-                        RECIPIENT_ALLOW_GLOBAL_ACK: user_input.get(RECIPIENT_ALLOW_GLOBAL_ACK)
-                        is True,
-                        RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(
-                            RECIPIENT_ALLOW_EXTERNAL_RESET
-                        )
-                        is True,
-                        RECIPIENT_TOKEN: token_urlsafe(12),
-                    },
-                    session_id,
-                )
-                updated = dict(self.config_entry.options)
-                updated[CONF_NOTIFICATION_RECIPIENTS] = [*existing, display]
-                await self._persist_options(updated)
+                display = self._apply_session(_display_recipient(name, user_input), session_id)
+                await self._store_recipients([*existing, display])
                 return await self.async_step_notifications()
 
         return self.async_show_form(
@@ -1738,16 +1456,11 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit a stationary display; its kind, id and token stay unchanged."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_edit_recipient()
-        if error := self._navigation_error("edit_display_details", user_input):
-            return error
+        if left := await self._leave_form("edit_display_details", user_input):
+            return left
         recipient_id = self._editing_recipient_id
         recipients = self._raw_recipients()
-        current = next(
-            (raw for raw in recipients if str(raw.get(RECIPIENT_ID, "")) == recipient_id),
-            None,
-        )
+        current = self._recipient_by_id(recipients, recipient_id)
         if current is None:
             return self.async_abort(reason="recipient_not_found")
         if not _is_display(current):
@@ -1777,27 +1490,9 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             ):
                 errors["base"] = session_error
             else:
-                replacement = {
-                    RECIPIENT_ID: str(current[RECIPIENT_ID]),
-                    RECIPIENT_KIND: RECIPIENT_KIND_DISPLAY,
-                    RECIPIENT_NAME: name,
-                    RECIPIENT_ALLOW_GLOBAL_ACK: user_input.get(RECIPIENT_ALLOW_GLOBAL_ACK) is True,
-                    RECIPIENT_ALLOW_EXTERNAL_RESET: user_input.get(RECIPIENT_ALLOW_EXTERNAL_RESET)
-                    is True,
-                    RECIPIENT_TOKEN: str(current[RECIPIENT_TOKEN]),
-                }
-                for key in (RECIPIENT_SESSION_TOKEN_ID, RECIPIENT_SESSION_USER_ID):
-                    if isinstance(current.get(key), str):
-                        replacement[key] = current[key]
-                if session_id != current_pairing:
-                    replacement = self._apply_session(replacement, session_id)
-                updated = dict(self.config_entry.options)
-                updated[CONF_NOTIFICATION_RECIPIENTS] = [
-                    replacement if str(raw.get(RECIPIENT_ID, "")) == recipient_id else raw
-                    for raw in recipients
-                ]
-                await self._persist_options(updated)
-                self._editing_recipient_id = None
+                await self._replace_recipient(
+                    recipients, current, _display_recipient(name, user_input, current), session_id
+                )
                 return await self.async_step_notifications()
 
         return self.async_show_form(
@@ -2048,23 +1743,34 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Remove one configured notification recipient."""
-        if user_input is not None and user_input.get("go_back"):
-            return await self.async_step_notifications()
-        if error := self._navigation_error("remove_recipient", user_input):
-            return error
+        if left := await self._leave_form("remove_recipient", user_input):
+            return left
         recipients = self._raw_recipients()
         if not recipients:
             return self.async_abort(reason="no_recipients_configured")
 
         if user_input is not None:
             remove_id = str(user_input[RECIPIENT_ID])
-            updated = dict(self.config_entry.options)
-            updated[CONF_NOTIFICATION_RECIPIENTS] = [
-                raw for raw in recipients if str(raw.get(RECIPIENT_ID, "")) != remove_id
-            ]
-            await self._persist_options(updated)
+            await self._store_recipients(
+                [raw for raw in recipients if str(raw.get(RECIPIENT_ID, "")) != remove_id]
+            )
             return await self.async_step_notifications()
 
+        return self.async_show_form(
+            step_id="remove_recipient",
+            last_step=False,
+            data_schema=self._recipient_select_schema(recipients),
+            description_placeholders=_recipient_description_placeholders(recipients),
+        )
+
+    @staticmethod
+    def _recipient_by_id(
+        recipients: list[dict[str, Any]], recipient_id: str | None
+    ) -> dict[str, Any] | None:
+        return next((r for r in recipients if str(r.get(RECIPIENT_ID, "")) == recipient_id), None)
+
+    @staticmethod
+    def _recipient_select_schema(recipients: list[dict[str, Any]]) -> probatio.Schema:
         options = [
             SelectOptionDict(
                 value=str(raw[RECIPIENT_ID]),
@@ -2073,18 +1779,37 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
             for raw in recipients
             if raw.get(RECIPIENT_ID)
         ]
-        return self.async_show_form(
-            step_id="remove_recipient",
-            last_step=False,
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(RECIPIENT_ID): SelectSelector(
-                        SelectSelectorConfig(options=options)
-                    )
-                }
-            ),
-            description_placeholders=_recipient_description_placeholders(recipients),
+        return probatio.Schema(
+            {
+                probatio.Required(RECIPIENT_ID): SelectSelector(
+                    SelectSelectorConfig(options=options)
+                )
+            }
         )
+
+    async def _store_recipients(self, recipients: list[dict[str, Any]]) -> None:
+        await self._persist_options(
+            {**self.config_entry.options, CONF_NOTIFICATION_RECIPIENTS: recipients}
+        )
+
+    async def _replace_recipient(
+        self,
+        recipients: list[dict[str, Any]],
+        current: dict[str, Any],
+        replacement: dict[str, Any],
+        session_id: str | None,
+    ) -> None:
+        """Save an edited recipient; without another choice its pairing stays unchanged."""
+        for key in (RECIPIENT_SESSION_TOKEN_ID, RECIPIENT_SESSION_USER_ID):
+            if isinstance(current.get(key), str):
+                replacement[key] = current[key]
+        if session_id is not None and session_id != _pairing_value(current):
+            replacement = self._apply_session(replacement, str(session_id))
+        edited = str(current[RECIPIENT_ID])
+        await self._store_recipients(
+            [replacement if str(raw.get(RECIPIENT_ID, "")) == edited else raw for raw in recipients]
+        )
+        self._editing_recipient_id = None
 
     async def _persist_options(self, updated: dict[str, Any]) -> None:
         """Save options immediately while keeping the Configure flow open."""
@@ -2100,13 +1825,6 @@ class WaterLeakOptionsFlow(_NavigationForms, OptionsFlow):
         if not isinstance(raw, list):
             return []
         return [item for item in raw if isinstance(item, dict)]
-
-    def _mobile_notify_services(self) -> list[str]:
-        """Return currently registered Companion mobile notification services."""
-        services = self.hass.services.async_services().get("notify", {})
-        return sorted(
-            f"notify.{service}" for service in services if service.startswith("mobile_app_")
-        )
 
     @staticmethod
     def _validate_expert_options(values: dict[str, Any]) -> dict[str, str]:

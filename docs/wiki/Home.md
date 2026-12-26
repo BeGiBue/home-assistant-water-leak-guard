@@ -1,8 +1,8 @@
-# Wasserwächter: Projekt-Wiki
+# Wasserwächter: Wiki
 
 Der Wasserwächter (englisch Water Leak Guard) ist eine Custom-Integration für Home Assistant. Sie erkennt auffällige Wasserverbräuche und mögliche Leckagen.
 
-Dieses Wiki beschreibt den stabilen Stand 3.1.4 vom 28. November 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. F02, F08 und F04 V3 sind umgesetzt, und externe Lecksensoren werden unterstützt (F04-FSR-H01 ist seit 2.0.0 behoben). Änderungen je Version stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
+Dieses Wiki beschreibt den stabilen Stand 3.1.4 vom 28. November 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. Änderungen je Version stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
 
 > Wichtig: Die technische Domain bleibt `water_leak_detection`. Der sichtbare deutsche Name ist Wasserwächter.
 
@@ -40,7 +40,7 @@ Diese Trennung ist eine der wichtigsten Sicherheitsentscheidungen des Projekts.
 - [Alarmstufen und Quittierung](Alarmstufen-und-Quittierung)
 - [Water Shut Off](Water-Shut-Off)
 - [Adaptives Lernen und Hydraulik](Adaptives-Lernen-und-Hydraulik)
-- [F04 V3: Burst, Langzeitlernen und externe Sensoren](F04-V3)
+- [Externe Lecksensoren](Externe-Lecksensoren)
 
 ### Home Assistant
 
@@ -80,8 +80,6 @@ Ein Ventil steuert die Integration nicht selbst. Sie stellt stattdessen eine una
 
 ## Alarm und Überwachung getrennt beurteilen
 
-Die hydraulische Überwachung zeigt Aktiv, Warte auf Messung oder Gesperrt. „Kein Alarm“ beweist nicht, dass die Messfreigabe funktioniert. Umgekehrt beendet Gesperrt keinen bereits bestätigten ACTIVE-Alarm. Einzelheiten stehen unter [Sensor und Attribute](Home-Assistant-Schnittstellen).
+Die hydraulische Überwachung zeigt Aktiv, Warte auf Messung oder Gesperrt. „Kein Alarm“ beweist nicht, dass die Messfreigabe funktioniert. Umgekehrt beendet Gesperrt keinen bereits bestätigten Alarm. Einzelheiten stehen unter [Sensor und Attribute](Home-Assistant-Schnittstellen).
 
 Die [Dashboard-Karte](Dashboard-Karte) wird mit der Integration geladen. Sie zeigt Alarm und Überwachung getrennt und bietet gekoppelten Geräten die Alarmaktionen an, die das Backend gerade erlaubt.
-
-Am 14. Oktober 2026 bestätigte der Benutzer einen erfolgreichen Neustart des Hydrus-Zählers mit installierter Beta.3. Es gab keinen Fehlalarm und keine Reparaturmeldung. Die Überwachung war 11 Sekunden gesperrt und danach automatisch aktiv mit `verified_original_measurement`. Das war kein Hardwaretest durch Codex, und eine Startdauer ist nicht garantiert. Siehe [Befund und Grenzen](Persistenz-und-Betrieb#vom-benutzer-bestätigter-hydrus-neustarttest).

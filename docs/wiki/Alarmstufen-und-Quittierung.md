@@ -95,17 +95,7 @@ Eine globale Quittierung soll ausdrücken: Vor Ort ist jemand, der die Lage prü
 
 ---
 
-# 6. Stationäres vertrauenswürdiges Gerät zuhause
-
-Ein Beispiel ist ein iPad, das dauerhaft im Haus bleibt und von mehreren Haushaltsmitgliedern genutzt wird. Es lässt sich als vertrauenswürdiges stationäres Gerät (trusted stationary home device) einrichten.
-
-Für die globale Quittierung gelten weiter dieselben Voraussetzungen: Der Empfänger darf global quittieren, und sein Tracker meldet `home`.
-
-Die Einstellung dokumentiert, dass dieses Gerät bewusst als gemeinsames Terminal zuhause gilt. Wer das Tablet gerade in der Hand hält, versucht die Integration nicht zu erraten.
-
----
-
-# 7. Rückkehr nach Hause
+# 6. Rückkehr nach Hause
 
 Ein wichtiges Sonderverhalten betrifft den Wechsel `not_home -> home`. Kommt ein eingerichtetes Gerät nach Hause zurück, während das Leckereignis noch aktiv und nicht global quittiert ist, wird es erneut benachrichtigt. Dabei entfällt die persönliche Stummschaltung dieses Geräts für die aktuelle Event-ID.
 
@@ -115,7 +105,7 @@ Die Heimkehr verändert die Lage. Unterwegs kann jemand bewusst stummgeschaltet 
 
 ---
 
-# 8. Warum bleibt der Alarm trotz Quittierung sichtbar?
+# 7. Warum bleibt der Alarm trotz Quittierung sichtbar?
 
 Ob ein Alarm sichtbar ist, ergibt sich aus dem Zustand des Detektors. Die Quittierung verändert nur den Zustand der Benachrichtigungen.
 
@@ -133,13 +123,13 @@ Dasselbe Prinzip gilt für alle vier Klassen, jeweils mit eigener Resetbedingung
 
 ---
 
-# 9. Ende eines Ereignisses
+# 8. Ende eines Ereignisses
 
 Erfüllt der Detektor seine physische Resetbedingung, wechselt er auf `idle`. Das Ende des Ereignisses wird ausgelöst, und der gespeicherte Quittierungszustand für diese Event-ID wird entfernt. Beim nächsten Ereignis beginnt die Quittierung von vorn.
 
 ---
 
-# 10. Zusammenfassung
+# 9. Zusammenfassung
 
 | Aktion | Detektor | Push dieses Geräts | Push anderer Geräte | Globaler Push | Shut Off |
 |---|---|---|---|---|---|
@@ -147,11 +137,11 @@ Erfüllt der Detektor seine physische Resetbedingung, wechselt er auf `idle`. Da
 | Global quittieren | bleibt aktiv | aus | aus | aus | unverändert |
 | Physische Resetbedingung erfüllt | endet | Ereignis endet | Ereignis endet | Ereignis endet | wird neu berechnet |
 
-## F04 V3: externe Alarme und eigener Reset
+## Externe Alarme und eigener Reset
 
 Mehrere externe `binary_sensor`-Quellen bekommen jeweils eine eigene Event-ID und eigene Quittierungen. Normale Quittierung und persönliche Stummschaltung beenden weder hydraulische noch externe aktive Alarme. Einen Beitrag zur Absperranforderung geben sie auch nicht frei.
 
-Der gesonderte Reset externer Melder (External Reset) verlangt die eigene Berechtigung `allow_external_reset` (standardmäßig aus), einen aktuellen Tracker auf `home` und alle aktuellen Bindungen an Event, Quelle, Empfänger und Nonce. `trusted_stationary` allein reicht nicht. Erst wenn das Schreiben in den Store von Home Assistant gelungen ist, setzt die Integration genau diese Quelle auf WAITING. Dort bleibt sie bis zu einem echten OFF, auch über einen Neustart hinweg. Andere Alarme bleiben erhalten. Einzelheiten und frische Aktionen nach einem Neustart stehen unter [F04 V3](F04-V3).
+Der gesonderte Reset externer Melder (External Reset) verlangt die eigene Berechtigung `allow_external_reset` (standardmäßig aus), einen aktuellen Tracker auf `home` und alle aktuellen Bindungen an Event, Quelle, Empfänger und Nonce. Erst wenn das Schreiben in den Store von Home Assistant gelungen ist, setzt die Integration genau diese Quelle auf „Wartet auf trocken“. Dort bleibt sie bis zu einem echten OFF, auch über einen Neustart hinweg. Andere Alarme bleiben erhalten. Einzelheiten und frische Aktionen nach einem Neustart stehen unter [Externe Lecksensoren](Externe-Lecksensoren).
 
 ## Quittierung und hydraulische Überwachung
 
