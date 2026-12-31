@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.2.0 — 2026-12-31
+
+Lege vor dem Update ein Backup an und starte Home Assistant danach neu. Die Entitäts-IDs bleiben gleich, bestehende Einrichtungen laufen weiter. Zusammengefasst sind hier alle Änderungen seit 3.1.4.
+
+**Das verhält sich nach dem Update anders**
+
+- **Der High-Flow-Bypass unterdrückt jetzt auch Slow Leak und Low Flow** und beendet deren laufende Alarme. So lösen Gartenschlauch und Tropfbewässerung keine Fehlalarme aus. Burst Leak und externe Lecksensoren melden weiter.
+- **Gelernte Rohrbruch-Grenze:** Die Integration leitet aus eurem normalen Verbrauch eine engere Grenze ab, damit auch Rohrbrüche unter 3.500 l/h schnell erkannt werden. Sie erscheint frühestens nach 14 Tagen und läuft dann mindestens 14 Tage im Probebetrieb. Gab es dabei keinen Probealarm, schaltet sie sich selbst ein, meldet das auf alle eingerichteten Handys und gilt dann auch für die Absperranforderung. Schaltest du sie aus, bleibt sie aus. Füllst du einen Pool oder bewässerst du über den Zähler, trage den Durchfluss vorher in den Experteneinstellungen unter „Manuell bekannter maximaler Normaldurchfluss“ ein. Der Bypass verhindert keinen Rohrbruch-Alarm.
+- **Rohrbruch und externe Lecks werden alle 15 Minuten erneut gemeldet**, bis der Alarm endet, quittiert oder auf dem Handy stummgeschaltet wird.
+- Das Lernmodell berücksichtigt auch normale Spitzen ab 600 l/h. Der Sensor „Gelernter Maximaldurchfluss“ kann dadurch steigen.
+- Entfernt: der Menüpunkt „Aktive Meldungen quittieren“, das wirkungslose Häkchen „Stationäres vertrauenswürdiges Home-Gerät“ samt dem Feld `trusted_stationary` und der Knopf „Zur Integration“ in der Karte. Quittieren geht weiter über die Benachrichtigung, die Karte und die Aktion `acknowledge_event`.
+
+**Neu**
+
+- **Fünf weitere Sprachen:** Französisch, Spanisch, Portugiesisch, Italienisch und Ukrainisch. Bestehende Einrichtungen in diesen Sprachen zeigen neue Entitätsnamen. Die Namen der Detektoren bleiben Englisch.
+- Meldung in Home Assistant und auf den Handys, wenn länger keine gültige Messung kommt oder ein externer Lecksensor 1 Stunde nicht erreichbar ist. Beim Zähler sind das 1 Stunde bei nicht verfügbarem Sensor oder MQTT mit `force_update`, sonst 24 Stunden. Die Karte ist dann nicht mehr grün.
+- Kritische Meldung auch bei externen Lecks, pro Handy einstellbar. Vorhandene Empfänger übernehmen ihre Einstellung für Rohrbruch.
+- Hinweise, wenn Daten nicht gespeichert werden können, der Benachrichtigungsdienst eines Handys fehlt oder einem MQTT-Sensor die Messzeit fehlt.
+- Experteneinstellungen in Abschnitten, jede mit Erklärung und Standardwert. Elf seltene Feineinstellungen sind ausgeblendet und wirken unverändert weiter. Geänderte bleiben sichtbar.
+- Karte: Sind Slow Leak oder Low Flow ausgeschaltet, zeigt sie gelb „Erkennung teilweise aus“ statt „Alles ruhig“.
+
+**Behoben**
+
+- MQTT: Eine korrigierte Systemuhr, doppelt gelieferte Telegramme und ein volles oder defektes Laufwerk schalten die Erkennung nicht mehr ab.
+- Eine kurz ausgefallene Ortung oder ein Neustart gilt nicht mehr als Heimkehr und hebt die Stummschaltung nicht mehr auf.
+- Kleine Minuswerte des Wasserzählers bis -20 l/h gelten als Stillstand. Vorher fehlten dadurch viele Entnahmen im Lernmodell.
+- Die Status-Entität nennt den laufenden Alarm auch dann, wenn der Sensor ausfällt.
+- Karte: Restzeit des Bypass und Volumen im Alarm stimmen auch, wenn du die Einheit des Sensors geändert hast.
+- Deutlich weniger Schreibzugriffe und eine kleinere Datenbank.
+- Beim Löschen der Integration werden gespeicherte Daten und Hinweise mit entfernt.
+
 ## 3.2.0-beta.2 — 2026-12-26
 
 Testversion. Lege vor dem Update ein Backup an. Die letzte stabile Version ist 3.1.4. Das veröffentlichte Wiki beschreibt noch 3.1.4, die neuen Funktionen stehen in `docs/CONFIGURATION.md`.

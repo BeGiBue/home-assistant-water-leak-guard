@@ -152,7 +152,7 @@ Seit 3.1.0 erscheinen Fehlermeldungen der Aktionen übersetzt in der Sprache von
 | Event | Bedeutung |
 |---|---|
 | `water_leak_detection_event_started` | Leckage gestartet |
-| `water_leak_detection_event_ended` | Leckage beendet. Wird ausgelöst, wenn die physische Resetbedingung des aktiven Detektors erfüllt ist |
+| `water_leak_detection_event_ended` | Alarm beendet: durch die Resetbedingung, den Start des Bypass, das Ausschalten der Erkennung oder bei externen Sensoren durch „trocken“ oder einen Reset. Das Event beweist nicht, dass die Ursache behoben ist |
 | `water_leak_detection_shutoff_requested` | Absperranforderung gestartet |
 | `water_leak_detection_shutoff_cleared` | Absperranforderung beendet |
 | `water_leak_detection_acknowledged` | Quittierung angenommen, mit den Scopes `device` und `global` |
@@ -203,7 +203,7 @@ Für die Karte registriert die Integration WebSocket-Befehle. Alle nehmen option
 | `water_leak_detection/acknowledge` | `event_id` | globale Quittierung | Berechtigung, Device Tracker `home`, Ereignis aktiv, vor der Bestätigung gespeichert |
 | `water_leak_detection/external_reset` | `event_id`, `source_id`, `source_generation` | externes Leck zurücksetzen | Berechtigung, `home`, genaue Bindung an das Ereignis, gespeichert |
 
-Fehlercodes: `not_paired`, `not_home`, `not_allowed`, `event_not_active`, `not_committed`, `rejected`, `instance_not_found`. Die Kopplung prüft der Manager innerhalb seiner Schreibsperre erneut.
+Fehlercodes: `not_paired`, `not_home`, `not_allowed`, `event_not_active`, `not_committed`, `rejected`, `instance_not_found`, `mute_not_applicable`. Die Kopplung prüft der Manager innerhalb seiner Schreibsperre erneut.
 
 Für hydraulische Alarme gibt es keinen Befehl. Sie enden, wenn der Durchfluss die Ruhebedingung erfüllt. Slow und Low enden außerdem beim Ausschalten des Detektors, Slow, Low und High beim Start des Bypass (die Karte fragt dann nach). Burst endet nur physisch.
 

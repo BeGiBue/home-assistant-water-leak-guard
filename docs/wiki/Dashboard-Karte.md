@@ -1,6 +1,6 @@
 # Dashboard-Karte
 
-Die Dashboard-Karte „Water Leak Guard“ gehört seit 2.0.0 zur Integration. Seit 3.0.0 trägt sie dieselbe Versionsnummer wie die Integration, aktuell 3.1.4.
+Die Dashboard-Karte „Water Leak Guard“ gehört seit 2.0.0 zur Integration. Seit 3.0.0 trägt sie dieselbe Versionsnummer wie die Integration, aktuell 3.2.0.
 
 Die Karte ist eine Ansicht und Bedienoberfläche, aber keine Vertrauensgrenze. Ob eine Aktion erlaubt ist, entscheidet ausschließlich das Backend. Die Integration funktioniert auch ohne die Karte unverändert.
 
@@ -60,11 +60,11 @@ Ist die hydraulische Überwachung bestätigt aktiv und nichts gestört, auch kei
 
 ## Abschnitte auf- oder zugeklappt
 
-„High-Flow-Bypass“ und „Lernmodell“ starten aufgeklappt. Die ruhige Karte ist dann einspaltig etwa 550 px hoch, bei 320 px Breite etwa 615 px. Mit `collapsed: true` (im Editor „Abschnitte eingeklappt starten“) starten sie zugeklappt. Dann ist die ruhige Karte einspaltig etwa 335 px hoch. Je nach Schrift ist es etwas mehr oder weniger.
+„High-Flow-Bypass“ und „Lernmodell“ starten aufgeklappt. Die ruhige Karte ist dann einspaltig etwa 610 bis 700 px hoch, je nach Breite. Mit `collapsed: true` (im Editor „Abschnitte eingeklappt starten“) starten sie zugeklappt. Dann ist die ruhige Karte einspaltig etwa 335 px hoch. Je nach Schrift ist es etwas mehr oder weniger.
 
 Altes 7″-Display des Raspberry Pi:
 
-- Hochkant (480×800): Der Standard mit offenen Abschnitten passt. Die ruhige Karte ist bei 448 bis 464 px Breite etwa 550 px hoch. Ihre Unterkante liegt bei etwa 613 px unter einer 56 px hohen Leiste (Platz etwa 744 px). `collapsed` ist nicht nötig. Ein Alarm braucht mehr Platz (etwa 850 bis 900 px). Der Alarmkasten steht oben.
+- Hochkant (480×800): Der Standard mit offenen Abschnitten passt. Die ruhige Karte ist bei etwa 460 px Breite etwa 615 px hoch und passt unter die 56 px hohe Leiste (Platz etwa 744 px). `collapsed` ist nicht nötig. Ein Alarm braucht mehr Platz (etwa 900 px oder mehr). Der Alarmkasten steht oben.
 - Quer (800×480): Nur eingeklappt passt die ruhige Karte unter die Leiste (etwa 420 px Platz).
 
 ```yaml

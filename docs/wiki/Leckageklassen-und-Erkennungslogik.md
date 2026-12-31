@@ -136,7 +136,7 @@ Die Schwelle in den Experteneinstellungen beträgt standardmäßig 600 l/h. Lern
 
 Zusätzlich gibt es ein getrenntes Langzeitlernen. High bleibt dabei statisch: Standard sind 600 l/h, 45 Minuten oder 500 Liter und fünf Minuten strikt unter 100 l/h.
 
-Kandidieren dürfen nur vollständig beobachtete und sauber beendete High-Episoden im Monitoring, deren Spitze unter der konfigurierten Burst-Basis liegt. Drei unabhängige Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. Alte Bestätigungen zählen dafür nicht. High-Spitzen gelangen nie in den Pool der Rolling Samples und wirken nicht zusätzlich über dessen Faktor 1,8.
+Kandidieren dürfen nur vollständig beobachtete und sauber beendete High-Episoden im Monitoring, deren Spitze unter der konfigurierten Burst-Basis liegt. Drei unabhängige Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. Alte Bestätigungen zählen dafür nicht. High-Spitzen zählen für die gelernte Rohrbruch-Grenze. Die eingestellte Burst-Grenze heben sie nicht zusätzlich über den Faktor 1,8 an.
 
 Das bestätigte Maximum verfällt nicht mit der Zeit und sinkt nicht von selbst. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart muss zuerst die vollständige eingestellte High-Ruhe neu bestätigt werden.
 

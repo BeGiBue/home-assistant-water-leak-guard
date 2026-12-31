@@ -1,6 +1,6 @@
 # Projektüberblick
 
-> Stand: Version 3.1.4 vom 28. November 2026.
+> Stand: Version 3.2.0 vom 31. Dezember 2026.
 
 ## Identität
 
@@ -11,12 +11,12 @@
 | Technische Domain | `water_leak_detection` |
 | Plattform | Home Assistant (ab 2026.9.0) |
 | Integrationstyp | Service-Integration |
-| Aktueller Release | 3.1.4 (stabil) |
+| Aktueller Release | 3.2.0 (stabil) |
 | Mitgelieferte Karte | Dashboard-Karte, gleiche Versionsnummer wie die Integration |
 | Repository | `BeGiBue/home-assistant-water-leak-guard` |
 | Verteilung | offizieller Katalog des Marketplace (bis Home Assistant 2026.10 HACS) |
 | Fokus | Backend-Integration |
-| Sprache | folgt der Sprache von Home Assistant. Deutsch und Englisch sind enthalten |
+| Sprache | folgt der Sprache von Home Assistant. Enthalten sind Deutsch, Englisch, Französisch, Italienisch, Portugiesisch, Spanisch und Ukrainisch |
 
 ## Problemstellung
 
@@ -114,6 +114,7 @@ Version 2.0.0 vom 15. Oktober 2026 brachte die hydraulische Erkennung (Slow, Low
 - 3.1.0: Diagnosedaten zum Herunterladen, übersetzte Fehlermeldungen der Dienste, Rückfragen direkt in der Karte.
 - 3.1.1 und 3.1.2: Die Karte lässt das Dashboard beim Neuzeichnen nicht mehr nach oben springen.
 - 3.1.4: Die Reparatur „Lerndaten sicher neu gestartet“ lässt sich über „Beheben“ dauerhaft erledigen.
+- 3.2.0 (31. Dezember 2026): Gelernte Rohrbruch-Grenze, Meldungen bei Sensorausfall, wiederholte Meldungen bei Rohrbruch und externen Lecks, High-Flow-Bypass auch für Slow Leak und Low Flow, fünf weitere Sprachen.
 
 Alle Einzelheiten stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
 

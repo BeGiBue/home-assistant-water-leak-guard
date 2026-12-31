@@ -88,7 +88,7 @@ views:
       - type: custom:water-leak-guard-card
 ```
 
-Höhen der ruhigen Karte (je nach Schrift etwas mehr oder weniger): eingeklappt (`collapsed: true`) etwa 335 px, offen etwa 500 bis 550 px. Hochkant (etwa 744 px unter der 56 px hohen Leiste) passt die offene Karte, quer (etwa 420 px) nur die eingeklappte. Ein Alarm braucht mehr Platz (etwa 750 bis 900 px). Der Alarmkasten steht oben, der Rest wird gescrollt.
+Höhen der ruhigen Karte (je nach Schrift etwas mehr oder weniger): eingeklappt (`collapsed: true`) etwa 335 px, offen etwa 615 px. Hochkant (etwa 744 px unter der 56 px hohen Leiste) passt die offene Karte, quer (etwa 420 px) nur die eingeklappte. Ein Alarm braucht mehr Platz (etwa 900 px oder mehr). Der Alarmkasten steht oben, der Rest wird gescrollt.
 
 Zum Layout: Spalten im Masonry-Layout und Abschnitte sind in Home Assistant höchstens etwa 500 px breit. Die Karte ist dort einspaltig. Mehr dazu unter [Dashboard-Karte](Dashboard-Karte#layout).
 

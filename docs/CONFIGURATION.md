@@ -48,11 +48,11 @@ Low Flow has two activation paths in the band 150 L/h ≤ flow < the static High
 
 Steadiness is an extra hint that a tap was left open. Low Flow detection does not require it.
 
-The reference is the time-weighted median M of the window, and the tolerance is `max(20 L/h, 0.10 × M)`. At least 90% of the confirmed window time must lie within `M ± tolerance`. Both the median and the share are weighted by interval duration, not by sample count. The oldest interval is trimmed at the window boundary. As in F05, a credited interval belongs to the current valid report, and the first report in a new chain contributes zero seconds. More frequent reports therefore get no extra weight. Sampling still limits which physical variations you can see.
+The reference is the time-weighted median M of the window, and the tolerance is `max(20 L/h, 0.10 × M)`. At least 90% of the confirmed window time must lie within `M ± tolerance`. Both the median and the share are weighted by interval duration, not by sample count. The oldest interval is trimmed at the window boundary. A credited interval belongs to the current valid report, and the first report in a new chain contributes zero seconds. More frequent reports therefore get no extra weight. Sampling still limits which physical variations you can see.
 
 Any real report below the Low threshold immediately discards the stability series, including 20–149 L/h and even a short quiet pause. So 15 minutes steady, 30 seconds quiet and another 15 minutes steady cannot trigger early activation. Normal Low progress continues under its existing rules until a full quiet reset. A continuous confirmed phase below 20 L/h for 3 minutes resets Low monitoring and active Low events: 179 seconds is not enough, 180 seconds is. Explicitly saved reset durations, such as 7 minutes, stay unchanged.
 
-Reports in the High band discard Low stability and keep the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability, and the first report after recovery contributes zero evidence. Since Round7, normal confirmed Low progress survives an outage of the same source. Internal ticks supply no evidence. Unsteady flow cannot end an already active Low event. Only the physical quiet/reset condition can. The stability history is transient and is rebuilt after a restart. Active events are restored unchanged.
+Reports in the High band discard Low stability and keep the existing Low/High handover. Unknown, unavailable and invalid values interrupt stability, and the first report after recovery contributes zero evidence. Normal confirmed Low progress survives an outage of the same source. Internal ticks supply no evidence. Unsteady flow cannot end an already active Low event. Only the physical quiet/reset condition can. The stability history is transient and is rebuilt after a restart. Active events are restored unchanged.
 
 Only the switch is visible in the expert settings. The other values appear only if they differ from the default.
 
@@ -201,11 +201,11 @@ The factory limit of 3,500 L/h suits any house, but misses smaller pipe bursts. 
 
 #### Repeatedly confirmed normal High episodes
 
-F04 V3 separates High learning completely from Rolling Learning. High stays static: by default 600 L/h, 45 minutes or 500 L, and five minutes below 100 L/h.
+The integration separates High learning completely from Rolling Learning. High stays static: by default 600 L/h, 45 minutes or 500 L, and five minutes below 100 L/h.
 
 Only clean, fully observed High monitoring episodes whose peak is below the configured Burst base can enter Long-Term learning. Three independent episodes with `max_peak <= min_peak * 1.15` confirm the first maximum. Every later increase needs three new episodes above the previous maximum. High peaks never raise the limit through Rolling Learning. They only count towards the learned Burst Leak limit, which can lower it.
 
-Long-Term pending and confirmed audit history do not expire. Validated identities share a deterministic budget of the newest 4096 entries, while the separately stored confirmed maximum stays monotonic. Original timestamps and exact per-list F15 permissions are preserved. Running episodes are transient. Bypass, alarms, Burst or Rapid Rise and measurement gaps exclude an episode. After every startup, the full configured physical High quiet reset must happen before a new episode can count. Rolling P95, the default 30-day window and Confidence stay unchanged for ordinary samples.
+Long-Term pending and confirmed audit history do not expire. Validated identities share a deterministic budget of the newest 4096 entries, while the separately stored confirmed maximum stays monotonic. Original timestamps and exact per-list permissions are preserved. Running episodes are transient. Bypass, alarms, Burst or Rapid Rise and measurement gaps exclude an episode. After every startup, the full configured physical High quiet reset must happen before a new episode can count. Rolling P95, the default 30-day window and Confidence stay unchanged for ordinary samples.
 
 The Wiki (German) covers the threshold formula and learning reset under [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md) and external sensors under [Externe Lecksensoren](wiki/Externe-Lecksensoren.md).
 
@@ -260,11 +260,11 @@ Without a positive limit, legitimately slow reports and a silent communication f
 
 Slightly negative flow down to -20 L/h is sensor noise around standstill and counts as zero. Lower and non-finite samples are invalid, not zero. The flow limits for Low/High quiet and Burst reset stay strictly positive. Other detector thresholds and detection times are unchanged. Since 3.1.0, the log warning about invalid flow values names the raw value and unit and appears at most once per hour.
 
-All source, expert and recipient forms provide "Back without saving". Recipient changes apply live and keep detection timers running. Source changes rebase the meter volume, reset unconfirmed windows and learning, and keep confirmed safety state. The README covers total-meter quantization, parallel dispatch in Home Assistant and interruption semantics.
+All source, expert and recipient forms provide "Back without saving". Recipient changes apply live and keep detection timers running. Source changes rebase the meter volume, reset unconfirmed windows and learning, and keep confirmed safety state.
 
-F02 is closed. The general learning path excludes bypass, and High peaks never raise the limit there. Under F04 V3, a separate repeated-confirmation gate can admit only clean, normally completed High episodes into an independent Long-Term channel. The entity identity and translation key of `effective_high_threshold` are kept, and its displayed value stays static.
+The general learning path excludes bypass, and High peaks never raise the limit there. A separate repeated-confirmation gate can admit only clean, normally completed High episodes into an independent Long-Term channel. The entity identity and translation key of `effective_high_threshold` are kept, and its displayed value stays static.
 
-### F04 V3 configuration
+### Burst base and external leak sensors
 
 The default Burst base is 3,500 L/h. Explicitly saved values stay intact.
 
@@ -278,7 +278,7 @@ MQTT flow sensors need `force_update: true` so that repeated equal telegrams rea
 
 The numeric event duration in seconds also has display attributes in German and English.
 
-#### F04 security review: MQTT measurement provenance and acknowledgement
+#### MQTT measurement provenance and acknowledgement
 
 MQTT flow sources need the original, timezone-aware measurement time of the radio or receiver in the JSON field `timestamp`. `force_update` alone does not prove a new measurement. Retained, old or unbound messages provide no evidence. Missing provenance blocks evaluation and raises a repair. Existing active alarms are kept. The integration does not overwrite third-party discovery.
 
@@ -379,11 +379,11 @@ Low Flow hat zwei Wege zur Aktivierung, beide im Band 150 l/h ≤ Durchfluss < s
 
 Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn. Für die Erkennung von Low Flow ist sie keine Voraussetzung.
 
-Referenz ist der zeitgewichtete Median M des Fensters. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze gekürzt. Wie in F05 gehört ein angerechnetes Intervall zur aktuellen gültigen Meldung, und die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen deshalb kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
+Referenz ist der zeitgewichtete Median M des Fensters. Die Toleranz beträgt `max(20 l/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb von `M ± Toleranz` liegen. Median und Anteil werden nach Intervalldauer gewichtet und nicht nach Anzahl der Meldungen. Das älteste Intervall wird an der Fenstergrenze gekürzt. Ein angerechnetes Intervall gehört zur aktuellen gültigen Meldung, und die erste Meldung einer neuen Kette liefert null Sekunden. Häufigere Meldungen bekommen deshalb kein zusätzliches Gewicht. Die Abtastrate begrenzt aber weiterhin, welche Schwankungen sichtbar werden.
 
 Jede echte Meldung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20 bis 149 l/h und bei einer kurzen Pause. 15 Minuten gleichmäßig, 30 Sekunden Pause und weitere 15 Minuten gleichmäßig ergeben also keine Früherkennung. Der normale Low-Fortschritt folgt bis zu einem vollständigen Ruhe-Reset seinen eigenen Regeln. Eine zusammenhängende bestätigte Phase unter 20 l/h für 3 Minuten setzt Monitoring und aktive Low-Ereignisse zurück: 179 Sekunden reichen nicht, 180 Sekunden schon. Ausdrücklich gespeicherte Resetzeiten wie 7 Minuten bleiben unverändert.
 
-Meldungen im High-Band verwerfen die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität, und die erste Meldung nach der Rückkehr liefert null Evidenz. Seit Round7 übersteht der normale bestätigte Low-Fortschritt einen Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßiger Durchfluss kann ein bereits aktives Low-Ereignis nicht beenden. Das kann nur die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
+Meldungen im High-Band verwerfen die Low-Stabilität. Die bestehende Übernahme von Low zu High bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität, und die erste Meldung nach der Rückkehr liefert null Evidenz. Der normale bestätigte Low-Fortschritt übersteht einen Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßiger Durchfluss kann ein bereits aktives Low-Ereignis nicht beenden. Das kann nur die physische Ruhe- und Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach einem Neustart neu aufgebaut. Aktive Ereignisse werden unverändert wiederhergestellt.
 
 Sichtbar ist in den Experteneinstellungen nur der Schalter. Die übrigen Werte erscheinen nur, wenn sie vom Standard abweichen.
 
@@ -532,11 +532,11 @@ Die Werksgrenze von 3.500 l/h passt für jedes Haus, übersieht aber kleinere Ro
 
 #### Wiederholt bestätigte normale High-Episoden
 
-F04 V3 trennt das High-Lernen vollständig vom Rolling Learning. High bleibt statisch: standardmäßig 600 l/h, 45 Minuten oder 500 l und fünf Minuten unter 100 l/h.
+Die Integration trennt das High-Lernen vollständig vom Rolling Learning. High bleibt statisch: standardmäßig 600 l/h, 45 Minuten oder 500 l und fünf Minuten unter 100 l/h.
 
 Nur saubere, vollständig beobachtete High-Episoden im Monitoring, deren Spitze unter der eingestellten Burst-Basis liegt, können ins Long-Term-Lernen. Drei unabhängige Episoden mit `max_peak <= min_peak * 1.15` bestätigen das erste Maximum. Jede spätere Erhöhung braucht drei neue Episoden über dem bisherigen Maximum. High-Spitzen heben die Grenze nie über das Rolling Learning an. Sie zählen nur für die gelernte Rohrbruch-Grenze, die die Grenze senken kann.
 
-Offene und bestätigte Audit-Historie des Long-Term-Lernens verfallen nicht. Validierte Identitäten teilen sich ein festes Budget der neuesten 4096 Einträge, während das getrennt gespeicherte bestätigte Maximum monoton bleibt. Originalzeitstempel und genaue F15-Berechtigungen pro Liste bleiben erhalten. Laufende Episoden sind flüchtig. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Nach jedem Start muss der vollständige eingestellte physische High-Ruhe-Reset erfolgen, bevor eine neue Episode zählen kann. Rolling P95, das Standardfenster von 30 Tagen und die Confidence bleiben für gewöhnliche Samples unverändert.
+Offene und bestätigte Audit-Historie des Long-Term-Lernens verfallen nicht. Validierte Identitäten teilen sich ein festes Budget der neuesten 4096 Einträge, während das getrennt gespeicherte bestätigte Maximum monoton bleibt. Originalzeitstempel und genaue Berechtigungen pro Liste bleiben erhalten. Laufende Episoden sind flüchtig. Bypass, Alarme, Burst oder Rapid Rise und Messlücken schließen eine Episode aus. Nach jedem Start muss der vollständige eingestellte physische High-Ruhe-Reset erfolgen, bevor eine neue Episode zählen kann. Rolling P95, das Standardfenster von 30 Tagen und die Confidence bleiben für gewöhnliche Samples unverändert.
 
 Die Formel für die Schwelle und den Reset des Lernens beschreibt [Adaptives Lernen](wiki/Adaptives-Lernen-und-Hydraulik.md), externe Sensoren beschreibt [Externe Lecksensoren](wiki/Externe-Lecksensoren.md).
 
@@ -591,11 +591,11 @@ Ohne positive Grenze lassen sich berechtigt langsame Meldungen und ein stiller A
 
 Leicht negativer Durchfluss bis -20 l/h ist Rauschen des Zählers im Stillstand und zählt als 0. Kleinere und nicht endliche Samples sind ungültig und nicht null. Die Durchflussgrenzen für Low- und High-Ruhe und für den Burst-Reset bleiben strikt positiv. Andere Schwellen und Erkennungszeiten bleiben unverändert. Seit 3.1.0 nennt die Warnung im Log zu ungültigen Durchflusswerten Rohwert und Einheit und erscheint höchstens einmal pro Stunde.
 
-Alle Formulare für Quellen, Experteneinstellungen und Empfänger bieten „Zurück ohne Speichern“. Änderungen an Empfängern wirken sofort und lassen die Erkennungstimer weiterlaufen. Änderungen an Quellen setzen den Zählerbezug neu, setzen unbestätigte Fenster und das Lernen zurück und erhalten bestätigte Sicherheitszustände. Die README behandelt die Stufung des Gesamtzählers, den parallelen Versand in Home Assistant und die Bedeutung von Unterbrechungen.
+Alle Formulare für Quellen, Experteneinstellungen und Empfänger bieten „Zurück ohne Speichern“. Änderungen an Empfängern wirken sofort und lassen die Erkennungstimer weiterlaufen. Änderungen an Quellen setzen den Zählerbezug neu, setzen unbestätigte Fenster und das Lernen zurück und erhalten bestätigte Sicherheitszustände.
 
-F02 ist abgeschlossen. Der allgemeine Lernpfad schließt Zeiten mit Bypass aus, und High-Spitzen heben die Grenze dort nie an. Unter F04 V3 kann ein getrenntes Tor mit wiederholter Bestätigung nur saubere, normal beendete High-Episoden in einen unabhängigen Long-Term-Kanal aufnehmen. Identität und Übersetzungsschlüssel der Entität `effective_high_threshold` bleiben erhalten, und ihr angezeigter Wert bleibt statisch.
+Der allgemeine Lernpfad schließt Zeiten mit Bypass aus, und High-Spitzen heben die Grenze dort nie an. Ein getrenntes Tor mit wiederholter Bestätigung kann nur saubere, normal beendete High-Episoden in einen unabhängigen Long-Term-Kanal aufnehmen. Identität und Übersetzungsschlüssel der Entität `effective_high_threshold` bleiben erhalten, und ihr angezeigter Wert bleibt statisch.
 
-### Konfiguration für F04 V3
+### Burst-Basis und externe Lecksensoren
 
 Die Standard-Basis für Burst beträgt 3.500 l/h. Ausdrücklich gespeicherte Werte bleiben erhalten.
 
@@ -609,7 +609,7 @@ MQTT-Durchflusssensoren brauchen `force_update: true`, damit wiederholte gleiche
 
 Die Dauer eines Ereignisses in Sekunden hat zusätzlich Anzeigeattribute auf Deutsch und Englisch.
 
-#### F04-Sicherheitsreview: MQTT-Messherkunft und Quittierung
+#### MQTT-Messherkunft und Quittierung
 
 MQTT-Durchflussquellen brauchen die originale Messzeit von Funk oder Empfänger mit Zeitzone im JSON-Feld `timestamp`. `force_update` allein beweist keine neue Messung. Retained, alte oder nicht gebundene Nachrichten liefern keine Evidenz. Fehlt die Messherkunft, sperrt die Integration die Auswertung und legt einen Reparaturhinweis an. Bestehende aktive Alarme bleiben erhalten. Fremde Discovery überschreibt die Integration nicht.
 

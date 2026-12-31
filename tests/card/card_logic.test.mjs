@@ -710,18 +710,32 @@ test("canClear needs both the session's home and a visible tracker at home", asy
   card.disconnectedCallback();
 });
 
-test("I18N: DE and EN have exactly the same keys", async () => {
+test("I18N: every language has the same keys and placeholders", async () => {
   const I18N = globalThis.eval("I18N");
-  const keys = (node, prefix = "") =>
-    Object.entries(node).flatMap(([k, v]) => (v && typeof v === "object" ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
-  const de = new Set(keys(I18N.de));
-  const en = new Set(keys(I18N.en));
-  assert.deepEqual([...de].filter((k) => !en.has(k)), [], "missing in EN");
-  assert.deepEqual([...en].filter((k) => !de.has(k)), [], "missing in DE");
-  for (const k of ["error.mute_not_applicable"]) assert.ok(de.has(k) && en.has(k), k);
-  const collapsed = [...de].filter((k) => k.split(".").pop() === "collapsed");
-  assert.ok(collapsed.length >= 1, "editor label for collapsed");
-  for (const k of collapsed) assert.ok(en.has(k), k);
+  const texts = (node, prefix = "") =>
+    Object.entries(node).flatMap(([k, v]) => (v && typeof v === "object" ? texts(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v]]));
+  const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort();
+  assert.deepEqual(Object.keys(I18N).sort(), ["de", "en", "es", "fr", "it", "pt", "uk"]);
+  const en = Object.fromEntries(texts(I18N.en));
+  for (const [lang, table] of Object.entries(I18N)) {
+    const own = Object.fromEntries(texts(table));
+    assert.deepEqual(Object.keys(own).sort(), Object.keys(en).sort(), lang);
+    for (const [key, text] of Object.entries(own)) {
+      assert.ok(text.trim(), `${lang}.${key}`);
+      assert.deepEqual(placeholders(text), placeholders(en[key]), `${lang}.${key}`);
+    }
+  }
+});
+
+test("The card follows the language of Home Assistant, regional variants use the base language", async () => {
+  for (const [lang, text] of [
+    ["es", "Todo tranquilo"], ["fr", "Tout est calme"], ["it", "Tutto tranquillo"],
+    ["pt-BR", "Tudo calmo"], ["uk", "Усе спокійно"], ["nl", "All quiet"],
+  ]) {
+    const card = await mount({ lang });
+    assert.ok(html(card).includes(text), lang);
+    card.disconnectedCallback();
+  }
 });
 
 // HA's first hass object (src/state/connection-mixin.ts) has states/entities/devices null.
@@ -856,6 +870,50 @@ test("the hass setter never throws, even when an alarm/session step throws", asy
   } finally {
     console.error = original;
   }
+});
+
+test("alarm duration: own text in German, otherwise converted from the sensor's unit", async () => {
+  const id = "sensor.duration";
+  const show = async (lang, state, unit) => {
+    const card = await mount({ alarm: "low_flow", lang });
+    const h = hass({ alarm: "low_flow", lang });
+    h.entities[id] = { ...h.entities[K.status], entity_id: id, translation_key: "active_event_duration" };
+    h.states[id] = { entity_id: id, state, attributes: { unit_of_measurement: unit, duration_human_de: "1 Stunde 3 Minuten" } };
+    card._signature = "";
+    card.hass = h;
+    const out = html(card);
+    card.disconnectedCallback();
+    return out;
+  };
+  for (const [state, unit] of [["3780", "s"], ["63", "min"], ["1.05", "h"], ["0.04375", "d"]]) {
+    assert.ok((await show("fr", state, unit)).includes("1 h 03 min"), unit);
+  }
+  assert.ok((await show("de", "63", "min")).includes("1 Stunde 3 Minuten"));
+  for (const [state, unit] of [["unavailable", "s"], ["63", "?"]]) {
+    assert.ok(!/\b(0 s|63 s|1 min|63 min)\b/.test(await show("fr", state, unit)), `${state} ${unit}`);
+  }
+});
+
+test("bypass time left and alarm volume follow the sensor's unit", async () => {
+  const show = async (key, state, unit, { bypass = false, ...opts } = {}) => {
+    const card = await mount(opts);
+    const h = hass(opts);
+    const id = `sensor.${key}`;
+    h.entities[id] = { ...h.entities[K.status], entity_id: id, translation_key: key };
+    h.states[id] = { entity_id: id, state, attributes: { unit_of_measurement: unit } };
+    if (bypass) h.states[K.high_flow_bypass] = { ...h.states[K.high_flow_bypass], state: "on", attributes: { remaining_seconds: 7200 } };
+    card._signature = "";
+    card.hass = h;
+    const out = html(card);
+    card.disconnectedCallback();
+    return out;
+  };
+  for (const [state, unit] of [["14400", "s"], ["240", "min"], ["4", "h"]]) {
+    assert.ok((await show("high_flow_bypass_remaining", state, unit, { bypass: true })).includes("4 h 00 min"), unit);
+  }
+  assert.ok((await show("high_flow_bypass_remaining", "unavailable", "s", { bypass: true })).includes("2 h 00 min"));
+  assert.ok((await show("active_event_volume", "512.34", "L", { alarm: "low_flow" })).includes("Volumen 512,3 l"));
+  assert.ok((await show("active_event_volume", "0.512", "m³", { alarm: "low_flow" })).includes("Volumen 0,512 m³"));
 });
 
 let failed = 0;

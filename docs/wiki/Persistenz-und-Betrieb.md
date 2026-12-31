@@ -1,6 +1,6 @@
 # Persistenz und Neustartverhalten
 
-> Stand: Version 3.1.4 vom 28. November 2026.
+> Stand: Version 3.2.0 vom 31. Dezember 2026.
 
 ## Ziel
 

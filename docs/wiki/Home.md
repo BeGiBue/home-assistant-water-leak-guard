@@ -2,7 +2,7 @@
 
 Der Wasserwächter (englisch Water Leak Guard) ist eine Custom-Integration für Home Assistant. Sie erkennt auffällige Wasserverbräuche und mögliche Leckagen.
 
-Dieses Wiki beschreibt den stabilen Stand 3.1.4 vom 28. November 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. Änderungen je Version stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
+Dieses Wiki beschreibt den stabilen Stand 3.2.0 vom 31. Dezember 2026. Die mitgelieferte Dashboard-Karte trägt dieselbe Versionsnummer. Änderungen je Version stehen im [CHANGELOG](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md).
 
 > Wichtig: Die technische Domain bleibt `water_leak_detection`. Der sichtbare deutsche Name ist Wasserwächter.
 
@@ -70,7 +70,7 @@ Siehe [Water Shut Off](Water-Shut-Off). Die Anforderung zum Absperren ist bewuss
 
 ### Warum bleibt ein Alarm stehen?
 
-Jede aktive Erkennung endet nur durch ihre physische Resetbedingung. Eine Quittierung beendet nie die Erkennung. Die Gründe und Resetbedingungen stehen bei den einzelnen Leckageklassen.
+Ein Alarm endet, wenn der Durchfluss lange genug niedrig ist. Slow Leak, Low Flow und High Flow enden auch beim Start des Bypass, Slow Leak und Low Flow außerdem beim Ausschalten ihrer Erkennung. Burst Leak endet nur physisch. Ein externer Alarm endet, wenn der Sensor wieder trocken meldet oder berechtigt zurückgesetzt wird. Eine Quittierung beendet nie einen Alarm. Die Gründe und Resetbedingungen stehen bei den einzelnen Leckageklassen.
 
 ## Sicherheitsgrundsatz
 

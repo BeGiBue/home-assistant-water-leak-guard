@@ -1,0 +1,933 @@
+{
+  "title": "Water Leak Guard",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Escolher o tipo de fonte de medição",
+        "description": "Escolha se quer selecionar diretamente os sensores do contador de água ou detetar sensores compatíveis a partir de um dispositivo do Home Assistant.",
+        "data": {
+          "source_mode": "Tipo de fonte"
+        }
+      },
+      "entities": {
+        "title": "Fontes de medição",
+        "description": "Selecione o sensor de caudal e, se existir, o sensor de consumo de água acumulado.",
+        "data": {
+          "flow_entity": "Sensor de caudal",
+          "total_entity": "Sensor de consumo total (opcional)",
+          "go_back": "Voltar sem guardar"
+        }
+      },
+      "device": {
+        "title": "Dispositivo do contador de água",
+        "description": "Selecione o dispositivo do Home Assistant que contém os sensores do contador de água.",
+        "data": {
+          "source_device": "Dispositivo",
+          "go_back": "Voltar sem guardar"
+        }
+      },
+      "device_entities": {
+        "title": "Fontes de medição detetadas",
+        "description": "Confirme os sensores compatíveis detetados no dispositivo selecionado.",
+        "data": {
+          "flow_entity": "Sensor de caudal",
+          "total_entity": "Sensor de consumo total",
+          "go_back": "Voltar sem guardar"
+        }
+      },
+      "notifications": {
+        "title": "Destinatários das notificações",
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nAdicione mais dispositivos com a aplicação Companion ou conclua a configuração.",
+        "menu_options": {
+          "add_initial_recipient": "Adicionar dispositivo de notificação",
+          "finish_setup": "Concluir configuração",
+          "back_to_sources": "Voltar às fontes de medição",
+          "add_initial_external_sensor": "Adicionar sensor de fugas externo"
+        }
+      },
+      "add_initial_recipient": {
+        "title": "Adicionar dispositivo de notificação",
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nSelecione o serviço de notificação Companion e o localizador de dispositivo correspondente.",
+        "data": {
+          "name": "Nome apresentado",
+          "notify_service": "Serviço de notificação Companion",
+          "tracker_entity": "Localizador de dispositivo",
+          "critical_enabled": "Alerta crítico em caso de rutura de tubagem (Burst Leak)",
+          "critical_external_enabled": "Alerta crítico em caso de fuga externa",
+          "allow_global_ack": "Permitir a confirmação global quando o dispositivo está em casa",
+          "go_back": "Voltar sem guardar",
+          "allow_external_reset": "Permitir a reposição externa (apenas se estiver em casa nesse momento)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar as fontes de medição",
+        "description": "Altere o sensor de caudal e, se quiser, o sensor de consumo total. Em seguida, a integração será recarregada.",
+        "data": {
+          "flow_entity": "Sensor de caudal",
+          "total_entity": "Sensor de consumo total (opcional)",
+          "go_back": "Voltar sem guardar"
+        }
+      },
+      "reconfigure_menu": {
+        "title": "Fontes de medição",
+        "menu_options": {
+          "reconfigure": "Editar fontes de medição"
+        }
+      },
+      "add_initial_external_sensor": {
+        "title": "Configurar sensor de fugas",
+        "data": {
+          "entity_id": "Sensor de fugas",
+          "name": "Nome da fonte",
+          "contributes_to_shutoff": "Contribui para o pedido de corte",
+          "go_back": "Voltar"
+        },
+        "description": "Fontes configuradas:\n{configured_external_sources}"
+      }
+    },
+    "error": {
+      "entity_not_available": "A entidade selecionada não está disponível neste momento.",
+      "unsupported_flow_unit": "O sensor de caudal usa uma unidade não suportada.",
+      "unsupported_volume_unit": "O sensor de consumo usa uma unidade não suportada.",
+      "same_source_entity": "O caudal e o consumo total têm de usar entidades diferentes.",
+      "recipient_notify_service_exists": "Este serviço de notificação Companion já está selecionado como destinatário.",
+      "recipient_name_required": "Introduza um nome para o dispositivo de notificação.",
+      "required_fields_missing": "Preencha todos os campos obrigatórios.",
+      "derived_source": "Os sensores criados pelo Water Leak Guard não podem ser usados como fontes de medição.",
+      "duplicate_external_source": "Esta fonte já está configurada.",
+      "mqtt_timestamp_missing": "Os telegramas deste sensor MQTT não contêm a hora de medição no campo «timestamp». Sem ela, a deteção de fugas permanece bloqueada. O wmbusmeters fornece este campo. Envie novamente para usar o sensor mesmo assim."
+    },
+    "abort": {
+      "already_configured": "Este sensor de caudal já está configurado.",
+      "device_has_no_flow_sensor": "Não foi encontrado nenhum sensor de caudal compatível neste dispositivo."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configuração",
+        "description": "Altere a qualquer momento as fontes de medição, os destinatários das notificações e as definições avançadas.",
+        "menu_options": {
+          "notifications": "Destinatários das notificações",
+          "expert": "Definições avançadas",
+          "sources": "Fontes de medição",
+          "external_sensors": "Sensores de fugas externos"
+        }
+      },
+      "expert": {
+        "title": "Definições avançadas",
+        "description": "Os valores predefinidos servem para a maioria das casas. Limites de início mais altos deixam passar fugas pequenas e tempos de deteção mais longos avisam mais tarde. Por isso, altere apenas o que se adequa ao seu consumo. Os ajustes finos pouco usados só aparecem se os tiver alterado.",
+        "data": {
+          "go_back": "Voltar sem guardar"
+        },
+        "submit": "Guardar e voltar",
+        "sections": {
+          "slow_leak": {
+            "name": "Slow Leak",
+            "description": "Perda pequena e contínua",
+            "data": {
+              "slow_threshold_lph": "Limite de Slow Leak",
+              "slow_detection_minutes": "Tempo de deteção de Slow Leak",
+              "slow_reset_minutes": "Tempo de reposição de Slow Leak"
+            },
+            "data_description": {
+              "slow_threshold_lph": "A partir deste caudal, a água conta como uma perda pequena e contínua. Fugas menores não são detetadas. Predefinição: 3 L/h.",
+              "slow_detection_minutes": "Tempo que a água tem de correr antes do alarme. Uma pausa ou um consumo maior, como um duche, reinicia o tempo. Predefinição: 60 min.",
+              "slow_reset_minutes": "Tempo que o caudal tem de voltar a estar abaixo antes de o alarme terminar. Predefinição: 10 min."
+            }
+          },
+          "low_flow": {
+            "name": "Low Flow",
+            "description": "Consumo moderado que dura demasiado tempo",
+            "data": {
+              "low_threshold_lph": "Limite de início de Low Flow",
+              "low_detection_minutes": "Tempo de deteção de Low Flow",
+              "low_quiet_lph": "Limite de repouso de Low Flow",
+              "low_reset_minutes": "Tempo de repouso/reposição de Low Flow",
+              "low_stability_enabled": "Deteção de estabilidade de Low Flow ativada",
+              "low_stability_early_minutes": "Deteção precoce de estabilidade de Low Flow",
+              "low_stability_window_minutes": "Janela de estabilidade de Low Flow",
+              "low_stability_relative_percent": "Tolerância de estabilidade relativa",
+              "low_stability_absolute_lph": "Tolerância de estabilidade absoluta mínima",
+              "low_stability_required_percent": "Proporção estável necessária"
+            },
+            "data_description": {
+              "low_threshold_lph": "Low Flow começa com este caudal e vai até ao limite de High Flow. Predefinição: 150 L/h.",
+              "low_detection_minutes": "O alarme dispara quando passa este tempo desde o início, exceto se entretanto tiver acalmado. Predefinição: 60 min.",
+              "low_quiet_lph": "Se o caudal ficar abaixo durante tempo suficiente, a monitorização e o alarme terminam, mesmo que ainda corra alguma água. Por isso, mantenha um valor baixo. Predefinição: 20 L/h.",
+              "low_reset_minutes": "Tempo que o caudal tem de ficar abaixo do limite de repouso antes de a monitorização ou o alarme terminar. Predefinição: 3 min.",
+              "low_stability_enabled": "Avisa mais cedo se a água correr de forma invulgarmente uniforme, por exemplo, de uma torneira esquecida. Predefinição: ativado.",
+              "low_stability_early_minutes": "A deteção precoce avisa após este tempo. Predefinição: 30 min, ou metade de um tempo de deteção de Low Flow mais curto.",
+              "low_stability_window_minutes": "O caudal tem de ser uniforme durante este último período. Predefinição: 15 min, no máximo metade da deteção precoce.",
+              "low_stability_relative_percent": "Quanto pode variar o caudal. Predefinição: 10 %.",
+              "low_stability_absolute_lph": "Esta variação é sempre permitida. Predefinição: 20 L/h.",
+              "low_stability_required_percent": "Proporção do tempo em que o caudal tem de ser uniforme. Predefinição: 90 %."
+            }
+          },
+          "high_flow": {
+            "name": "High Flow",
+            "description": "Consumo elevado durante um período prolongado",
+            "data": {
+              "high_threshold_lph": "Limite de High Flow",
+              "high_detection_minutes": "Tempo de deteção de High Flow",
+              "high_volume_l": "Limite de volume de High Flow",
+              "high_quiet_lph": "Limite de repouso de High Flow",
+              "high_reset_minutes": "Tempo de reposição de High Flow"
+            },
+            "data_description": {
+              "high_threshold_lph": "High Flow começa com este caudal. Predefinição: 600 L/h.",
+              "high_detection_minutes": "O alarme dispara após este tempo, mesmo que o volume não tenha sido atingido. Predefinição: 45 min.",
+              "high_volume_l": "O alarme dispara após este volume, mesmo que o tempo não tenha passado. Predefinição: 500 L.",
+              "high_quiet_lph": "Se o caudal ficar abaixo durante tempo suficiente, a monitorização e o alarme terminam, mesmo que ainda corra alguma água. Por isso, mantenha um valor baixo. Predefinição: 100 L/h.",
+              "high_reset_minutes": "Tempo que o caudal tem de ficar abaixo do limite de repouso antes de a monitorização ou o alarme terminar. Predefinição: 5 min."
+            }
+          },
+          "burst_leak": {
+            "name": "Rutura de tubagem (Burst Leak)",
+            "description": "Caudal muito elevado",
+            "data": {
+              "burst_threshold_lph": "Limite absoluto de Burst Leak",
+              "burst_detection_seconds": "Tempo de confirmação de Burst Leak",
+              "burst_reset_lph": "Limite de reposição de Burst Leak",
+              "burst_reset_seconds": "Tempo de reposição de Burst Leak",
+              "burst_rate_rise_lph_10s": "Limite de subida de Burst por cada 10 segundos",
+              "burst_rate_confirm_seconds": "Tempo de confirmação para uma subida rápida de Burst"
+            },
+            "data_description": {
+              "burst_threshold_lph": "A partir deste caudal, considera-se uma rutura de tubagem. Defina-o acima do seu consumo normal mais alto. O modelo de aprendizagem pode baixar ou subir o limite efetivo; o sensor «Limite efetivo de Burst Leak» mostra-o. Predefinição: 3500 L/h.",
+              "burst_detection_seconds": "Tempo que o caudal tem de ficar acima antes do alarme. Predefinição: 30 s.",
+              "burst_reset_lph": "A rutura só é considerada terminada abaixo deste caudal. Predefinição: 500 L/h.",
+              "burst_reset_seconds": "Tempo que o caudal tem de ficar abaixo antes de o alarme terminar. Predefinição: 60 s.",
+              "burst_rate_rise_lph_10s": "Se o caudal subir tão depressa, o alarme dispara mais cedo. Predefinição: 1000 L/h em 10 s.",
+              "burst_rate_confirm_seconds": "Tempo de espera até ao alarme após uma subida rápida. Predefinição: 10 s."
+            }
+          },
+          "shutoff": {
+            "name": "Corte de água",
+            "description": "Que alarmes ativam o pedido de corte. A válvula só fecha se tiver uma automação para isso.",
+            "data": {
+              "shutoff_slow": "Slow Leak pede o corte",
+              "shutoff_low": "Low Flow pede o corte",
+              "shutoff_high": "High Flow pede o corte",
+              "shutoff_burst": "Burst Leak pede o corte"
+            },
+            "data_description": {
+              "shutoff_slow": "Predefinição: desativado.",
+              "shutoff_low": "Predefinição: desativado.",
+              "shutoff_high": "Também fecha com um consumo elevado intencional, por exemplo, ao encher uma piscina sem bypass. Predefinição: desativado.",
+              "shutoff_burst": "Predefinição: ativado."
+            }
+          },
+          "learning": {
+            "name": "Modelo de aprendizagem",
+            "description": "Como a integração aprende o seu consumo normal",
+            "data": {
+              "learning_window_days": "Janela de aprendizagem",
+              "manual_max_flow_lph": "Caudal normal máximo conhecido (0 = desativado)",
+              "burst_learned_multiplier": "Fator de Burst Leak sobre o máximo aprendido",
+              "hydraulic_burst_fraction": "Fator de plausibilidade hidráulica de Burst",
+              "pipe_diameter_mm": "Diâmetro nominal da tubagem",
+              "static_pressure_bar": "Pressão estática de abastecimento"
+            },
+            "data_description": {
+              "learning_window_days": "Quantos dias para trás são usados na aprendizagem. Predefinição: 30 dias.",
+              "manual_max_flow_lph": "Caudal normal mais alto que o modelo não consegue aprender sozinho, por exemplo, ao encher uma piscina. O limite aprendido de Burst Leak fica pelo menos 30 % acima. Um valor superior a cerca de metade do limite configurado de Burst Leak (com 3500 L/h, a partir de cerca de 1950 L/h) também sobe este último. Introduza apenas o que acontece de facto. Predefinição: 0 L/h, ou seja, desativado.",
+              "burst_learned_multiplier": "Pode subir o limite configurado de Burst Leak se o consumo aprendido for elevado. Predefinição: 1,8.",
+              "hydraulic_burst_fraction": "Limita essa subida a uma parte do caudal que a sua tubagem consegue fornecer. Predefinição: 0,75.",
+              "pipe_diameter_mm": "Para essa limitação e para o sensor do caudal hidráulico de referência. Predefinição: 25 mm.",
+              "static_pressure_bar": "Para essa limitação e para o sensor do caudal hidráulico de referência. Predefinição: 3,5 bar."
+            }
+          },
+          "other": {
+            "name": "Bypass e medição",
+            "data": {
+              "bypass_default_minutes": "Duração predefinida do bypass de High Flow",
+              "source_max_age_seconds": "Intervalo máximo considerado entre duas medições (0 = sem limite)"
+            },
+            "data_description": {
+              "bypass_default_minutes": "Quanto tempo dura o bypass de High Flow se não escolher outra duração. Durante esse tempo, Slow Leak, Low Flow e High Flow estão desativados. Burst Leak continua a ser monitorizado. Predefinição: 240 min.",
+              "source_max_age_seconds": "Se não chegar nenhum valor durante mais tempo, o tempo entretanto decorrido não conta. O valor tem de ser claramente maior do que o intervalo de envio do seu contador; caso contrário, nenhuma fuga é detetada. Em caso de dúvida, deixe 0, ou seja, sem limite. Predefinição: 0 s."
+            }
+          }
+        }
+      },
+      "add_recipient": {
+        "title": "Adicionar dispositivo de notificação",
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nConfigure outro dispositivo com a aplicação Companion.",
+        "data": {
+          "name": "Nome apresentado",
+          "notify_service": "Serviço de notificação Companion",
+          "tracker_entity": "Localizador de dispositivo",
+          "critical_enabled": "Alerta crítico em caso de rutura de tubagem (Burst Leak)",
+          "critical_external_enabled": "Alerta crítico em caso de fuga externa",
+          "allow_global_ack": "Permitir a confirmação global quando o dispositivo está em casa",
+          "go_back": "Voltar sem guardar",
+          "allow_external_reset": "Permitir a reposição externa (apenas se estiver em casa nesse momento)",
+          "session_pairing": "Associação para o cartão do painel (opcional)"
+        },
+        "submit": "Adicionar e voltar",
+        "data_description": {
+          "session_pairing": "Quem o cartão do painel considera como este dispositivo (o backend verifica cada ação). «👤 …» (utilizador, recomendado) vale para todos os inícios de sessão deste utilizador do Home Assistant na aplicação ou no navegador e mantém-se após terminar e voltar a iniciar sessão ou reinstalar a aplicação; um navegador de portátil do mesmo utilizador recebe então também os direitos deste destinatário, mas «em casa» vem sempre do localizador de dispositivo acima. «🔑 …» associa exatamente um início de sessão (utilizador – aplicação/navegador · última utilização), p. ex. quando um utilizador tem vários dispositivos com direitos diferentes; selecione-o novamente depois de esse dispositivo voltar a iniciar sessão. Um início de sessão associado tem prioridade sobre a associação de um utilizador. Silenciar aplica-se apenas a este destinatário; a confirmação global e a reposição externa exigem as permissões acima e o localizador de dispositivo em casa. «—» = não associado. «⚠» = associação guardada que já não é válida. Um utilizador atribuído a um ecrã de parede (utilizador de quiosque ou o utilizador do início de sessão do ecrã) está reservado a esse ecrã: nem ele nem nenhum dos seus inícios de sessão pode ser escolhido aqui."
+        }
+      },
+      "remove_recipient": {
+        "title": "Remover dispositivo de notificação",
+        "data": {
+          "id": "Dispositivo",
+          "go_back": "Voltar sem guardar"
+        },
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nSelecione o dispositivo que já não deve receber alertas.",
+        "submit": "Remover e voltar"
+      },
+      "edit_recipient": {
+        "title": "Selecionar dispositivo de notificação",
+        "data": {
+          "id": "Dispositivo",
+          "go_back": "Voltar sem guardar"
+        },
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nSelecione o dispositivo que quer editar.",
+        "submit": "Continuar"
+      },
+      "edit_recipient_details": {
+        "title": "Editar dispositivo de notificação",
+        "description": "Altere as definições do dispositivo selecionado. O identificador interno e o token de ação são mantidos.",
+        "data": {
+          "name": "Nome apresentado",
+          "notify_service": "Serviço de notificação Companion",
+          "tracker_entity": "Localizador de dispositivo",
+          "critical_enabled": "Alerta crítico em caso de rutura de tubagem (Burst Leak)",
+          "critical_external_enabled": "Alerta crítico em caso de fuga externa",
+          "allow_global_ack": "Permitir a confirmação global quando o dispositivo está em casa",
+          "go_back": "Voltar sem guardar",
+          "allow_external_reset": "Permitir a reposição externa (apenas se estiver em casa nesse momento)",
+          "session_pairing": "Associação para o cartão do painel (opcional)"
+        },
+        "submit": "Guardar e voltar",
+        "data_description": {
+          "session_pairing": "Quem o cartão do painel considera como este dispositivo (o backend verifica cada ação). «👤 …» (utilizador, recomendado) vale para todos os inícios de sessão deste utilizador do Home Assistant na aplicação ou no navegador e mantém-se após terminar e voltar a iniciar sessão ou reinstalar a aplicação; um navegador de portátil do mesmo utilizador recebe então também os direitos deste destinatário, mas «em casa» vem sempre do localizador de dispositivo acima. «🔑 …» associa exatamente um início de sessão (utilizador – aplicação/navegador · última utilização), p. ex. quando um utilizador tem vários dispositivos com direitos diferentes; selecione-o novamente depois de esse dispositivo voltar a iniciar sessão. Um início de sessão associado tem prioridade sobre a associação de um utilizador. Silenciar aplica-se apenas a este destinatário; a confirmação global e a reposição externa exigem as permissões acima e o localizador de dispositivo em casa. «—» = não associado. «⚠» = associação guardada que já não é válida. Um utilizador atribuído a um ecrã de parede (utilizador de quiosque ou o utilizador do início de sessão do ecrã) está reservado a esse ecrã: nem ele nem nenhum dos seus inícios de sessão pode ser escolhido aqui."
+        }
+      },
+      "notifications": {
+        "title": "Destinatários das notificações",
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nFaça a gestão dos dispositivos com a aplicação Companion que recebem os alertas de fuga.",
+        "menu_options": {
+          "add_recipient": "Adicionar destinatário",
+          "add_display": "Adicionar ecrã de parede (sem notificações push, sempre em casa)",
+          "edit_recipient": "Editar destinatário",
+          "remove_recipient": "Remover destinatário",
+          "back_to_main": "Voltar à configuração"
+        }
+      },
+      "sources": {
+        "title": "Fontes de medição",
+        "description": "Altere o sensor de caudal e, se quiser, o sensor de consumo total. Em seguida, a integração é recarregada automaticamente.",
+        "data": {
+          "flow_entity": "Sensor de caudal",
+          "total_entity": "Sensor de consumo total (opcional)",
+          "go_back": "Voltar sem guardar"
+        },
+        "submit": "Guardar e voltar"
+      },
+      "external_sensors": {
+        "title": "Sensores de fugas externos",
+        "description": "Fontes configuradas:\n{configured_external_sources}",
+        "menu_options": {
+          "add_external_sensor": "Adicionar sensor",
+          "edit_external_sensor": "Editar sensor",
+          "remove_external_sensor": "Remover sensor",
+          "back_to_main": "Menu principal"
+        }
+      },
+      "add_external_sensor": {
+        "title": "Configurar sensor de fugas",
+        "data": {
+          "entity_id": "Sensor de fugas",
+          "name": "Nome da fonte",
+          "contributes_to_shutoff": "Contribui para o pedido de corte",
+          "go_back": "Voltar"
+        },
+        "description": "Fontes configuradas:\n{configured_external_sources}"
+      },
+      "edit_external_sensor_details": {
+        "title": "Configurar sensor de fugas",
+        "data": {
+          "entity_id": "Sensor de fugas",
+          "name": "Nome da fonte",
+          "contributes_to_shutoff": "Contribui para o pedido de corte",
+          "go_back": "Voltar"
+        }
+      },
+      "edit_external_sensor": {
+        "title": "Selecionar sensor de fugas",
+        "data": {
+          "id": "Fonte",
+          "go_back": "Voltar"
+        }
+      },
+      "remove_external_sensor": {
+        "title": "Selecionar sensor de fugas",
+        "data": {
+          "id": "Fonte",
+          "go_back": "Voltar"
+        },
+        "description": "Um sensor com um alarme em curso só pode ser removido quando voltar a indicar «seco» ou o alarme tiver sido reposto."
+      },
+      "add_display": {
+        "title": "Adicionar ecrã de parede",
+        "description": "**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nUm ecrã fixo (p. ex. TouchKio num Raspberry Pi) não recebe notificações, não precisa de localizador de dispositivo e conta sempre como estando em casa. Aí, o cartão do painel pode fazer o que permitir abaixo. Estes direitos aplicam-se a qualquer sessão reconhecida como o ecrã, e não só a quem está à frente dele. Recomendado: um utilizador de quiosque próprio do Home Assistant, sem direitos de administrador e com uma palavra-passe forte que não seja usada em mais lado nenhum.\n\nPara ligar e mostrar o cartão em caso de alarme, o ecrã precisa de uma automação: [exemplo na wiki]({automation_url}).",
+        "data": {
+          "name": "Nome apresentado",
+          "session_pairing": "Associação do ecrã (obrigatória)",
+          "allow_global_ack": "Permitir a confirmação global",
+          "allow_external_reset": "Permitir a reposição externa",
+          "go_back": "Voltar sem guardar"
+        },
+        "data_description": {
+          "session_pairing": "Obrigatório: o cartão só reconhece o ecrã através desta associação. «👤 …» = utilizador de quiosque: apenas um utilizador próprio sem direitos de administrador (não o proprietário) que nenhum outro destinatário utilize, nem como utilizador nem através de um dos seus inícios de sessão. Atenção: cada início de sessão deste utilizador conta então como estando em casa, mesmo um início de sessão remoto com a sua palavra-passe; por isso, dê-lhe uma palavra-passe forte que ninguém use noutro lado. «🔑 …» = exatamente o início de sessão do dispositivo de quiosque (mais restrito): os direitos ficam ligados apenas a essa sessão; depois de o dispositivo de quiosque voltar a iniciar sessão, a associação tem de ser renovada. Um início de sessão associado tem prioridade sobre a associação de um utilizador. Os tokens de longa duração nunca contam. Não são apresentados os inícios de sessão da aplicação Companion (telemóvel/tablet) nem os de um utilizador que um destinatário móvel utilize.",
+          "allow_global_ack": "O cartão neste ecrã pode confirmar alarmes para todos? O ecrã conta sempre como estando em casa.",
+          "allow_external_reset": "O cartão neste ecrã pode repor fugas externas (termina o alarme do sensor)? O ecrã conta sempre como estando em casa. Independentemente disso, durante um alarme o cartão apresenta «Desativar deteção» e «Iniciar bypass» a todos os dispositivos associados que estejam em casa."
+        },
+        "submit": "Adicionar e voltar"
+      },
+      "edit_display_details": {
+        "title": "Editar ecrã de parede",
+        "description": "O tipo (ecrã de parede) não pode ser alterado; para um telemóvel, remova esta entrada e adicione-o como destinatário. O identificador interno e o token são mantidos.\n\n**Já configurados: {recipient_count}**\n\n{configured_recipients}\n\nPara ligar e mostrar o cartão em caso de alarme, o ecrã precisa de uma automação: [exemplo na wiki]({automation_url}).",
+        "data": {
+          "name": "Nome apresentado",
+          "session_pairing": "Associação do ecrã (obrigatória)",
+          "allow_global_ack": "Permitir a confirmação global",
+          "allow_external_reset": "Permitir a reposição externa",
+          "go_back": "Voltar sem guardar"
+        },
+        "data_description": {
+          "session_pairing": "Obrigatório: o cartão só reconhece o ecrã através desta associação. «👤 …» = utilizador de quiosque: apenas um utilizador próprio sem direitos de administrador (não o proprietário) que nenhum outro destinatário utilize, nem como utilizador nem através de um dos seus inícios de sessão. Atenção: cada início de sessão deste utilizador conta então como estando em casa, mesmo um início de sessão remoto com a sua palavra-passe; por isso, dê-lhe uma palavra-passe forte que ninguém use noutro lado. «🔑 …» = exatamente o início de sessão do dispositivo de quiosque (mais restrito): os direitos ficam ligados apenas a essa sessão; depois de o dispositivo de quiosque voltar a iniciar sessão, a associação tem de ser renovada. Um início de sessão associado tem prioridade sobre a associação de um utilizador. Os tokens de longa duração nunca contam. Não são apresentados os inícios de sessão da aplicação Companion (telemóvel/tablet) nem os de um utilizador que um destinatário móvel utilize.",
+          "allow_global_ack": "O cartão neste ecrã pode confirmar alarmes para todos? O ecrã conta sempre como estando em casa.",
+          "allow_external_reset": "O cartão neste ecrã pode repor fugas externas (termina o alarme do sensor)? O ecrã conta sempre como estando em casa. Independentemente disso, durante um alarme o cartão apresenta «Desativar deteção» e «Iniciar bypass» a todos os dispositivos associados que estejam em casa."
+        },
+        "submit": "Guardar e voltar"
+      }
+    },
+    "error": {
+      "invalid_threshold_order": "Os limites têm de seguir a ordem Slow Leak < Low Flow < High Flow < Burst Leak.",
+      "invalid_low_quiet_threshold": "O limite de repouso de Low Flow tem de ser inferior ao limite de início de Low Flow.",
+      "invalid_high_quiet_threshold": "O limite de repouso de High Flow tem de ser inferior ao limite de High Flow.",
+      "invalid_burst_reset_threshold": "O limite de reposição de Burst Leak tem de ser inferior ao limite absoluto de Burst Leak.",
+      "recipient_notify_service_exists": "Este serviço de notificação Companion já está configurado como destinatário.",
+      "recipient_name_required": "Introduza um nome para o dispositivo de notificação.",
+      "entity_not_available": "A entidade selecionada não está disponível neste momento.",
+      "unsupported_flow_unit": "O sensor de caudal usa uma unidade não suportada.",
+      "unsupported_volume_unit": "O sensor de consumo usa uma unidade não suportada.",
+      "same_source_entity": "O caudal e o consumo total têm de usar entidades diferentes.",
+      "already_configured": "Este sensor de caudal já é usado por outra entrada.",
+      "required_fields_missing": "Preencha todos os campos obrigatórios.",
+      "derived_source": "Os sensores criados pelo Water Leak Guard não podem ser usados como fontes de medição.",
+      "invalid_low_stability": "Se a deteção de estabilidade estiver ativada, a sua janela tem de ser positiva e não exceder a deteção precoce; a deteção precoce tem de ser mais curta do que a deteção normal de Low. As tolerâncias têm de ser positivas e a proporção necessária tem de ser superior a 0 e no máximo 100 %.",
+      "invalid_external_source": "Fonte de fuga externa inválida.",
+      "duplicate_external_source": "Esta fonte já está configurada.",
+      "external_source_active": "Ainda há um alarme em curso para este sensor. Espere até indicar «seco» ou reponha primeiro o alarme externo.",
+      "external_manager_unavailable": "Carregue primeiro a integração para que o estado seguro da fonte possa ser verificado.",
+      "external_persistence_failed": "Falha ao guardar. O estado de alarme anterior é mantido.",
+      "session_not_found": "Este início de sessão já não existe. Recarregue a lista.",
+      "session_already_paired": "Este início de sessão já está associado a outro destinatário. Remova primeiro essa associação.",
+      "session_user_not_found": "Este utilizador já não existe ou está desativado. Recarregue a lista.",
+      "session_user_already_paired": "Este utilizador já está associado a outro destinatário. Remova primeiro essa associação ou escolha aqui um único início de sessão.",
+      "display_pairing_required": "Um ecrã de parede precisa de uma associação (utilizador de quiosque ou início de sessão); caso contrário, o cartão não o consegue reconhecer.",
+      "display_user_not_allowed": "Um ecrã de parede conta sempre como estando em casa, pelo que não pode ser associado ao proprietário nem a um administrador. Crie um utilizador de quiosque próprio sem direitos de administrador ou selecione o início de sessão do dispositivo de quiosque (🔑).",
+      "display_user_in_use": "Este utilizador ou um dos seus inícios de sessão já está associado a outro destinatário. Um ecrã de parede precisa de um utilizador de quiosque próprio que mais ninguém use, ou selecione o início de sessão do dispositivo de quiosque (🔑).",
+      "session_user_reserved_for_display": "Este utilizador está atribuído a um ecrã de parede (como utilizador de quiosque ou como utilizador do início de sessão do ecrã). Selecione outro utilizador ou um início de sessão de outro utilizador.",
+      "display_login_not_allowed": "Este início de sessão não pode ser um ecrã de parede: vem da aplicação Companion (telemóvel/tablet) ou pertence a um utilizador que um destinatário móvel já utiliza. Caso contrário, este dispositivo estaria «em casa» em todo o lado. Selecione o início de sessão do navegador de quiosque.",
+      "mqtt_timestamp_missing": "Os telegramas deste sensor MQTT não contêm a hora de medição no campo «timestamp». Sem ela, a deteção de fugas permanece bloqueada. O wmbusmeters fornece este campo. Envie novamente para usar o sensor mesmo assim."
+    },
+    "abort": {
+      "no_mobile_app_notify_services": "Não foram encontrados serviços de notificação mobile_app. Configure primeiro a aplicação Home Assistant Companion.",
+      "no_recipients_configured": "Ainda não há dispositivos de notificação configurados.",
+      "recipient_not_found": "O dispositivo de notificação selecionado já não existe."
+    }
+  },
+  "selector": {
+    "source_mode": {
+      "options": {
+        "entities": "Selecionar entidades individuais",
+        "device": "Selecionar dispositivo do Home Assistant"
+      }
+    }
+  },
+  "device": {
+    "water_leak_detection": {
+      "name": "Water Leak Guard"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Estado",
+        "state": {
+          "source_unavailable": "Fonte de medição indisponível",
+          "idle": "Pronto",
+          "slow_leak_monitoring": "A verificar Slow Leak",
+          "low_flow_monitoring": "A verificar Low Flow",
+          "high_flow_monitoring": "A verificar High Flow",
+          "burst_leak_monitoring": "A verificar Burst Leak",
+          "slow_leak": "Slow Leak",
+          "low_flow": "Low Flow",
+          "high_flow": "High Flow",
+          "burst_leak": "Rutura de tubagem (Burst Leak)",
+          "external_leak": "Fuga externa"
+        },
+        "state_attributes": {
+          "flow_source": {
+            "name": "Fonte do caudal"
+          },
+          "total_source": {
+            "name": "Fonte do consumo total"
+          },
+          "source_available": {
+            "name": "Fonte de medição disponível"
+          },
+          "active_event_id": {
+            "name": "ID do evento ativo"
+          },
+          "active_detector": {
+            "name": "Detetor ativo"
+          },
+          "globally_acknowledged": {
+            "name": "Confirmado globalmente"
+          },
+          "globally_acknowledged_by": {
+            "name": "Confirmado globalmente por"
+          },
+          "globally_acknowledged_at": {
+            "name": "Confirmado globalmente em"
+          },
+          "muted_recipients": {
+            "name": "Destinatários silenciados"
+          },
+          "high_flow_bypass": {
+            "name": "Bypass de High Flow"
+          },
+          "slow_leak_enabled": {
+            "name": "Slow Leak ativado"
+          },
+          "low_flow_enabled": {
+            "name": "Low Flow ativado"
+          },
+          "detectors": {
+            "name": "Estados dos detetores"
+          },
+          "measurement_overdue": {
+            "name": "Medição em atraso"
+          }
+        }
+      },
+      "current_flow": {
+        "name": "Caudal atual"
+      },
+      "active_event_duration": {
+        "name": "Duração do evento ativo"
+      },
+      "active_event_volume": {
+        "name": "Volume do evento ativo"
+      },
+      "high_flow_bypass_remaining": {
+        "name": "Tempo restante do bypass de High Flow",
+        "state_attributes": {
+          "active": {
+            "name": "Ativo"
+          },
+          "finishes_at": {
+            "name": "Termina em"
+          }
+        }
+      },
+      "learned_maximum_flow": {
+        "name": "Caudal máximo aprendido",
+        "state_attributes": {
+          "short_reference_lph": {
+            "name": "Referência de curto prazo"
+          },
+          "long_reference_lph": {
+            "name": "Referência de longo prazo"
+          },
+          "sample_count": {
+            "name": "Número de valores aprendidos"
+          },
+          "coverage_days": {
+            "name": "Dias abrangidos"
+          },
+          "window_days": {
+            "name": "Janela de aprendizagem"
+          },
+          "confidence": {
+            "name": "Fiabilidade da aprendizagem"
+          }
+        }
+      },
+      "learning_confidence": {
+        "name": "Fiabilidade da aprendizagem",
+        "state": {
+          "insufficient": "Insuficiente",
+          "learning": "A aprender",
+          "reliable": "Fiável"
+        },
+        "state_attributes": {
+          "sample_count": {
+            "name": "Número de valores aprendidos"
+          },
+          "coverage_days": {
+            "name": "Dias abrangidos"
+          },
+          "age_days": {
+            "name": "Idade dos dados aprendidos"
+          },
+          "window_days": {
+            "name": "Janela de aprendizagem"
+          }
+        }
+      },
+      "learning_coverage": {
+        "name": "Cobertura da aprendizagem",
+        "state_attributes": {
+          "learning_age_days": {
+            "name": "Idade dos dados aprendidos"
+          },
+          "sample_count": {
+            "name": "Número de valores aprendidos"
+          },
+          "window_days": {
+            "name": "Janela de aprendizagem"
+          }
+        }
+      },
+      "hydraulic_reference_flow": {
+        "name": "Caudal hidráulico de referência"
+      },
+      "effective_high_threshold": {
+        "name": "Limite de High Flow"
+      },
+      "effective_burst_threshold": {
+        "name": "Limite efetivo de Burst Leak",
+        "state_attributes": {
+          "normal_reference_lph": {
+            "name": "Referência do caudal normal"
+          },
+          "hydraulic_reference_lph": {
+            "name": "Referência hidráulica"
+          },
+          "hydraulic_model_is_plausibility_only": {
+            "name": "Modelo hidráulico apenas para plausibilidade"
+          }
+        }
+      },
+      "long_term_normal_maximum": {
+        "name": "Máximo de longo prazo confirmado"
+      },
+      "hydraulic_monitoring_status": {
+        "name": "Monitorização hidráulica",
+        "state": {
+          "active": "Ativo",
+          "waiting_for_measurement": "À espera de medição",
+          "blocked": "Bloqueado"
+        }
+      },
+      "learned_burst_limit": {
+        "name": "Limite aprendido de Burst Leak",
+        "state_attributes": {
+          "status": {
+            "name": "Estado",
+            "state": {
+              "learning": "Ainda a aprender",
+              "trial": "Período de teste",
+              "active": "Ativo",
+              "not_needed": "Não é possível um limite mais apertado"
+            }
+          },
+          "available_from": {
+            "name": "Disponível o mais cedo em"
+          },
+          "trial_since": {
+            "name": "Em teste desde"
+          },
+          "trial_alarms": {
+            "name": "Alarmes durante o teste"
+          },
+          "last_trial_alarm": {
+            "name": "Último alarme durante o teste"
+          },
+          "switches_on_from": {
+            "name": "Ativa-se o mais cedo em"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "leak_alarm": {
+        "name": "Alarme de fuga",
+        "state_attributes": {
+          "status": {
+            "name": "Estado"
+          },
+          "event_id": {
+            "name": "ID do evento"
+          },
+          "detector": {
+            "name": "Detetor"
+          }
+        }
+      },
+      "shutoff_request": {
+        "name": "Pedido de corte de água",
+        "state_attributes": {
+          "decoupled_from_alarm_acknowledgement": {
+            "name": "Independente da confirmação do alarme"
+          },
+          "status": {
+            "name": "Estado"
+          },
+          "event_id": {
+            "name": "ID do evento"
+          }
+        }
+      }
+    },
+    "switch": {
+      "slow_leak_detection": {
+        "name": "Deteção de Slow Leak"
+      },
+      "low_flow_detection": {
+        "name": "Deteção de Low Flow"
+      },
+      "high_flow_bypass": {
+        "name": "Bypass de High Flow",
+        "state_attributes": {
+          "remaining_seconds": {
+            "name": "Tempo restante"
+          },
+          "finishes_at": {
+            "name": "Termina em"
+          },
+          "burst_leak_protection_active": {
+            "name": "Proteção Burst Leak ativa"
+          }
+        }
+      },
+      "use_learned_burst_limit": {
+        "name": "Usar o limite aprendido de Burst Leak"
+      }
+    },
+    "number": {
+      "high_flow_bypass_duration": {
+        "name": "Duração do bypass de High Flow"
+      }
+    }
+  },
+  "common": {
+    "detector_slow_leak": "Fuga pequena e contínua (Slow Leak)",
+    "detector_low_flow": "A água corre há demasiado tempo (Low Flow)",
+    "detector_high_flow": "Consumo elevado prolongado (High Flow)",
+    "detector_burst_leak": "Rutura de tubagem (Burst Leak)",
+    "notification_title": "Water Leak Guard: {detector}",
+    "notification_title_returning_home": "A fuga de água continua ativa",
+    "notification_returned_home": "Voltou a casa enquanto este evento ainda está ativo.",
+    "notification_current_flow": "Caudal atual: {flow} L/h.",
+    "notification_volume": "Volume desde o início da deteção: {volume} L.",
+    "notification_event_active": "Há um evento de água ativo.",
+    "action_mute_device": "Silenciar neste dispositivo",
+    "action_ack_all": "Confirmar para todos",
+    "global_ack_rejected_title": "Confirmação global rejeitada",
+    "global_ack_rejected_message": "Este dispositivo não está neste momento na zona Casa. O alarme só pode ser silenciado para este dispositivo.",
+    "action_external_reset": "Repor alarme externo",
+    "detector_external_leak": "Sensor de fugas externo",
+    "outage_flow": "O contador de água não envia uma medição válida há muito tempo. Uma fuga pode não ser detetada.",
+    "outage_external": "Sensores de fugas inacessíveis: {names}. Uma nova fuga nesse local não é detetada e um alarme em curso não termina sozinho.",
+    "outage_title_flow": "Water Leak Guard: sem medição do contador de água",
+    "outage_title_external": "Water Leak Guard: sensor de fugas inacessível",
+    "outage_flow_silent": "Se o seu contador só envia dados quando há alterações e não foi consumida água, isto é normal.",
+    "notification_title_reminder": "Lembrete: {detector}",
+    "learned_limit_title": "Water Leak Guard: limite aprendido ativo",
+    "learned_limit_message": "O período de teste foi bem-sucedido. A partir de agora, uma rutura de tubagem é comunicada a partir de {limit} L/h. O pedido de corte também é ativado, exceto se o tiver desativado para ruturas de tubagem. Se o consumo normal provocar um alarme, desative «Usar o limite aprendido de Burst Leak» na página do dispositivo."
+  },
+  "services": {
+    "start_high_flow_bypass": {
+      "name": "Iniciar bypass de High Flow",
+      "description": "Suspende Slow Leak, Low Flow e High Flow durante um tempo limitado. Burst Leak e os sensores de fugas externos continuam a avisar.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ID da entrada de configuração",
+          "description": "Opcional se só houver uma instância configurada."
+        },
+        "duration_minutes": {
+          "name": "Duração",
+          "description": "Duração do bypass em minutos."
+        }
+      }
+    },
+    "cancel_high_flow_bypass": {
+      "name": "Terminar bypass de High Flow",
+      "description": "Termina imediatamente o bypass de High Flow.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ID da entrada de configuração",
+          "description": "Opcional se só houver uma instância configurada."
+        }
+      }
+    },
+    "reset_learning": {
+      "name": "Repor a aprendizagem",
+      "description": "Apaga todos os valores aprendidos. Os eventos de fuga ativos e as definições não se alteram. O limite aprendido de Burst Leak é apagado e desativado. Após nova aprendizagem e um período de teste, volta a ativar-se sozinho.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ID da entrada de configuração",
+          "description": "Opcional se só houver uma instância configurada."
+        }
+      }
+    },
+    "external_reset": {
+      "name": "Repor alarme externo",
+      "description": "Exige uma autorização atual «em casa». Nunca abre uma válvula.",
+      "fields": {
+        "action_kind": {
+          "name": "action kind",
+          "description": "Informação atual ligada ao evento."
+        },
+        "config_entry_id": {
+          "name": "config entry id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "source_id": {
+          "name": "source id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "source_generation": {
+          "name": "source generation",
+          "description": "Informação atual ligada ao evento."
+        },
+        "event_id": {
+          "name": "event id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "recipient_id": {
+          "name": "recipient id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "recipient_token": {
+          "name": "recipient token",
+          "description": "Informação atual ligada ao evento."
+        },
+        "reset_nonce": {
+          "name": "reset nonce",
+          "description": "Informação atual ligada ao evento."
+        }
+      }
+    },
+    "request_external_reset_action": {
+      "name": "Pedir uma nova ação de reposição",
+      "description": "Exige uma autorização atual «em casa». Nunca abre uma válvula.",
+      "fields": {
+        "config_entry_id": {
+          "name": "config entry id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "source_id": {
+          "name": "source id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "recipient_id": {
+          "name": "recipient id",
+          "description": "Informação atual ligada ao evento."
+        },
+        "source_generation": {
+          "name": "Geração da fonte (opcional)"
+        },
+        "event_id": {
+          "name": "ID do evento (opcional)"
+        }
+      }
+    },
+    "acknowledge_event": {
+      "name": "Confirmar notificações ativas",
+      "description": "Confirma apenas as notificações; não termina o alarme nem aciona a válvula.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ID da entrada de configuração"
+        },
+        "event_id": {
+          "name": "ID do evento"
+        },
+        "recipient_id": {
+          "name": "ID do destinatário"
+        },
+        "recipient_token": {
+          "name": "Token do destinatário"
+        }
+      }
+    }
+  },
+  "issues": {
+    "legacy_learning_quarantined": {
+      "title": "Aprendizagem reiniciada em segurança",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Apagar os dados em quarentena",
+            "description": "Os anteriores dados de aprendizagem comuns de {name} foram colocados uma vez em quarentena; a aprendizagem contínua e a de longo prazo recomeçam separadamente. O limite adaptativo efetivo de Burst pode agora ser mais baixo. Observe o caudal máximo legítimo e defina a base de Burst com uma margem de segurança de pelo menos 20 %.\n\n**Enviar** apaga definitivamente os restos guardados da quarentena (o marcador de migração dos dados antigos) e remove este aviso. Os dados de aprendizagem atuais, os limites configurados, as confirmações e os alarmes ativos não se alteram."
+          }
+        },
+        "abort": {
+          "entry_not_loaded": "A entrada do Water Leak Guard não está carregada. Carregue a integração e tente novamente.",
+          "clear_failed": "Não foi possível apagar os dados em quarentena. Os detalhes estão no registo; o aviso mantém-se."
+        }
+      }
+    },
+    "mqtt_identical_reports": {
+      "title": "É possível que valores zero de MQTT sejam suprimidos",
+      "description": "A fonte de caudal {entity_id} não usa force_update. O Home Assistant pode suprimir medições MQTT válidas mas idênticas. Um único valor zero e impulsos internos não bastam para repor Low Flow em segurança. Defina force_update: true no sensor MQTT ou na configuração de descoberta e compare expire_after e o tempo limite explícito da fonte com os intervalos reais dos telegramas. A falta de telegramas nunca significa consumo zero."
+    },
+    "mqtt_measurement_provenance": {
+      "title": "As medições do contador são rejeitadas",
+      "description": "Os telegramas de {entity_id} não podem ser confirmados como novas medições. Até lá, nenhuma fuga é detetada. Os alarmes em curso continuam ativos. Causas frequentes: falta no telegrama MQTT o campo «timestamp» com data, hora e fuso horário, o relógio do emissor está errado ou só chegam mensagens antigas retidas. O cartão mostra o motivo exato em «Motivo e origem da medição», tal como a entidade «Monitorização hidráulica»."
+    },
+    "runtime_safety_recovery": {
+      "title": "O estado de segurança tem de ser restaurado",
+      "description": "O armazenamento de execução de {name} está danificado ou contém identidades de alarme contraditórias. Por precaução, o alarme e o pedido de corte são mantidos; as confirmações e reposições afetadas estão bloqueadas. Conserve o ficheiro original, pare o Home Assistant e restaure uma cópia de segurança completa e verificada. Não apague o armazenamento para terminar um alarme. Depois, verifique as fontes e o diagnóstico. A integração não aciona nenhuma válvula. Se faltar .storage/water_leak_detection.runtime.ENTRY_ID e existir ao lado uma cópia …corrupt.TIME (o Home Assistant pôs de parte um JSON inválido), restaure uma cópia de segurança com o Home Assistant parado. Sem cópia de segurança: com o Home Assistant parado, mova a cópia .corrupt para fora de .storage; assim, prescinde deliberadamente do estado guardado."
+    },
+    "runtime_storage_failed": {
+      "title": "Não é possível guardar os dados",
+      "description": "{name} não consegue guardar o seu estado. As fugas continuam a ser detetadas. Com contadores MQTT, um alarme em curso e o pedido de corte só terminam quando for novamente possível guardar. Novos alarmes, confirmações e dados aprendidos perdem-se ao recarregar ou reiniciar. Verifique se o armazenamento do Home Assistant está cheio, só de leitura ou com defeito. Este aviso desaparece quando for novamente possível guardar."
+    },
+    "measurement_overdue": {
+      "title": "Sem medições há muito tempo",
+      "description": "{entity_id} não envia uma medição válida há muito tempo. Uma fuga pode não ser detetada. Os alarmes em curso continuam ativos. Verifique a pilha, a receção rádio e a integração do contador. Se o seu sensor só envia dados quando há alterações e não foi consumida água durante algum tempo, isto é normal. O aviso desaparece com a próxima medição."
+    },
+    "notify_service_missing": {
+      "title": "Não é possível notificar",
+      "description": "Estes dispositivos não serão avisados em caso de fuga: {names}. O serviço de notificação deles não existe no Home Assistant. Isto acontece quando um telemóvel mudou de nome, foi substituído ou foi removido da aplicação Companion. Em «Configurar → Destinatários das notificações», selecione o novo serviço e o localizador de dispositivo do novo telemóvel ou remova o destinatário."
+    },
+    "external_sensor_offline": {
+      "title": "Sensor de fugas externo inacessível",
+      "description": "Estes sensores de fugas não respondem há muito tempo: {names}. Uma nova fuga nesse local não é detetada e um alarme em curso não termina sozinho. Verifique a pilha e a ligação rádio. O aviso desaparece quando o sensor voltar a estar acessível."
+    }
+  },
+  "exceptions": {
+    "unknown_config_entry": {
+      "message": "Entrada de configuração do Water Leak Guard desconhecida: {entry_id}"
+    },
+    "no_config_entry": {
+      "message": "Não há nenhuma entrada de configuração do Water Leak Guard carregada."
+    },
+    "config_entry_required": {
+      "message": "Há várias entradas do Water Leak Guard carregadas; config_entry_id é obrigatório."
+    },
+    "acknowledgement_rejected": {
+      "message": "Confirmação rejeitada: são necessários um destinatário atual, um evento ativo e um dispositivo que esteja em casa."
+    },
+    "external_reset_rejected": {
+      "message": "Reposição externa rejeitada ou não guardada; o alarme e o pedido de corte continuam ativos."
+    },
+    "external_reset_action_unavailable": {
+      "message": "A ação de reposição externa não está disponível ou o destinatário não está autorizado em casa."
+    },
+    "learned_burst_not_ready": {
+      "message": "O limite aprendido de Burst Leak ainda não pode ser ativado. Ou ainda não passaram os 14 dias mínimos de aprendizagem, ou o seu consumo é demasiado elevado para um limite mais apertado."
+    }
+  }
+}

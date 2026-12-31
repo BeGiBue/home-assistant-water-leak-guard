@@ -12,9 +12,10 @@
 
 Home Assistant integration that detects abnormal water consumption and possible leaks from the flow sensor of an existing water meter. It ships with a matching dashboard card.
 
-- **Current release:** 3.2.0-beta.2, a test version. Latest stable: 3.1.4 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Current release:** 3.2.0 ([changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Minimum Home Assistant version: 2026.9.0
 - Domain: `water_leak_detection`
+- Languages: English, French, German, Italian, Portuguese, Spanish and Ukrainian, following Home Assistant. Regional variants of Portuguese and Spanish use the European texts. Any other language shows English.
 
 > MQTT flow sensors need the time of measurement in the JSON field `timestamp`, including the time zone. wmbusmeters provides it. Without it, leak detection stays blocked.
 
@@ -67,7 +68,7 @@ Most of the documentation is in the Wiki (German):
 - [Leak classes and detection logic](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
 - [Alarm levels and acknowledgement](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
 - [Water shutoff](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
-- [External leak sensors](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/wiki/Externe-Lecksensoren.md)
+- [External leak sensors](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Externe-Lecksensoren)
 - [Adaptive learning](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Adaptives-Lernen-und-Hydraulik)
 - [Dashboard card](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) and [wall display with TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
 - [Persistence and restart behaviour](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
@@ -86,9 +87,10 @@ Independent community project with no affiliation to Home Assistant. Tested with
 
 Home-Assistant-Integration, die auffälligen Wasserverbrauch und mögliche Lecks anhand des Durchflusssensors eines vorhandenen Wasserzählers erkennt. Eine passende Dashboard-Karte ist dabei.
 
-- **Aktueller Release:** 3.2.0-beta.2, eine Testversion. Letzte stabile Version: 3.1.4 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
+- **Aktueller Release:** 3.2.0 ([Changelog](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/CHANGELOG.md))
 - Mindestversion von Home Assistant: 2026.9.0
 - Domain: `water_leak_detection`
+- Sprachen: Deutsch, Englisch, Französisch, Italienisch, Portugiesisch, Spanisch und Ukrainisch, je nach Einstellung von Home Assistant. Regionale Varianten von Portugiesisch und Spanisch zeigen die europäischen Texte. Bei jeder anderen Sprache erscheint Englisch.
 
 > MQTT-Durchflusssensoren brauchen die Messzeit mit Zeitzone im JSON-Feld `timestamp`. Bei wmbusmeters ist es vorhanden. Ohne dieses Feld bleibt die Leckerkennung gesperrt.
 
@@ -141,7 +143,7 @@ Die ausführliche Dokumentation steht im Wiki:
 - [Leckageklassen und Erkennungslogik](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Leckageklassen-und-Erkennungslogik)
 - [Alarmstufen und Quittierung](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Alarmstufen-und-Quittierung)
 - [Water Shut Off](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Water-Shut-Off)
-- [Externe Lecksensoren](https://github.com/BeGiBue/home-assistant-water-leak-guard/blob/main/docs/wiki/Externe-Lecksensoren.md)
+- [Externe Lecksensoren](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Externe-Lecksensoren)
 - [Adaptives Lernen](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Adaptives-Lernen-und-Hydraulik)
 - [Dashboard-Karte](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Dashboard-Karte) und [Wanddisplay mit TouchKio](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Wanddisplay-TouchKio)
 - [Persistenz und Neustartverhalten](https://github.com/BeGiBue/home-assistant-water-leak-guard/wiki/Persistenz-und-Betrieb)
